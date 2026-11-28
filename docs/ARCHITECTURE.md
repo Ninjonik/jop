@@ -577,7 +577,16 @@ Movement rules:
 - trains stop at the last sensor before a terminal departure/shunt control
 - passed signals return to danger
 - physical switch traversal alignment remains persisted after route cancellation
-- odhlaska is enabled only after the complete train clears the entrance signal
+- ordinary odhlaska is enabled when the train front passes the entrance signal
+  while the lineblock is receiving; AH retains automatic clearance behavior
+
+Ordinary odhlaska acknowledges one arrival. If occupation remains outside either
+linked entrance signal, both endpoints return to receiving/sending; otherwise
+they return to receivingFree/sendingFree. The interstation section extends from
+each entrance outward toward its linked premain and onward to the layout edge.
+Entrance routes do not require lineblock consent; departure routes still do.
+Verify front passage, repeated reports and both endpoints with
+`node --env-file=.env.local --import tsx scripts/verify-lineblock-arrival.ts`.
 
 Active routes persist an ordered `path`. `reservedOccupations` is intentionally
 not used as a movement path because it is an unordered visual aggregation.

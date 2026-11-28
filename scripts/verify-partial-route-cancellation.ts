@@ -126,23 +126,45 @@ async function main() {
       await db.collection('stations').replaceOne({ _id: station._id } as never, missing);
       await assert.rejects(stationService.submitRouteInteract(command()), /fully reserved/);
       await db.collection('stations').replaceOne({ _id: station._id } as never, station);
+      // The retained boundary may be occupied; only the removed suffix must be clear.
+      await db.collection('sessions').updateOne({ _id: sessionId } as never, {
+        $set: {
+          [`runtime.physicalOccupations.${routeType}`]: {
+            stationId: routeType,
+            pieceId: middle,
+            occupied: true,
+            traversalState: null,
+            vehicles: [],
+            observedAt: now,
+            eventId: randomUUID(),
+          },
+        },
+      });
       const result = await stationService.submitRouteInteract(command());
       assert.equal(result.kind, 'suffix-cancelled');
       const saved = (await stationService.getStation(sessionId, routeType))!;
       const retained = saved.runtime.activeTrainRoutes[routeId];
-      assert.deepEqual(retained.path, route.path.slice(0, boundary));
+      assert.equal(saved.layout.pieces[middle].state.groups.occupation.state, 'occupied');
+      assert.deepEqual(retained.path, route.path.slice(0, boundary + 1));
       assert.equal(retained.sourcePieceId, source);
       assert.equal(retained.targetPieceId, middle);
       assert.ok(
         !retained.reservedOccupations.some((reservation) =>
-          [middle, suffix, target].includes(reservation.pieceId),
+          [suffix, target].includes(reservation.pieceId),
         ),
+      );
+      assert.deepEqual(
+        retained.reservedOccupations.find((reservation) => reservation.pieceId === middle),
+        route.reservedOccupations.find((reservation) => reservation.pieceId === middle),
       );
       const prefixIds = new Set(retained.path.map((step) => step.pieceId));
       assert.deepEqual(
         retained.reservedOccupations,
         route.reservedOccupations.filter((reservation) => prefixIds.has(reservation.pieceId)),
       );
+      await db.collection('sessions').updateOne({ _id: sessionId } as never, {
+        $unset: { [`runtime.physicalOccupations.${routeType}`]: '' },
+      });
       const cancel = command();
       cancel.payload.pieceId = source;
       delete (cancel.payload as { partialCancelRouteId?: string }).partialCancelRouteId;

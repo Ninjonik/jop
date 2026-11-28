@@ -1222,10 +1222,9 @@ function traceBackwardToBoundary(
   };
 }
 
-function canUseLineblockForRoute(
+function canDepartThroughLineblock(
   station: StationDocument,
   premainSignalPieceId: string,
-  routeClass: RuntimeRouteClass,
 ) {
   const premainState = station.runtime.premainSignalStates[premainSignalPieceId];
   if (!premainState) {
@@ -1236,10 +1235,6 @@ function canUseLineblockForRoute(
 
   const lineblockPiece = station.layout.pieces[premainState.linkedLineblockPieceId];
   const lineblockState = lineblockPiece?.state.groups.lineblock?.state ?? 'default';
-
-  if (routeClass === 'premain-to-platform') {
-    return lineblockState === 'receiving' || lineblockState === 'receivingFree';
-  }
 
   return lineblockState === 'sendingFree';
 }
@@ -1765,16 +1760,6 @@ export function buildRouteFromSelection(
     targetPiece.type === 'departureButton' &&
     targetControl === 'shunt';
 
-  if (
-    validateRuntimeAvailability &&
-    routeClass === 'premain-to-platform' &&
-    !canUseLineblockForRoute(station, sourcePieceId, routeClass)
-  ) {
-    throw new Error(
-      'The linked lineblock does not currently allow an inbound route from this premain signal.',
-    );
-  }
-
   const shuntSource =
     routeType === 'shunt' ? getShuntSourceTraversal(station, sourcePieceId, directionSign) : null;
   const startTraversal =
@@ -2015,7 +2000,7 @@ export function buildRouteFromSelection(
         );
         if (
           !premainSignalPieceId ||
-          !canUseLineblockForRoute(station, premainSignalPieceId, routeClass)
+          !canDepartThroughLineblock(station, premainSignalPieceId)
         ) {
           throw new Error(
             'The linked lineblock does not currently allow an outbound route in this direction.',

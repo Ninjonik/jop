@@ -32,9 +32,10 @@ export function truncateReservedRoute(
   for (const step of suffix) {
     const occupation = station.layout.pieces[step.pieceId]?.state.groups.occupation;
     if (
-      occupiedPieceIds.has(step.pieceId) ||
-      occupation?.variant === 'occupied' ||
-      occupation?.state === 'occupied'
+      step.pieceId !== pieceId &&
+      (occupiedPieceIds.has(step.pieceId) ||
+        occupation?.variant === 'occupied' ||
+        occupation?.state === 'occupied')
     ) {
       throw new Error('The route suffix is occupied and cannot be cancelled.');
     }
@@ -47,8 +48,9 @@ export function truncateReservedRoute(
   }
   // A white button that has already been released cannot act as a cancellation boundary.
   if (!reservations.has(pieceId)) throw new Error('The selected shunt button is not reserved.');
-  const suffixIds = new Set(suffix.map((step) => step.pieceId));
-  const prefix = route.path.slice(0, index);
+  // Keep the boundary button reserved as the retained route's destination.
+  const suffixIds = new Set(suffix.slice(1).map((step) => step.pieceId));
+  const prefix = route.path.slice(0, index + 1);
   if (prefix.some((step) => suffixIds.has(step.pieceId)))
     throw new Error('The route path overlaps its cancelled suffix.');
   return {

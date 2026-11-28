@@ -7,6 +7,35 @@ import { serializeStationLayout } from '../domain';
 import { createInitialStationLayout, placePieceAt } from '../layout';
 import { buildRouteFromSelection } from '../routes';
 
+test('entrance routes do not require lineblock consent', () => {
+  const station = createTestStation();
+  station.layout = createInitialStationLayout(12, 5, tiles, stateGroups);
+  const premain = placePieceAt(station.layout, 'premainSignal', 0, 2, tiles, stateGroups)!;
+  station.layout.pieces[premain].rotation = 180;
+  placePieceAt(station.layout, 'entrySignal', 1, 2, tiles, stateGroups);
+  placePieceAt(station.layout, 'departureSignal', 2, 2, tiles, stateGroups);
+  const target = placePieceAt(station.layout, 'departureButton', 3, 2, tiles, stateGroups)!;
+  placePieceAt(station.layout, 'track', 4, 2, tiles, stateGroups);
+  placePieceAt(station.layout, 'departureButton', 5, 2, tiles, stateGroups);
+  placePieceAt(station.layout, 'departureSignal', 6, 2, tiles, stateGroups);
+  const lineblock = placePieceAt(station.layout, 'lineblock', 0, 0, tiles, stateGroups)!;
+  station.runtime.premainSignalStates[premain] = {
+    linkedLineblockPieceId: lineblock,
+    canBuildPath: false,
+  };
+  for (const state of ['default', 'sending', 'receivingAwaitingConfirmation', 'receiving']) {
+    station.layout.pieces[lineblock].state.groups.lineblock.state = state;
+    const route = buildRouteFromSelection(station, premain, target, tiles);
+    assert.equal(route.routeClass, 'premain-to-platform');
+    assert.throws(
+      () => buildRouteFromSelection(station, target, premain, tiles),
+      /lineblock does not currently allow an outbound route/,
+    );
+  }
+  station.layout.pieces[lineblock].state.groups.lineblock.state = 'sendingFree';
+  assert.equal(buildRouteFromSelection(station, target, premain, tiles).routeClass, 'platform-to-premain');
+});
+
 function createTestStation(): StationDocument {
   const layout = createInitialStationLayout(10, 5, tiles, stateGroups);
 

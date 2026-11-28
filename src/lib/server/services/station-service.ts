@@ -2,6 +2,7 @@ import { truncateReservedRoute } from '@/lib/station/partial-route-cancellation'
 import type { PhysicalVehicleContact } from '@/lib/station/physical-trains';
 import { getButtonVisualState } from '@/lib/station/route-button-state';
 import { isInteriorShuntRouteTarget } from '@/lib/station/routes';
+import { getPremainAspect } from '@/lib/station/signal-aspects';
 import { randomUUID } from 'crypto';
 import { sessionClockSnapshot } from '../dis/session-clock';
 import { loadSessionStationIds } from '../dis/session-stations';
@@ -1113,13 +1114,7 @@ function buildResolvedRobloxSignalAspects(station: StationDocument) {
     if (signal.family !== 'premain') return;
     const entryId = entryLinks.get(pieceId);
     const entry = entryId ? resolved.get(entryId)?.aspect : null;
-    let aspect: RobloxResolvedSignalAspect = 'caution';
-    if (entry === 'proceed' || entry?.startsWith('expect')) aspect = 'proceed';
-    else if (entry?.startsWith('proceed40')) aspect = 'expect40';
-    else if (entry === 'proceed60') aspect = 'expect60';
-    else if (entry === 'proceed80') aspect = 'expect80';
-    else if (entry === 'proceed100') aspect = 'expect100';
-    resolved.set(pieceId, { ...signal, aspect });
+    resolved.set(pieceId, { ...signal, aspect: getPremainAspect(entry) });
   });
   return resolved;
 }
@@ -1495,33 +1490,30 @@ function applySessionTrainOccupations(station: StationDocument, session: Session
 }
 
 /**
- * AH uses the already-authored boundary of a station: the side of the entry
+ * Lineblocks use the already-authored boundary of a station: the side of the entry
  * signal opposite its direction of travel is the station-adjacent line
  * section. No separate sensor-to-section mapping is needed; every existing
  * occupation tile on that side belongs to that section.
  */
-function isAhAdjacentSectionOccupied(
+function isLineblockAdjacentSectionOccupied(
   station: StationDocument,
   session: SessionDocument,
   lineblockPieceId: string,
 ) {
   const premainLink = station.runtime.lineblockPremainLinks[lineblockPieceId];
   if (!premainLink) return null;
-  const entrySignalPieceId = getEntrySignalPieceIdForPremain(
-    station,
-    premainLink.premainSignalPieceId,
-  );
+  const entrySignalPieceId = cachedPremainEntryLinks(station).get(premainLink.premainSignalPieceId);
   const entrySignal = entrySignalPieceId ? station.layout.pieces[entrySignalPieceId] : null;
   if (!entrySignalPieceId || !entrySignal) return null;
 
-  const facing = getSignalFacingDirection(entrySignal.type, entrySignal.rotation);
-  if (!facing) return null;
   const entryX = getPieceCenter(station, entrySignalPieceId).x;
+  const premainX = getPieceCenter(station, premainLink.premainSignalPieceId).x;
+  if (entryX === premainX) return null;
   const isOutsideEntry = (pieceId: string) => {
     const candidate = station.layout.pieces[pieceId];
     if (!candidate || !candidate.state.groups.occupation) return false;
     const candidateX = getPieceCenter(station, pieceId).x;
-    return facing === 'left-to-right' ? candidateX < entryX : candidateX > entryX;
+    return premainX < entryX ? candidateX < entryX : candidateX > entryX;
   };
 
   const mockOccupied = Object.values(session.runtime.trains).some((train) =>
@@ -1552,7 +1544,7 @@ function syncAhBlockSignalAspects(station: StationDocument, session: SessionDocu
       if (!lineblock || !blockSignal || !isAhLineblockPieceType(lineblock.type)) return;
       if (!isBlockSignalPieceType(blockSignal.type) || !blockSignal.state.groups.signal) return;
 
-      const occupied = isAhAdjacentSectionOccupied(station, session, lineblockPieceId);
+      const occupied = isLineblockAdjacentSectionOccupied(station, session, lineblockPieceId);
       const callOnActive = Boolean(station.runtime.activePrivolavaciaSignals[blockSignalPieceId]);
       // Missing boundary wiring is fail-safe: a block signal may only clear
       // once the existing entry-signal boundary can be resolved.
@@ -3398,6 +3390,15 @@ function updateLineblockArrivalEligibility(
     return;
   }
 
+  const receivingPiece = receivingStation.layout.pieces[transit.receivingLineblockPieceId];
+  const automatic = receivingPiece && isAhLineblockPieceType(receivingPiece.type);
+  if (
+    !automatic &&
+    getLineblockVisualState(receivingStation, transit.receivingLineblockPieceId) !== 'receiving'
+  ) {
+    return;
+  }
+
   const receivingStationSensors = train.occupiedSensors.filter(
     (sensor) => sensor.stationId === transit.toStationId,
   );
@@ -3410,11 +3411,12 @@ function updateLineblockArrivalEligibility(
     trainIsInReceivingStation &&
     !receivingStation.runtime.activeTrainRoutes[transit.receivingRouteId];
 
-  // Sensor positions are the primary proof that the rear has cleared the entry
-  // signal. Once the route itself has fully released, that is the same proof
-  // expressed by the route lifecycle and also covers sparse/missing sensor
-  // records after the train reaches a platform.
-  if (completelyPastEntry || receivingRouteWasFullyReleased) {
+  // Ordinary odhlaska is offered on front passage. AH retains its automatic
+  // whole-train clearance rule, including the fully released route fallback.
+  const frontPassedEntry = receivingStationSensors.some(
+    (sensor) => sensor.pieceId === transit.entrySignalPieceId || !protectedPieceIds.has(sensor.pieceId),
+  );
+  if (automatic ? completelyPastEntry || receivingRouteWasFullyReleased : frontPassedEntry) {
     const receivingPiece = receivingStation.layout.pieces[transit.receivingLineblockPieceId];
     const linkedLineblock = session.topology.lineblockLinks[transit.linkId];
     const remoteEndpoint =
@@ -3596,18 +3598,16 @@ function updatePhysicalLineblockArrivalEligibility(
           premainLink.premainSignalPieceId,
           entrySignalPieceId,
         );
-    const entryWasPassed =
-      lineblockRuntime?.entryPassed === true ||
-      // A clear event from the entrance-signal sensor means the complete
-      // train has left that sensor. Occupied approach sections behind it are
-      // deliberately irrelevant to odhlaska.
-      (!occupied && occupiedPieceId === entrySignalPieceId) ||
-      // Route metadata survives route release, so an occupied switch or track
-      // directly beyond the entry signal is still valid proof of arrival.
-      (occupied && entryReleasePieceIds.includes(occupiedPieceId)) ||
-      // Some Roblox layouts report only the first sensor beyond the signal.
-      // Use that as equivalent evidence while the active route is available.
-      (occupied && occupiedStepIndex > entrySignalIndex);
+    const automatic = isAhLineblockPieceType(
+      receivingStation.layout.pieces[premainLink.lineblockPieceId].type,
+    );
+    const entryWasPassed = automatic
+      ? lineblockRuntime?.entryPassed === true ||
+        // AH retains its existing automatic clearance evidence.
+        (!occupied && occupiedPieceId === entrySignalPieceId) ||
+        (occupied && entryReleasePieceIds.includes(occupiedPieceId)) ||
+        (occupied && occupiedStepIndex > entrySignalIndex)
+      : occupied && occupiedPieceId === entrySignalPieceId;
     if (!entryWasPassed) {
       return;
     }
@@ -4105,7 +4105,7 @@ export const stationService = {
       session.updatedAt = nowIso();
 
       // Evaluate odhlaska before route progress can release an active receiving
-      // route. The entry-signal clear itself is the evidence we need to retain.
+      // route. Retain the entrance-sensor transition before releasing the route.
       const arrivalEligibleLinks = updatePhysicalLineblockArrivalEligibility(
         session,
         station,
@@ -5284,26 +5284,16 @@ export const stationService = {
       if (command.type.startsWith('ah:')) {
         throw new Error('AH controls are only available on automatic lineblocks.');
       }
-      const repairsCompletedArrival =
-        command.type === 'lineblock:mark-arrived' &&
-        localState === 'receivingFree' &&
-        remoteState === 'sending';
-      if (!repairsCompletedArrival) {
-        validateLineblockActionStates(command.type, localState, remoteState);
-      }
+      validateLineblockActionStates(command.type, localState, remoteState);
       if (
         command.type === 'lineblock:mark-arrived' &&
-        !repairsCompletedArrival &&
         !session.runtime.lineblocks[linked.link.id]?.arrivalAcknowledgementEligible
       ) {
         throw new Error(
-          'Odhlaska is only allowed after the complete train has passed the entrance signal.',
+          'Odhlaska is only allowed after the front of the train has passed the entrance signal.',
         );
       }
 
-      // Older runtime snapshots could persist this exact split when the
-      // outbound-route projection overwrote the sending side after odhlaska.
-      // Accept one repeat acknowledgement only to restore the paired state.
       applyLineblockActionStates(
         command.type,
         localStation,
@@ -5311,6 +5301,24 @@ export const stationService = {
         remoteStation,
         linked.remote.pieceId,
       );
+
+      if (command.type === 'lineblock:mark-arrived') {
+        const localOccupied = isLineblockAdjacentSectionOccupied(
+          localStation, session, command.payload.pieceId,
+        );
+        const remoteOccupied = isLineblockAdjacentSectionOccupied(
+          remoteStation, session, linked.remote.pieceId,
+        );
+        if (localOccupied === null || remoteOccupied === null) {
+          throw new Error(
+            'The interstation section cannot be determined. Check both lineblock and premain links.',
+          );
+        }
+        if (localOccupied || remoteOccupied) {
+          setLineblockVisualState(localStation, command.payload.pieceId, 'receiving');
+          setLineblockVisualState(remoteStation, linked.remote.pieceId, 'sending');
+        }
+      }
 
       syncPremainAvailability(localStation);
       syncPremainAvailability(remoteStation);

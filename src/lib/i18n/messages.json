@@ -2311,9 +2311,13 @@
     "Ovládanie AH je dostupné iba na prvkoch automatického hradla.",
     "Automatic block controls are only available on automatic block instruments."
   ],
-  "Odhlaska is only allowed after the complete train has passed the entrance signal.": [
-    "Odhlášku možno odoslať až po prejazde celého vlaku za vchodové návestidlo.",
-    "Train out of section can only be reported after the entire train has passed the entrance signal."
+  "Odhlaska is only allowed after the front of the train has passed the entrance signal.": [
+    "Odhlášku možno odoslať až po prejazde čela vlaku za vchodové návestidlo.",
+    "Train out of section can only be reported after the front of the train has passed the entrance signal."
+  ],
+  "The interstation section cannot be determined. Check both lineblock and premain links.": [
+    "Medzistaničný úsek nemožno určiť. Skontrolujte prepojenia traťových súhlasov s predzvesťami v oboch staniciach.",
+    "The interstation section cannot be determined. Check both lineblock and distant-signal links."
   ],
   "The selected switch button is not connected to a switch.": [
     "Výhybkové tlačidlo nie je pripojené k výhybke.",
