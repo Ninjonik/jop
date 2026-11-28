@@ -75,9 +75,13 @@ export function TrainWorkspace({
   );
   const enabled = !!sessionId && (active || !!number);
   const { value, error, refresh, applyConfirmed } = useDisResource<TrafficSnapshot>(
-    enabled ? '/api/dis/traffic?' + new URLSearchParams({ sessionId }) : null,
+    enabled ? '/api/dis/traffic?' + new URLSearchParams({ sessionId, liveOnly: 'true' }) : null,
     initial,
     10000,
+  );
+  const { value: catalogue, error: catalogueError } = useDisResource<{ timetables: Timetable[] }>(
+    enabled ? '/api/dis/session-timetables?' + new URLSearchParams({ sessionId }) : null,
+    { timetables: [] },
   );
   const applyRecord = useCallback(
     (record: EddEntry) => {
@@ -91,7 +95,13 @@ export function TrainWorkspace({
   );
   const now = useLeaseClock();
   const parts = operatingClockParts(value.clock?.offsetMinutes || 0, now);
-  const current = value.clock?.sessionId === sessionId ? value : initial;
+  const current = useMemo(
+    () =>
+      value.clock?.sessionId === sessionId
+        ? { ...value, timetables: catalogue.timetables }
+        : initial,
+    [value, catalogue, sessionId],
+  );
   const minute = current.clock ? clockMinutes(parts.minuteTime) : undefined;
   const context = useMemo(
     () => ({
@@ -101,7 +111,7 @@ export function TrainWorkspace({
       openTrain,
       refresh,
       applyRecord,
-      error,
+      error: error || catalogueError,
       available: !!sessionId,
       sessionId,
       stationId,
@@ -114,6 +124,7 @@ export function TrainWorkspace({
       refresh,
       applyRecord,
       error,
+      catalogueError,
       sessionId,
       stationId,
       writable,

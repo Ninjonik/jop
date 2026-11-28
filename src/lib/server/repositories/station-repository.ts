@@ -37,6 +37,7 @@ export const stationRepository = {
   async create(station: StationDocument) {
     const collection = await getCollection();
     await collection.insertOne(station);
+    globalThis.__jopStationCatalogues?.delete(station.sessionId);
     return station;
   },
 
@@ -47,14 +48,65 @@ export const stationRepository = {
     return station;
   },
 
+  async findIdentity(sessionId: string, stationId: string) {
+    return (await getCollection()).findOne<Pick<StationDocument, 'sessionId' | 'stationId'>>(
+      { sessionId, stationId },
+      { projection: { _id: 0, sessionId: 1, stationId: 1 } },
+    );
+  },
+
   async listBySessionId(sessionId: string) {
     const collection = await getCollection();
     return collection.find({ sessionId }).sort({ stationId: 1 }).toArray();
   },
 
-  async listAll() {
-    const collection = await getCollection();
-    return collection.find({}).sort({ sessionId: 1, stationId: 1 }).toArray();
+  async listSessionStationIds(sessionIds: string[]) {
+    if (!sessionIds.length) return [];
+    return (await getCollection())
+      .find<Pick<StationDocument, 'sessionId' | 'stationId'>>(
+        { sessionId: { $in: sessionIds } },
+        { projection: { _id: 0, sessionId: 1, stationId: 1 } },
+      )
+      .toArray();
+  },
+
+  async listSessionStationTracks(sessionIds: string[]) {
+    if (!sessionIds.length) return [];
+    return (await getCollection())
+      .aggregate<{
+        sessionId: string;
+        stationId: string;
+        tracks: { pieceId: string; type: string; texts: Record<string, string> }[];
+      }>([
+        { $match: { sessionId: { $in: sessionIds }, stationId: { $not: /^\s*inter\s*$/i } } },
+        {
+          $project: {
+            _id: 0,
+            sessionId: 1,
+            stationId: 1,
+            tracks: {
+              $map: {
+                input: {
+                  $filter: {
+                    input: { $objectToArray: '$layout.pieces' },
+                    as: 'piece',
+                    cond: {
+                      $regexMatch: { input: '$$piece.v.type', regex: 'track|peron|platform' },
+                    },
+                  },
+                },
+                as: 'piece',
+                in: {
+                  pieceId: '$$piece.k',
+                  type: '$$piece.v.type',
+                  texts: '$$piece.v.state.texts',
+                },
+              },
+            },
+          },
+        },
+      ])
+      .toArray();
   },
 
   async setPhysicalTrainLabels(station: StationDocument, labels: PhysicalTrainLabels) {
@@ -110,5 +162,6 @@ export const stationRepository = {
   async removeBySessionAndStationId(sessionId: string, stationId: string) {
     const collection = await getCollection();
     await collection.deleteOne({ sessionId, stationId });
+    globalThis.__jopStationCatalogues?.delete(sessionId);
   },
 };

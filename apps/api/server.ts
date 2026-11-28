@@ -1,10 +1,13 @@
 // Load configuration before imported repositories capture environment values.
-import './load-env';
 import { allowedClientOrigin, handleCors } from '@/lib/server/cors';
+import { startDisReadRealtime } from '@/lib/server/dis/read-realtime';
+import { pruneExpiredRobloxSessions } from '@/lib/server/repositories/session-lifecycle-repository';
+import { ROBLOX_SESSION_SWEEP_INTERVAL_MS } from '@/lib/server/roblox/session-liveness';
 import { flushSessionActivity, recordSessionActivity } from '@/lib/server/session-activity';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import sirv from 'sirv';
+import './load-env';
 
 import type { ChatNamespace } from '@/lib/server/dis/chat-realtime';
 import type { ChangeStream, Collection } from 'mongodb';
@@ -96,6 +99,25 @@ async function start() {
   stations = database.collection<StationDocument>('stations');
   const { startChatRealtime } = await import('@/lib/server/dis/chat-realtime');
   const stopChat = await startChatRealtime(io.of('/chat') as unknown as ChatNamespace);
+  const stopReadRealtime = await startDisReadRealtime(io.of('/dis-resources'), database);
+  let pruningSessions = false;
+  const pruneSessions = async () => {
+    if (pruningSessions || shuttingDown) return;
+    pruningSessions = true;
+    try {
+      await pruneExpiredRobloxSessions();
+    } catch (error) {
+      console.error('[sessions] Expired Roblox session cleanup failed:', error);
+    } finally {
+      pruningSessions = false;
+    }
+  };
+  const sessionCleanupTimer = setInterval(
+    () => void pruneSessions(),
+    ROBLOX_SESSION_SWEEP_INTERVAL_MS,
+  );
+  sessionCleanupTimer.unref();
+  void pruneSessions();
 
   io.on('connection', (socket) => {
     socket.on('station:rendered', (receipt) => {
@@ -296,8 +318,10 @@ async function start() {
     }
 
     shuttingDown = true;
+    clearInterval(sessionCleanupTimer);
     await stationChanges?.close();
     await stopChat();
+    await stopReadRealtime();
     await new Promise<void>((resolve) => io.close(() => resolve()));
     await new Promise<void>((resolve) => {
       if (!httpServer.listening) {

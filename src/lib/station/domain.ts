@@ -6,7 +6,7 @@ import { stateGroups, tiles } from '@/app/data/tiles';
 import type { GridCellRef, PieceRecord, StationLayout } from './layout';
 import { getDefaultTextValues, getInitialGroupSelections } from './tile-state';
 
-export type SessionStatus = 'active' | 'closed';
+export type SessionStatus = 'active' | 'inactive' | 'closed';
 export type PendingActionStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type ActionLogStatus = Extract<PendingActionStatus, 'completed' | 'failed' | 'cancelled'>;
 export type RobloxSessionHeartbeat = {
@@ -650,7 +650,7 @@ export const sessionDocumentSchema = z.object({
   _id: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),
-  status: z.enum(['active', 'closed']),
+  status: z.enum(['active', 'inactive', 'closed']),
   mockMode: z.boolean().default(true),
   interpreter: z
     .discriminatedUnion('kind', [

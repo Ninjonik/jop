@@ -14,6 +14,7 @@ import { databaseId, disDatabase, DisError, listDocuments } from './appwrite';
 import { requireStationClaim } from './claims';
 import { editDiary, projectDiary } from './edd-diary';
 import { getDisUniverseId } from './places';
+import { loadSessionStationIds } from './session-stations';
 import { loadOperatingTimetables } from './session-timetables';
 
 const identity = z.string().trim().min(1).max(64);
@@ -21,7 +22,7 @@ export const scopeSchema = z.object({ sessionId: identity, stationId: identity }
 export type DisScope = z.infer<typeof scopeSchema>;
 export async function requireStation(scope: DisScope) {
   const [station, session] = await Promise.all([
-    stationRepository.findBySessionAndStationId(scope.sessionId, scope.stationId),
+    stationRepository.findIdentity(scope.sessionId, scope.stationId),
     sessionRepository.findById(scope.sessionId),
   ]);
   if (!station || !session || session.status !== 'active')
@@ -34,7 +35,7 @@ export async function listEdd(scope: DisScope) {
   const existingIds = new Set(records.map((record) => record.$id));
   let imported = 0;
   const onward = new Map<string, { nextTransportPoint?: string; nextControlledArea?: string }>();
-  const controlledAreas = await stationRepository.listBySessionId(scope.sessionId);
+  const controlledAreas = await loadSessionStationIds(scope.sessionId);
   const hints = new Map<string, { movement: EddMovement; timetableId: string }>();
   const session = await sessionRepository.findById(scope.sessionId);
   if (

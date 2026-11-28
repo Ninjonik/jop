@@ -17,11 +17,11 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { getMongoDb } from '../mongo';
 import { sessionRepository } from '../repositories/session-repository';
-import { stationRepository } from '../repositories/station-repository';
 import { DisError } from './appwrite';
 import { chatMessagesCollection, sendChat } from './chat';
 import { requireStationClaim } from './claims';
 import { sessionClockSnapshot } from './session-clock';
+import { loadSessionStationIds } from './session-stations';
 import { loadOperatingTimetables } from './session-timetables';
 
 const identity = z.string().trim().min(1).max(64);
@@ -371,7 +371,7 @@ export async function editDiary(input: unknown, profile: UserProfile) {
 
 export async function diaryContacts(sessionId: string, stationId: string) {
   const [stations, session] = await Promise.all([
-    stationRepository.listBySessionId(sessionId),
+    loadSessionStationIds(sessionId),
     sessionRepository.findById(sessionId),
   ]);
   const neighbours = new Set<string>();

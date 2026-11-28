@@ -26,6 +26,11 @@ else
   [[ "$branch" == main || "$branch" == master ]] || exit 2
   git -C /home/services/jop fetch origin "$branch"
   revision=$(git -C /home/services/jop rev-parse "origin/$branch")
+  if [[ -f /var/lib/jop/current/.deployment-revision && "$(cat /var/lib/jop/current/.deployment-revision)" == "$revision" ]]; then
+    echo "Revision already deployed: $revision"
+    rmdir "$stage"
+    exit 0
+  fi
   git -C /home/services/jop archive "$revision" | tar -x -C "$stage"
 fi
 for envfile in .env .env.local .env.production .env.production.local; do
@@ -36,12 +41,6 @@ done
 cd "$stage"
 [[ -f apps/api/server.ts ]] || { echo 'Push the API/SPA migration before deploying this revision.'; exit 1; }
 npm ci --include=dev --no-audit --no-fund
-npm run build
-node scripts/deploy/check-public-build.mjs
-ln -s "$stage" /var/lib/jop/current.next
-mv -Tf /var/lib/jop/current.next /var/lib/jop/current
-sudo /usr/bin/systemctl restart jop.service
-echo "SPA and API deployed: $revision"
 node --import tsx scripts/configure-desktop-platform.ts
 counter=$(cat /var/lib/jop/release-counter 2>/dev/null || echo 0)
 counter=$((counter + 1))
@@ -53,10 +52,36 @@ export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=''
 export JOP_RELEASE_VERSION="$version"
 export JOP_RELEASE_REVISION="$revision"
 node scripts/deploy/release-config.mjs
-sudo /usr/local/sbin/jop-desktop-build
+sudo /usr/local/sbin/jop-desktop-build "$stage"
 # Debian's NSIS 3.11 packages the Windows binary; Ubuntu's older NSIS lacks
 # RestartManager.nsh required by the current Tauri installer template.
 export XDG_CACHE_HOME=/var/lib/jop/build-cache
 npm run tauri -w @jop/spa -- bundle --target x86_64-pc-windows-msvc --bundles nsis --config "$stage/desktop-release.json"
+# Both desktop targets are complete before building or activating the web/API.
+npm run build
+node scripts/deploy/check-public-build.mjs
+previous=$(readlink -f /var/lib/jop/current || true)
+ln -s "$stage" /var/lib/jop/current.next
+mv -Tf /var/lib/jop/current.next /var/lib/jop/current
+sudo /usr/bin/systemctl restart jop.service
+healthy=false
+for attempt in {1..30}; do
+  if curl --silent --fail --max-time 2 http://127.0.0.1:3039/ >/dev/null; then
+    healthy=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$healthy" != true ]]; then
+  if [[ -n "$previous" ]]; then
+    ln -s "$previous" /var/lib/jop/current.next
+    mv -Tf /var/lib/jop/current.next /var/lib/jop/current
+    sudo /usr/bin/systemctl restart jop.service
+  fi
+  echo 'New API failed its health check; restored the previous build.' >&2
+  exit 1
+fi
+echo "SPA and API deployed: $revision"
 node scripts/deploy/publish-release.mjs
+printf '%s\n' "$revision" > "$stage/.deployment-revision"
 echo "Published signed Linux and Windows release $version"

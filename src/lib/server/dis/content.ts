@@ -8,10 +8,10 @@ import { ID, Query, type Models } from 'node-appwrite';
 import { z } from 'zod';
 import { getMongoDb } from '../mongo';
 import { sessionRepository } from '../repositories/session-repository';
-import { stationRepository } from '../repositories/station-repository';
 import { databaseId, disDatabase, DisError, listDocuments } from './appwrite';
 import { requireStation } from './edd';
 import { getDisUniverseId } from './places';
+import { loadSessionStationIds } from './session-stations';
 import { loadOperatingTimetables } from './session-timetables';
 
 export async function loadDisDocuments(canEdit: boolean) {
@@ -79,7 +79,7 @@ export async function loadRadioRecipients(sessionId: string) {
   if (!session || session.status !== 'active')
     throw new DisError(404, 'Aktívna relácia neexistuje.');
   const [stations, drivers, timetables] = await Promise.all([
-    stationRepository.listBySessionId(sessionId),
+    loadSessionStationIds(sessionId),
     (await getMongoDb())
       .collection<DriverTrain>('session_driver_trains')
       .find({ sessionId, expiresAt: { $gt: Date.now() } })

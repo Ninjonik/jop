@@ -142,6 +142,19 @@ The project explicitly follows KISS, YAGNI, and DRY.
 - Do not add optimistic canonical station updates.
 - Editor state is the exception: the editor may mutate local state because it is an authoring tool.
 
+### Database Reads, Caching, And Realtime Invalidation
+
+- Fetch only the records and fields required by the current operation. Apply session, place, universe, station, user, status, and pagination filters in the database before loading results. Use projections, summaries, or counts instead of fetching full station layouts, runtime state, timetables, or profile collections for labels and selectors.
+- Cache reusable database read models by default, including infrequently changed reference data. Timetables, station layouts/catalogues, network definitions, and similar session reference data should be loaded once per relevant scope and reused until invalidated. A low probability of edits is a reason to cache with invalidation, not to refetch the full data on every poll.
+- Reuse `useDisResource` and `src/lib/dis/read-cache.ts` for browser reads. Consumers of the same scoped URL must share cached results, in-flight requests, and refresh scheduling. Include every relevant scope in the cache key; clear user-specific reads on logout or account changes. Never share protected read models across users.
+- Reuse `src/lib/dis/read-realtime.tsx` for Appwrite subscriptions and the authenticated MongoDB-backed `/dis-resources` Socket.IO namespace. Maintain collection-to-read dependencies in `src/lib/dis/read-invalidation.ts` when adding or changing a read model. Successful writes must invalidate dependent reads or apply their confirmed result immediately.
+- Treat realtime events as invalidation signals: refresh through the authorized read endpoint rather than trusting event payloads as canonical records. Refresh after reconnect and retain a bounded recovery check for missed events or unavailable listeners; reference reads currently use a 60-second recovery interval. Avoid frequent full-data polling for reference data.
+- Reuse server-side station catalogue and timetable caches instead of introducing parallel caches. Invalidate them on relevant writes, deletions, session cleanup, and change-stream reconnects. Where revision checks are used, fetch minimal revision metadata and reload definitions only when changed. Do not silently serve cached data when a required validation fails.
+- Keep fixed station layouts separate from live station state. Never cache authorization decisions, ownership validation, or command preconditions as substitutes for fresh server checks. Preserve the canonical station snapshot stream and server-confirmed railway controls.
+- Hidden DIS workspaces must pause reads through `DisReadVisibility` while preserving drafts and mounted interaction state. Resume with a refresh when dirty or stale. Share clock reads and separate slowly changing reference catalogues from frequently changing operational responses.
+- Abort timed-out, superseded, and unused requests; do not merely stop awaiting them. Protect confirmed writes and scope changes from older responses. Keep cache storage bounded and preserve BSON identifiers when cloning cached persistence records.
+- Verify request deduplication, scoped queries, cache isolation, invalidation after writes and external edits, reconnect recovery, hidden-screen behavior, timeout cancellation, and stale-response ordering. Reuse the existing UI regression tests and `scripts/verify-read-caches.ts` / `scripts/verify-read-realtime.ts` where applicable.
+
 ### Station layout
 
 The shared layout shape must remain:

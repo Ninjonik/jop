@@ -7,6 +7,8 @@ import { useRouter } from '@/lib/navigation';
 import type { Models } from 'appwrite';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { reconnectDelay } from '../reconnect';
+import { setDisReadIdentity } from './read-cache';
+import { DisReadRealtime } from './read-realtime';
 import { restoreDisSession } from './restore-session';
 
 interface DisAuthContextType {
@@ -50,6 +52,8 @@ export function DisAuthProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     try {
       const currentAccount = await restoreDisSession();
+      const currentUserId = currentAccount?.$id ?? null;
+      if (setDisReadIdentity(currentUserId)) clearDisToken();
       setUser(currentAccount);
       if (!currentAccount) {
         setProfile(null);
@@ -152,6 +156,7 @@ export function DisAuthProvider({ children }: { children: React.ReactNode }) {
         canDriveTrain,
       }}
     >
+      {user && <DisReadRealtime key={user.$id} userId={user.$id} />}
       {children}
     </DisAuthContext.Provider>
   );

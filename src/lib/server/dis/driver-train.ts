@@ -9,11 +9,11 @@ import { MongoServerError } from 'mongodb';
 import { createHash } from 'node:crypto';
 import { getMongoDb } from '../mongo';
 import { gsmRRepository } from '../repositories/gsm-r-repository';
-import { stationRepository } from '../repositories/station-repository';
 import { isRobloxSessionLive } from '../services/station-service';
 import { DisError } from './appwrite';
 import { requireLiveSession } from './claims';
 import { getDisUniverseId } from './places';
+import { loadSessionStationIds } from './session-stations';
 import { loadOperatingTimetables } from './session-timetables';
 
 async function drivingSession(sessionId: string) {
@@ -41,16 +41,19 @@ const driverKey = (sessionId: string, userId: string) =>
     .update(JSON.stringify([sessionId, userId]))
     .digest('hex');
 
-export async function loadDriverDashboard(sessionId: string, profile: UserProfile) {
+export async function loadDriverDashboard(
+  sessionId: string,
+  profile: UserProfile,
+  liveOnly = false,
+) {
   const session = await drivingSession(sessionId);
   if (session.interpreter.kind !== 'roblox') throw new DisError(400, 'Chýba sieť GVD.');
-  const [trains, timetables, stations, radios] = await Promise.all([
+  const [trains, timetables, stations, radio] = await Promise.all([
     (await collection()).find({ sessionId, expiresAt: { $gt: Date.now() } }).toArray(),
-    loadOperatingTimetables(sessionId),
-    stationRepository.listBySessionId(sessionId),
-    gsmRRepository.list(sessionId),
+    liveOnly ? Promise.resolve([]) : loadOperatingTimetables(sessionId),
+    liveOnly ? Promise.resolve([]) : loadSessionStationIds(sessionId),
+    gsmRRepository.findByUser(sessionId, profile.userId),
   ]);
-  const radio = radios.find((radio) => radio.binding?.userId === profile.userId);
   const currentStationId = radio ? physicalVehicleStation(session, radio.sensorId) : null;
   const live = isRobloxSessionLive(session);
   return {

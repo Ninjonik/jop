@@ -5,8 +5,9 @@ exec 9>/run/lock/jop-desktop-build.lock
 flock 9
 # Also wait for a bootstrap build started before this lock was installed.
 while [[ -n "$(/usr/bin/docker ps -q --filter ancestor=jop-desktop-builder:22.04)" ]]; do sleep 5; done
-stage=$(readlink -f /var/lib/jop/current)
-[[ "$stage" == /var/lib/jop/builds/build.* && -f "$stage/desktop-release.json" ]] || exit 2
+[[ $# -eq 1 ]] || exit 2
+stage=$(readlink -f -- "$1")
+[[ "$(dirname -- "$stage")" == /var/lib/jop/builds && "$(basename -- "$stage")" == build.* && -f "$stage/desktop-release.json" ]] || exit 2
 exec /usr/bin/docker run --rm --pull never --cpus=4 --memory=12g \
   --user "$(id -u jop):$(id -g jop)" --cap-drop ALL --security-opt no-new-privileges \
   --mount "type=bind,src=$stage,dst=/work" \

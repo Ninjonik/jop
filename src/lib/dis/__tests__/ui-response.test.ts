@@ -9,6 +9,7 @@ import {
   DispatcherFeedbackStatus,
 } from '@/app/components/ui/DispatcherFeedback';
 import { WorkspacePage } from '@/app/components/ui/WorkspacePage';
+import { Realtime } from 'appwrite';
 import {
   Window,
   type HTMLButtonElement as TestButton,
@@ -19,7 +20,7 @@ import { test, type TestContext } from 'node:test';
 import { act, createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import type { Socket } from 'socket.io-client';
+import { Socket } from 'socket.io-client';
 import { clearDisToken } from '../api-client';
 import { account, type UserProfile } from '../appwrite-client';
 import { DisAuthProvider } from '../auth-context';
@@ -27,6 +28,9 @@ import type { ChatClientEvents, ChatServerEvents } from '../chat';
 import { mergeChatMessages, type ChatMessage } from '../chat';
 import type { EddMessage, EddSendCommand } from '../edd';
 import { emptyRadioTerminal, RADIO_LEASE_MS, type RadioTerminalState } from '../radio';
+import { invalidateDisReads } from '../read-cache';
+import { pathsForCollection } from '../read-invalidation';
+import { DisReadVisibility } from '../read-visibility';
 import type { PlannedShift, ShiftPlan } from '../shift-plan';
 import { useDisResource } from '../use-dis-resource';
 import { useEddOutbox } from '../use-edd-outbox';
@@ -56,6 +60,15 @@ async function mountHook<T>(context: TestContext, hook: () => T, render?: () => 
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
   clearDisToken();
+  context.mock.method(Realtime.prototype, 'subscribe', async () => ({
+    unsubscribe: async () => {},
+    close: async () => {},
+    update: async () => {},
+  }));
+  context.mock.method(Realtime.prototype, 'disconnect', async () => {});
+  context.mock.method(Socket.prototype, 'connect', function (this: Socket) {
+    return this;
+  });
   context.mock.method(account, 'createJWT', async () => ({ jwt: 'test-token' }));
   const container = window.document.createElement('div');
   window.document.body.append(container);
@@ -293,6 +306,121 @@ async function settleTimers() {
     await new Promise((resolve) => setTimeout(resolve, 30));
   });
 }
+
+test('two consumers share one GET and confirmed updates without stale response rollback', async (context) => {
+  let calls = 0;
+  const pending = deferred<Response>();
+  context.mock.method(globalThis, 'fetch', () => {
+    calls++;
+    return pending.promise;
+  });
+  const view = await mountHook(context, () => ({
+    first: useDisResource('/shared', { name: 'initial' }),
+    second: useDisResource('/shared', { name: 'initial' }),
+  }));
+  await settleTimers();
+  assert.equal(calls, 1);
+  await act(async () => view.value.first.applyConfirmed(() => ({ name: 'confirmed' })));
+  assert.equal(view.value.second.value.name, 'confirmed');
+  await act(async () => pending.resolve(Response.json({ name: 'obsolete' })));
+  assert.equal(view.value.first.value.name, 'confirmed');
+  assert.equal(view.value.second.value.name, 'confirmed');
+});
+
+test('hidden workspaces abort pending reads and defer invalidation until visible', async (context) => {
+  let visible = true;
+  let calls = 0;
+  let signal: AbortSignal | undefined;
+  context.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
+    calls++;
+    signal = init.signal as AbortSignal;
+    if (calls > 1) return Response.json({ name: 'fresh' });
+    return new Promise<Response>((_resolve, reject) =>
+      signal!.addEventListener('abort', () => reject(new Error('aborted'))),
+    );
+  });
+  let current!: ReturnType<typeof useDisResource<{ name: string }>>;
+  function Consumer() {
+    current = useDisResource('/visibility', { name: 'draft' });
+    return null;
+  }
+  const view = await mountHook(
+    context,
+    () => null,
+    () => createElement(DisReadVisibility, { active: visible }, createElement(Consumer)),
+  );
+  await settleTimers();
+  visible = false;
+  await view.render();
+  assert.equal(signal?.aborted, true);
+  await act(async () => invalidateDisReads(['/visibility']));
+  await settleTimers();
+  assert.equal(calls, 1);
+  assert.equal(current.value.name, 'draft');
+  visible = true;
+  await view.render();
+  await settleTimers();
+  assert.equal(calls, 2);
+  assert.equal(current.value.name, 'fresh');
+});
+
+test('collection events refresh only dependent cached resources', async (context) => {
+  const calls = new Map<string, number>();
+  context.mock.method(globalThis, 'fetch', async (url: unknown) => {
+    const key = String(url);
+    calls.set(key, (calls.get(key) ?? 0) + 1);
+    return Response.json({ items: [calls.get(key)] });
+  });
+  await mountHook(context, () => ({
+    documents: useDisResource('/api/dis/documents', { items: [] }),
+    lines: useDisResource('/api/dis/lines?placeId=1', { items: [] }),
+  }));
+  await settleTimers();
+  await act(async () => invalidateDisReads(pathsForCollection('documents')));
+  await settleTimers();
+  assert.equal(calls.get('/api/dis/documents'), 2);
+  assert.equal(calls.get('/api/dis/lines?placeId=1'), 1);
+  await act(async () => invalidateDisReads());
+  await settleTimers();
+  assert.equal(calls.get('/api/dis/documents'), 3, 'Reconnect resynchronizes cached reads');
+  assert.equal(calls.get('/api/dis/lines?placeId=1'), 2);
+});
+
+test('read timeout aborts the HTTP request and exposes a recovery error', async (context) => {
+  let fireTimeout = () => {};
+  let signal: AbortSignal | undefined;
+  const schedule = globalThis.setTimeout;
+  context.mock.method(globalThis, 'setTimeout', ((...args: Parameters<typeof setTimeout>) => {
+    if (args[1] === 12000) {
+      fireTimeout = () => (args[0] as () => void)();
+      return schedule(() => {}, 60000);
+    }
+    return schedule(...args);
+  }) as typeof setTimeout);
+  context.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
+    signal = init.signal as AbortSignal;
+    return new Promise<Response>((_resolve, reject) =>
+      signal!.addEventListener('abort', () => reject(new Error('aborted'))),
+    );
+  });
+  const view = await mountHook(context, () => useDisResource('/timeout', {}));
+  await settleTimers();
+  await act(async () => fireTimeout());
+  assert.equal(signal?.aborted, true);
+  assert.match(view.value.error || '', /Načítanie trvalo/);
+});
+
+test('clearing authentication discards cached data and ignores a previous user save response', async (context) => {
+  context.mock.method(globalThis, 'fetch', async () => Response.json({ name: 'previous user' }));
+  const view = await mountHook(context, () => useDisResource('/private', { name: '' }));
+  await settleTimers();
+  const commit = view.value.applyConfirmed;
+  await act(async () => {
+    clearDisToken();
+    commit(() => ({ name: 'must not leak' }));
+  });
+  assert.notEqual(view.value.value.name, 'must not leak');
+});
 const shift: PlannedShift = {
   $id: 'shift',
   title: 'Morning',

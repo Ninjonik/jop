@@ -18,7 +18,9 @@ export async function GET(request: Request) {
     const session = await requireLiveSession(sessionId);
     const db = await getMongoDb();
     const [timetables, legacy, overlay, drivers, clock] = await Promise.all([
-      loadOperatingTimetables(sessionId),
+      new URL(request.url).searchParams.get('liveOnly') === 'true'
+        ? Promise.resolve([])
+        : loadOperatingTimetables(sessionId),
       listDocuments<Models.Document & EddRecord>('edd_records', [
         Query.equal('sessionId', sessionId),
       ]),

@@ -700,7 +700,44 @@ Relevant files:
 - `roblox/ServerScriptService/JopBridge/*`
 
 The Roblox bridge sends heartbeats every 20 seconds against the backend's
-60-second liveness timeout. MessagingService invalidations trigger delta queue
+60-second liveness timeout.
+
+Session liveness is derived from heartbeats, independently of the last persisted
+status. A server-owned sweep runs every 20 seconds, marks Roblox sessions inactive
+after 60 seconds without a heartbeat, and deletes them and their session-owned
+records transactionally after 120 seconds. A heartbeat during the grace period
+restores active status. Missing legacy heartbeats use creation time for expiry;
+mock sessions and reusable templates are not expired.
+
+Session list reads project only session metadata and station IDs for sessions
+with recent heartbeats. DIS network reads first select the requested universe
+and place, then fetch only those sessions' public station track types and labels
+using a Mongo projection. They do not transfer full layouts or runtime state.
+
+DIS GET read models share a URL-keyed browser cache and one in-flight request
+and polling schedule per resource. Hidden workspaces pause their read consumers
+without unmounting drafts, voice connections, or ownership controls. Successful
+writes update the shared read model or invalidate its dependent resources; old
+requests cannot overwrite confirmed writes. Reads abort on timeout or loss of
+their last active consumer. Logout clears the browser cache.
+
+Appwrite realtime subscriptions invalidate dependent Appwrite read models.
+An authenticated `/dis-resources` Socket.IO namespace publishes collection-only
+Mongo invalidations; it does not transport database records or grant access.
+Reconnect invalidates reads, and rarely changed resources retain a 60-second
+recovery recheck for unavailable/missed realtime events. Dynamic operational
+reads keep their existing intervals. The invalidation stream excludes routine
+station snapshots and heartbeat updates and never fetches full documents.
+
+Layout-derived station IDs and track summaries are cached lazily by session,
+invalidated on station creation, removal, layout replacement, and session expiry.
+Canonical runtime snapshots are never cached for command validation. Timetable
+definitions are cached separately from live train/EDD data, with small revision
+reads detecting edits (including direct database edits) before reuse. Legacy
+Mongo ObjectIds are preserved for conditional writes. Driver and traffic polling
+can request live-only responses; their static catalogues load independently.
+
+MessagingService invalidations trigger delta queue
 fetches; a 10-second delta poll recovers missed notifications without periodic
 full snapshots. Report batches are serialized per channel and failed batches
 do not overwrite newer queued sensor transitions. See `roblox/README.md` for

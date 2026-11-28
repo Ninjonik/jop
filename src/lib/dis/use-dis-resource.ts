@@ -1,84 +1,59 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { reconnectDelay } from '../reconnect';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { disFetch } from './api-client';
+import {
+  applyConfirmedRead,
+  getDisRead,
+  isCurrentDisRead,
+  refreshDisRead,
+  subscribeDisRead,
+} from './read-cache';
+import { useDisReadVisible } from './read-visibility';
 
 export function useDisResource<T>(url: string | null, initial: T, intervalMs = 15000) {
-  const [value, setValue] = useState<T>(initial);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(!!url);
-  const generation = useRef(0);
-  const failures = useRef(0);
-  const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const active = useRef(true);
-  const currentUrl = useRef(url);
-  // Commit only confirmed writes, invalidating any older GET already in flight.
+  const visible = useDisReadVisible();
+  const emptyKey = useId();
+  const [lastUrl, setLastUrl] = useState(url);
+  if (url && url !== lastUrl) setLastUrl(url);
+  const read = getDisRead(url ?? lastUrl ?? `inactive:${emptyKey}`, initial);
+  const scope = useRef(url);
+  const mounted = useRef(true);
+  useEffect(() => {
+    scope.current = url;
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, [url]);
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      if (!url) return () => {};
+      return subscribeDisRead(url, read, listener, intervalMs, visible, (signal) =>
+        disFetch<T>(url, { signal }),
+      );
+    },
+    [url, read, intervalMs, visible],
+  );
+  const getSnapshot = useCallback(() => read.snapshot, [read]);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const refresh = useCallback(async () => {
+    if (url && mounted.current && scope.current === url && isCurrentDisRead(url, read))
+      await refreshDisRead(read);
+  }, [url, read]);
   const applyConfirmed = useCallback(
     (update: (previous: T) => T) => {
-      if (!active.current || currentUrl.current !== url) return;
-      generation.current++;
-      clearTimeout(retry.current);
-      failures.current = 0;
-      setValue(update);
-      setError(null);
-      setLoading(false);
+      if (url && mounted.current && scope.current === url && isCurrentDisRead(url, read))
+        applyConfirmedRead(read, (previous) => update(previous as T));
     },
-    [url],
+    [url, read],
   );
-  const refresh = useCallback(
-    async function refreshResource() {
-      if (!url || !active.current || currentUrl.current !== url) return;
-      clearTimeout(retry.current);
-      const request = ++generation.current;
-      let timeout: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const result = await Promise.race([
-          disFetch<T>(url),
-          new Promise<never>((_, reject) => {
-            timeout = setTimeout(
-              () => reject(new Error('Načítanie trvalo príliš dlho. Skúste to znova.')),
-              12000,
-            );
-          }),
-        ]);
-        if (active.current && request === generation.current) {
-          failures.current = 0;
-          setValue(result);
-          setError(null);
-        }
-      } catch (error) {
-        if (active.current && request === generation.current) {
-          retry.current = setTimeout(
-            () => void refreshResource(),
-            reconnectDelay(failures.current++),
-          );
-          setError(error instanceof Error ? error.message : 'Údaje sa nepodarilo načítať.');
-        }
-      } finally {
-        clearTimeout(timeout);
-        if (active.current && request === generation.current) setLoading(false);
-      }
-    },
-    [url],
-  );
-  useEffect(() => {
-    active.current = true;
-    currentUrl.current = url;
-    generation.current++;
-    const initial = setTimeout(refresh, 0);
-    const interval = setInterval(() => {
-      if (!failures.current) void refresh();
-    }, intervalMs);
-    const online = () => void refresh();
-    window.addEventListener('online', online);
-    return () => {
-      active.current = false;
-      clearTimeout(initial);
-      clearTimeout(retry.current);
-      failures.current = 0;
-      window.removeEventListener('online', online);
-      clearInterval(interval);
-    };
-  }, [refresh, intervalMs, url]);
-  return { value, loading, error, refresh, applyConfirmed };
+  return {
+    value: snapshot.value as T,
+    requestedAt: snapshot.requestedAt,
+    receivedAt: snapshot.receivedAt,
+    error: url ? snapshot.error : null,
+    loading: !!url && snapshot.loading,
+    refresh,
+    applyConfirmed,
+  };
 }

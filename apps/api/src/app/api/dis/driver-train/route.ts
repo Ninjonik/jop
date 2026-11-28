@@ -12,6 +12,7 @@ export async function GET(request: Request) {
     loadDriverDashboard(
       sessionIdSchema.parse(new URL(request.url).searchParams.get('sessionId')),
       await requireDisProfile(request),
+      new URL(request.url).searchParams.get('liveOnly') === 'true',
     ),
   );
 }

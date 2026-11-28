@@ -27,6 +27,10 @@ export const gsmRRepository = {
   async list(sessionId: string) {
     return (await collection()).find({ sessionId }).toArray();
   },
+
+  async findByUser(sessionId: string, userId: string) {
+    return (await collection()).findOne({ sessionId, 'binding.userId': userId });
+  },
   async initialize(sessionId: string, sensorIds: string[]) {
     const vehicles = await collection();
     await vehicles.bulkWrite(

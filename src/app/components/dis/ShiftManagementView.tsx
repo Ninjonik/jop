@@ -1,6 +1,7 @@
 'use client';
 import { ActionFeedback } from '@/app/components/ui/DispatcherFeedback';
 import { WorkspacePage } from '@/app/components/ui/WorkspacePage';
+import { useDisReadVisible } from '@/lib/dis/read-visibility';
 import { useTranslation } from '@/lib/i18n/client';
 
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
@@ -23,6 +24,7 @@ type Booking = {
 };
 
 export function ShiftManagementView() {
+  const visible = useDisReadVisible();
   const t = useTranslation();
   const { profile, canManageStaff, canDriveTrain, canOperateStation } = useDisAuth();
   const [shifts, setShifts] = useState<Shift[]>([]);
@@ -66,13 +68,18 @@ export function ShiftManagementView() {
   }, [loadShifts]);
 
   useEffect(() => {
-    if (!selectedShiftId) return;
+    if (!visible || !selectedShiftId) return;
+    const controller = new AbortController();
+    let reading = false;
     let cancelled = false;
     const refresh = async () => {
+      if (reading) return;
+      reading = true;
       const generation = bookingGeneration.current;
       try {
         const result = await disFetch<{ bookings: Booking[]; plan: ShiftPlan | null }>(
           `/api/dis/shifts?${new URLSearchParams({ shiftId: selectedShiftId })}`,
+          { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]) },
         );
         if (!cancelled && generation === bookingGeneration.current) {
           setBookings(result.bookings);
@@ -91,9 +98,10 @@ export function ShiftManagementView() {
     const interval = setInterval(refresh, 15000);
     return () => {
       cancelled = true;
+      controller.abort();
       clearInterval(interval);
     };
-  }, [selectedShiftId]);
+  }, [selectedShiftId, visible]);
 
   async function manage(command: 'status' | 'attendance', id: string, value: string) {
     if (command === 'attendance') {

@@ -112,9 +112,12 @@ The Windows 7 appearance is the application theme, not a Windows 7 OS target.
 
 The production webhook accepts authenticated pushes to `master` (the current
 default branch) and `main`. `/usr/local/sbin/deploy-jop` stages an immutable source
-snapshot, reuses the existing server `.env*` files and `/etc/jop.env`, builds both
-workspaces, switches `/var/lib/jop/current`, and restarts `jop.service`. Failed API
-health checks restore the previous snapshot. Desktop builds run afterwards in
+snapshot and reuses the existing server `.env*` files and `/etc/jop.env`. It builds
+both desktop installers in that staging directory first, then builds and checks
+the web/API, switches `/var/lib/jop/current`, and restarts `jop.service` once.
+The previous web/API stays running throughout all builds. Duplicate deployments
+of an already successfully deployed revision are skipped. Failed API
+health checks restore the previous snapshot with a recovery restart. Desktop builds run in
 the Ubuntu 22.04 container defined by `scripts/deploy/Dockerfile.desktop`.
 `cargo-xwin` cross-compiles the Windows executable; the VPS's NSIS 3.11 packages
 its installer. Linux produces AppImage/deb with the media framework included.

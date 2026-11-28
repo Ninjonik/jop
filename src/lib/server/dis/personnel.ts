@@ -1,4 +1,5 @@
 import type { UserProfile } from '@/lib/dis/appwrite-client';
+import { callsignNumber } from '@/lib/dis/callsign';
 import { canAssignShiftRole, type PlannedShift } from '@/lib/dis/shift-plan';
 import { clockMinutes, clockSchema, formatMinute } from '@/lib/dis/timetable';
 import { ID, Query, type Models } from 'node-appwrite';
@@ -11,9 +12,16 @@ import { readShiftPlan } from './shift-planning';
 type StoredShift = Models.Document & Omit<PlannedShift, 'plan'> & { planJson?: string };
 
 export async function loadStaff() {
-  return {
-    profiles: (await ensurePersonnelCallsigns()).sort((a, b) => a.name.localeCompare(b.name)),
-  };
+  let profiles = await listDocuments<Models.Document & UserProfile>('profiles');
+  const numbers = new Set<string>();
+  const needsRepair = profiles.some((profile) => {
+    const number = callsignNumber(profile.callsign);
+    if (!number || numbers.has(number)) return true;
+    numbers.add(number);
+    return false;
+  });
+  if (needsRepair) profiles = await ensurePersonnelCallsigns();
+  return { profiles: profiles.sort((a, b) => a.name.localeCompare(b.name)) };
 }
 export async function assessStaff(body: unknown) {
   const { id, ...assessment } = z

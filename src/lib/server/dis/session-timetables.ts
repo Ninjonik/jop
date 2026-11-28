@@ -1,6 +1,7 @@
 import { validateGvdPlan } from '@/lib/dis/gvd-validation';
 import type { TimetableInput } from '@/lib/dis/timetable';
 import { checkTimetableConflicts, normalizeTimetable } from '@/lib/dis/timetable';
+import type { ObjectId } from 'mongodb';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getMongoDb } from '../mongo';
@@ -10,7 +11,7 @@ import { loadLines } from './lines';
 import { assertTimetableNotDriven, loadTimetables, validateTimetablePlace } from './timetables';
 
 type SessionTimetable = TimetableInput & {
-  _id: string;
+  _id: string | ObjectId;
   sessionId: string;
   id: string;
   updatedAt: string;
@@ -18,7 +19,55 @@ type SessionTimetable = TimetableInput & {
 async function collection() {
   return (await getMongoDb()).collection<SessionTimetable>('session_timetables');
 }
-async function sessionTrains(sessionId: string) {
+type SessionTrain = Omit<SessionTimetable, 'id' | 'updatedAt'> & {
+  $id: string;
+  $updatedAt: string;
+};
+declare global {
+  var __jopSessionTimetableCache:
+    Map<string, { revision: string; trains: SessionTrain[] }> | undefined;
+}
+const sessionTimetableCache = (globalThis.__jopSessionTimetableCache ??= new Map());
+const sessionTimetableLoads = new Map<string, Promise<SessionTrain[]>>();
+async function sessionTrains(sessionId: string): Promise<SessionTrain[]> {
+  let pending = sessionTimetableLoads.get(sessionId);
+  if (!pending) {
+    pending = (async () => {
+      const versions = await (
+        await collection()
+      )
+        .aggregate<{ _id: string; updatedAt: string }>([
+          { $match: { sessionId } },
+          {
+            $project: {
+              _id: 1,
+              updatedAt: { $ifNull: ['$updatedAt', { $getField: { $literal: '$updatedAt' } }] },
+            },
+          },
+        ])
+        .toArray();
+      const revision = JSON.stringify(
+        versions.map((record) => [record._id, record.updatedAt]).sort(),
+      );
+      const cached = sessionTimetableCache.get(sessionId);
+      if (cached?.revision === revision) return cached.trains;
+      const trains = await readSessionTrains(sessionId);
+      sessionTimetableCache.set(sessionId, { revision, trains });
+      return trains;
+    })();
+    sessionTimetableLoads.set(sessionId, pending);
+    void pending
+      .finally(() => {
+        if (sessionTimetableLoads.get(sessionId) === pending)
+          sessionTimetableLoads.delete(sessionId);
+      })
+      .catch(() => {});
+  }
+  // structuredClone strips BSON ObjectId prototypes from legacy record IDs.
+  // Keep those immutable IDs intact so conditional saves still match Mongo records.
+  return (await pending).map((train) => ({ ...structuredClone(train), _id: train._id }));
+}
+async function readSessionTrains(sessionId: string) {
   // Legacy documents used Appwrite-style $id fields. Project them to ordinary
   // names before BSON decoding (otherwise they can be mistaken for DBRefs).
   const documents = await (

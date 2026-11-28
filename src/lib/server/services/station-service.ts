@@ -4,6 +4,7 @@ import { getButtonVisualState } from '@/lib/station/route-button-state';
 import { isInteriorShuntRouteTarget } from '@/lib/station/routes';
 import { randomUUID } from 'crypto';
 import { sessionClockSnapshot } from '../dis/session-clock';
+import { loadSessionStationIds } from '../dis/session-stations';
 import { refreshPhysicalTrainLabels } from '../roblox/physical-trains';
 
 import { stateGroups, tiles } from '@/app/data/tiles';
@@ -91,12 +92,11 @@ import {
   initializeRobloxRuntimeState,
   notifyRuntimeInterpreter,
 } from '../roblox/runtime-interpreter';
+import { ROBLOX_SESSION_HEARTBEAT_TIMEOUT_MS } from '../roblox/session-liveness';
 
 function nowIso() {
   return new Date().toISOString();
 }
-
-const ROBLOX_SESSION_HEARTBEAT_TIMEOUT_MS = 60_000;
 
 function createSessionId(prefix: 'mock' | 'session' = 'mock') {
   return `${prefix}-${randomUUID().slice(0, 8)}`;
@@ -1433,8 +1433,16 @@ function ensureSessionRuntimeState(session: SessionDocument) {
   return session;
 }
 
-export function isRobloxSessionLive(session: SessionDocument, now = Date.now()) {
-  if (session.interpreter.kind !== 'roblox') {
+export function isRobloxSessionLive(
+  session: {
+    status: SessionDocument['status'];
+    interpreter:
+      | { kind: 'mock' }
+      | Pick<Extract<SessionDocument['interpreter'], { kind: 'roblox' }>, 'kind' | 'heartbeat'>;
+  },
+  now = Date.now(),
+) {
+  if (session.interpreter.kind !== 'roblox' || session.status !== 'active') {
     return false;
   }
 
@@ -3887,10 +3895,13 @@ export const stationService = {
       ) {
         throw new Error('Session ID is already registered to a different runtime.');
       }
-      session.interpreter.heartbeat.lastHeartbeatAt = heartbeatAt;
-      session.updatedAt = heartbeatAt;
-      await sessionRepository.save(session);
-      return session;
+      const renewed = await sessionRepository.recordRobloxHeartbeat(
+        sessionId,
+        serverId,
+        heartbeatAt,
+      );
+      if (!renewed) throw new Error('Session not found.');
+      return ensureSessionRuntimeState(renewed);
     }
 
     const template = await placeTemplateRepository.findByUniverseAndPlaceId(universeId, placeId);
@@ -3951,13 +3962,13 @@ export const stationService = {
       throw new Error('Session heartbeat came from a different Roblox server.');
     }
 
-    session.interpreter.heartbeat.lastHeartbeatAt = nowIso();
-    session.updatedAt = session.interpreter.heartbeat.lastHeartbeatAt;
-    await sessionRepository.save(session);
+    const heartbeatAt = nowIso();
+    const renewed = await sessionRepository.recordRobloxHeartbeat(sessionId, serverId, heartbeatAt);
+    if (!renewed) throw new Error('Session not found.');
 
     return {
       sessionId: session._id,
-      lastHeartbeatAt: session.interpreter.heartbeat.lastHeartbeatAt,
+      lastHeartbeatAt: heartbeatAt,
       isLive: true,
       clock: await sessionClockSnapshot(sessionId),
     };
@@ -4269,12 +4280,14 @@ export const stationService = {
     return session;
   },
 
-  async listLiveRobloxSessions() {
-    const [sessions, stations] = await Promise.all([
-      sessionRepository.listActiveRobloxSessions(),
-      stationRepository.listAll(),
-    ]);
+  async listLiveRobloxSessions(placeId?: string) {
     const now = Date.now();
+    const sessions = (await sessionRepository.listLiveRobloxSessionSummaries(now, placeId)).filter(
+      (session) => isRobloxSessionLive(session, now),
+    );
+    const stations = (
+      await Promise.all(sessions.map((session) => loadSessionStationIds(session._id)))
+    ).flat();
     const stationsBySessionId = new Map<string, Array<{ stationId: string }>>();
 
     stations.forEach((station) => {
@@ -4284,18 +4297,12 @@ export const stationService = {
     });
 
     return sessions
-      .map((rawSession) => {
-        const session = ensureSessionRuntimeState(rawSession);
-        const lastHeartbeatAt =
-          session.interpreter.kind === 'roblox'
-            ? session.interpreter.heartbeat.lastHeartbeatAt
-            : null;
-
+      .map((session) => {
         return {
           sessionId: session._id,
           placeId: session.interpreter.kind === 'roblox' ? session.interpreter.placeId : '',
           serverId: session.interpreter.kind === 'roblox' ? session.interpreter.serverId : '',
-          lastHeartbeatAt: lastHeartbeatAt ?? session.updatedAt,
+          lastHeartbeatAt: session.interpreter.heartbeat.lastHeartbeatAt!,
           isLive: isRobloxSessionLive(session, now),
           stations: (stationsBySessionId.get(session._id) ?? []).sort((a, b) =>
             a.stationId.localeCompare(b.stationId),
@@ -5033,6 +5040,7 @@ export const stationService = {
     applyRuntimeState(station);
     bumpRevision(station);
     await saveStation(station);
+    globalThis.__jopStationCatalogues?.delete(sessionId);
     return station;
   },
 

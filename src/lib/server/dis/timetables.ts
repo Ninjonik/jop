@@ -3,7 +3,7 @@ import { validateGvdPlan } from '@/lib/dis/gvd-validation';
 import { checkTimetableConflicts, normalizeTimetable, type Timetable } from '@/lib/dis/timetable';
 import { kamenanskoTransportPoints } from '@/lib/dis/transport-points';
 import { isPublicStation } from '@/lib/station/visibility';
-import { ID, type Models } from 'node-appwrite';
+import { ID, Query, type Models } from 'node-appwrite';
 import { z } from 'zod';
 import { getMongoDb } from '../mongo';
 import { databaseId, disDatabase, DisError, listDocuments } from './appwrite';
@@ -32,13 +32,42 @@ type StoredTimetable = Models.Document & {
   nextTrainId?: string | null;
   notes?: string | null;
 };
+declare global {
+  var __jopTimetableCache: Map<string, { revision: string; trains: Timetable[] }> | undefined;
+}
+const timetableCache = (globalThis.__jopTimetableCache ??= new Map());
+const loadingTimetables = new Map<string, Promise<Timetable[]>>();
 export async function loadTimetables(
   placeId: string,
   includeInactive = false,
 ): Promise<Timetable[]> {
+  let pending = loadingTimetables.get(placeId);
+  if (!pending) {
+    pending = readTimetables(placeId);
+    loadingTimetables.set(placeId, pending);
+    void pending
+      .finally(() => {
+        if (loadingTimetables.get(placeId) === pending) loadingTimetables.delete(placeId);
+      })
+      .catch(() => {});
+  }
+  return structuredClone(
+    (await pending).filter((t) => includeInactive || !t.planning || t.planning.status === 'active'),
+  );
+}
+async function readTimetables(placeId: string): Promise<Timetable[]> {
   if (!/^[1-9]\d{0,31}$/.test(placeId)) throw new DisError(400, 'Vyberte platné miesto.');
-  const documents = await listDocuments<StoredTimetable>('timetables_gvd');
-  return documents
+  const versions = await listDocuments<Models.Document>('timetables_gvd', [
+    Query.equal('placeId', placeId),
+    Query.select(['$id', '$updatedAt']),
+  ]);
+  const revision = JSON.stringify(versions.map((record) => [record.$id, record.$updatedAt]).sort());
+  const cached = timetableCache.get(placeId);
+  if (cached?.revision === revision) return cached.trains;
+  const documents = await listDocuments<StoredTimetable>('timetables_gvd', [
+    Query.equal('placeId', placeId),
+  ]);
+  const trains = documents
     .filter((document) => document.placeId === placeId)
     .map((document) => {
       try {
@@ -59,8 +88,9 @@ export async function loadTimetables(
           `Grafikon ${document.trainNumber} má neplatné údaje. Opravte uložený záznam ${document.$id}.`,
         );
       }
-    })
-    .filter((t) => includeInactive || !t.planning || t.planning.status === 'active');
+    });
+  timetableCache.set(placeId, { revision, trains });
+  return trains;
 }
 export async function saveTimetable(body: unknown) {
   const input = commandSchema.parse(body);

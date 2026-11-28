@@ -1,5 +1,7 @@
 'use client';
 import { apiFetch } from '@/lib/api-client';
+import { clearDisReads, invalidateDisReads } from './read-cache';
+import { pathsForWrite } from './read-invalidation';
 
 import { account } from './appwrite-client';
 
@@ -55,6 +57,7 @@ export async function disRequest(url: string, init: RequestInit = {}): Promise<R
   const version = tokenVersion;
   let jwt = await getDisToken();
   const send = () => {
+    init.signal?.throwIfAborted();
     headers.set('Authorization', `Bearer ${jwt}`);
     return apiFetch(url, { ...init, headers, cache: 'no-store' });
   };
@@ -79,6 +82,8 @@ export async function disRequest(url: string, init: RequestInit = {}): Promise<R
         : payload?.error?.message || `HTTP ${response.status}`,
     );
   }
+  if (init.method && !['GET', 'HEAD'].includes(init.method.toUpperCase()))
+    invalidateDisReads(pathsForWrite(url));
   return response;
 }
 
@@ -87,6 +92,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
 }
 
 export function clearDisToken() {
+  clearDisReads();
   tokenVersion++;
   token = undefined;
   pendingToken = undefined;

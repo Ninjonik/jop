@@ -252,9 +252,9 @@ export async function startChatRealtime(namespace: ChatNamespace) {
       );
     });
   });
-  async function refreshChatSnapshots() {
+  async function refreshChatSnapshots(sessionId?: string) {
     for (const socket of namespace.sockets.values()) {
-      if (!socket.data.scope) continue;
+      if (!socket.data.scope || (sessionId && socket.data.scope.sessionId !== sessionId)) continue;
       try {
         socket.emit('chat:snapshot', await loadChat(socket.data.scope, socket.data.profile));
       } catch {
@@ -269,6 +269,8 @@ export async function startChatRealtime(namespace: ChatNamespace) {
     if (['session_driver_trains', 'session_station_claims'].includes(change.ns.coll)) {
       if (
         change.operationType === 'update' &&
+        (change.updateDescription.removedFields?.length ?? 0) === 0 &&
+        Object.keys(change.updateDescription.updatedFields || {}).length > 0 &&
         Object.keys(change.updateDescription.updatedFields || {}).every(
           (key) => key === 'expiresAt',
         )
@@ -276,7 +278,9 @@ export async function startChatRealtime(namespace: ChatNamespace) {
         return;
       // Deletes have no full document/session ID, so refresh subscribed inboxes.
       // This does not resubscribe or release an active voice terminal.
-      await refreshChatSnapshots();
+      await refreshChatSnapshots(
+        'fullDocument' in change ? change.fullDocument?.sessionId : undefined,
+      );
     } else if (
       ['insert', 'update', 'replace'].includes(change.operationType) &&
       'fullDocument' in change &&

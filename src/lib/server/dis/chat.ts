@@ -17,7 +17,7 @@ import { canAssignShiftRole } from '@/lib/dis/shift-plan';
 import { getStationDisplayName } from '@/lib/station/display-name';
 import { isPublicStation } from '@/lib/station/visibility';
 import { MongoServerError, type Filter } from 'mongodb';
-import { AppwriteException, type Models } from 'node-appwrite';
+import { AppwriteException, Query, type Models } from 'node-appwrite';
 import { createHash } from 'node:crypto';
 import { getMongoDb } from '../mongo';
 import { gsmRRepository } from '../repositories/gsm-r-repository';
@@ -25,6 +25,7 @@ import { sessionRepository } from '../repositories/session-repository';
 import { stationRepository } from '../repositories/station-repository';
 import { databaseId, disDatabase, DisError, listDocuments } from './appwrite';
 import { requireStationClaim } from './claims';
+import { loadSessionStationIds } from './session-stations';
 
 export async function chatMessagesCollection() {
   return (await getMongoDb()).collection<ChatMessage>('session_chat_messages');
@@ -64,9 +65,7 @@ async function driverChatName(sessionId: string, userId: string, fallback: strin
     .find({ sessionId, userId, expiresAt: { $gt: Date.now() } })
     .toArray();
   if (trains.length) return driverChatDisplayName(userId, trains, fallback);
-  const radio = (await gsmRRepository.list(sessionId)).find(
-    (radio) => radio.binding?.userId === userId,
-  );
+  const radio = await gsmRRepository.findByUser(sessionId, userId);
   if (radio?.binding)
     return `${radio.binding.trainType} ${radio.binding.trainNumber}${radio.binding.driverCallsign ? ` (${radio.binding.driverCallsign})` : ''}`;
   return fallback;
@@ -80,7 +79,7 @@ export async function resolveContact(
   if (endpoint.kind === 'station') {
     if (!isPublicStation(endpoint.id))
       throw new DisError(400, 'Interná stanica nie je určená na komunikáciu.');
-    const station = await stationRepository.findBySessionAndStationId(sessionId, endpoint.id);
+    const station = await stationRepository.findIdentity(sessionId, endpoint.id);
     if (!station) throw new DisError(404, 'Stanica nepatrí do vybranej relácie.');
     return { ...endpoint, name: getStationDisplayName(station.stationId) };
   }
@@ -128,9 +127,8 @@ export async function authorizeChatScope(body: unknown, profile: UserProfile) {
 
 export async function loadChat(body: unknown, profile: UserProfile) {
   const scope = await authorizeChatScope(body, profile);
-  const [stations, profiles, messages, selectedTrains, stationClaims] = await Promise.all([
-    stationRepository.listBySessionId(scope.sessionId),
-    listDocuments<Models.Document & UserProfile>('profiles'),
+  const [stations, messages, selectedTrains, stationClaims] = await Promise.all([
+    loadSessionStationIds(scope.sessionId),
     (await chatMessagesCollection())
       .find(chatHistoryFilter(scope.sessionId, scope.endpoint))
       .sort({ createdAt: -1, _id: -1 })
@@ -147,7 +145,6 @@ export async function loadChat(body: unknown, profile: UserProfile) {
       .find({ sessionId: scope.sessionId, expiresAt: { $gt: Date.now() } })
       .toArray(),
   ]);
-  const profilesByUser = new Map(profiles.map((person) => [person.userId, person]));
   const stationOwners = new Map(stationClaims.map((claim) => [claim.stationId, claim.userId]));
   const selectedDrivers = new Set(selectedTrains.map((train) => train.userId));
   const conversationDrivers = new Set(
@@ -157,6 +154,19 @@ export async function loadChat(body: unknown, profile: UserProfile) {
       .filter((endpoint) => endpoint.kind === 'driver')
       .map((endpoint) => endpoint.id),
   );
+  const contactIds = [
+    ...new Set([...stationOwners.values(), ...selectedDrivers, ...conversationDrivers]),
+  ];
+  const profiles: (Models.Document & UserProfile)[] = [];
+  for (let offset = 0; offset < contactIds.length; offset += 100) {
+    profiles.push(
+      ...(await listDocuments<Models.Document & UserProfile>('profiles', [
+        Query.equal('userId', contactIds.slice(offset, offset + 100)),
+        Query.select(['$id', 'userId', 'name', 'role', 'robloxUsername']),
+      ])),
+    );
+  }
+  const profilesByUser = new Map(profiles.map((person) => [person.userId, person]));
   const contacts: ChatContact[] = [
     globalChatContact,
     ...stations

@@ -3,7 +3,6 @@ import { ActionFeedback } from '@/app/components/ui/DispatcherFeedback';
 import { WorkspacePage } from '@/app/components/ui/WorkspacePage';
 import type { StationClaim } from '@/lib/dis/claims';
 import type { RailwayLine } from '@/lib/dis/lines';
-import type { Timetable } from '@/lib/dis/timetable';
 import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useLeaseClock } from '@/lib/dis/use-lease-clock';
 import { useTranslation } from '@/lib/i18n/client';
@@ -35,10 +34,11 @@ export function StationSelectionView({
     `/api/dis/lines?${new URLSearchParams({ placeId })}`,
     { lines: [] },
   );
-  const { value: schedules } = useDisResource<{ timetables: Timetable[] }>(
-    sessionId ? `/api/dis/session-timetables?${new URLSearchParams({ sessionId })}` : null,
-    { timetables: [] },
-  );
+  const { value: schedules } = useDisResource<{
+    stations: { stationId: string; trainCount: number }[];
+  }>(sessionId ? `/api/dis/station-catalogue?${new URLSearchParams({ sessionId })}` : null, {
+    stations: [],
+  });
   const groups = [
     ...value.lines,
     {
@@ -100,9 +100,8 @@ export function StationSelectionView({
                     <span>
                       {t(
                         'Vlaky: {0}',
-                        schedules.timetables.filter((train) =>
-                          train.stops.some((s) => s.station === id),
-                        ).length,
+                        schedules.stations.find((station) => station.stationId === id)
+                          ?.trainCount ?? 0,
                       )}
                     </span>
                   </button>

@@ -1,6 +1,6 @@
 'use client';
 import { WorkspacePage } from '@/app/components/ui/WorkspacePage';
-import { disFetch } from '@/lib/dis/api-client';
+import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { getStationDisplayName } from '@/lib/station/display-name';
 
 import { useTranslation } from '@/lib/i18n/client';
@@ -8,7 +8,6 @@ import { useTranslation } from '@/lib/i18n/client';
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 
 import type { LiveRobloxSessionSummary } from '@/lib/station/domain';
-import { useCallback, useEffect, useState } from 'react';
 
 export function SessionControlView({
   onLaunchRuntime,
@@ -24,35 +23,17 @@ export function SessionControlView({
   showSessionControls?: boolean;
 }) {
   const t = useTranslation();
-  const [liveSessions, setLiveSessions] = useState<LiveRobloxSessionSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchLive = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await disFetch<{ sessions: LiveRobloxSessionSummary[] }>('/api/sessions/live');
-      setLiveSessions(
-        (data.sessions || []).filter(
-          (session: LiveRobloxSessionSummary) => session.placeId === placeId,
-        ),
-      );
-    } catch (err: unknown) {
-      setError((err instanceof Error ? err.message : '') || 'Nepodarilo sa načítať session');
-    } finally {
-      setLoading(false);
-    }
-  }, [placeId]);
-
-  useEffect(() => {
-    const initial = setTimeout(fetchLive, 0);
-    const interval = setInterval(fetchLive, 20000);
-    return () => {
-      clearTimeout(initial);
-      clearInterval(interval);
-    };
-  }, [fetchLive]);
+  const {
+    value,
+    loading,
+    error,
+    refresh: fetchLive,
+  } = useDisResource<{ sessions: LiveRobloxSessionSummary[] }>(
+    '/api/sessions/live?' + new URLSearchParams({ placeId }),
+    { sessions: [] },
+    20000,
+  );
+  const liveSessions = value.sessions;
 
   return (
     <WorkspacePage

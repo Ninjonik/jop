@@ -16,6 +16,7 @@ import { ResizablePanel } from '@/app/components/ui/ResizablePanel';
 import { disFetch } from '@/lib/dis/api-client';
 import type { StationClaim } from '@/lib/dis/claims';
 import { canUseWorkingMode, type WorkingMode } from '@/lib/dis/permissions';
+import { DisReadVisibility } from '@/lib/dis/read-visibility';
 import { useEddOutbox } from '@/lib/dis/use-edd-outbox';
 import { useLeaseClock } from '@/lib/dis/use-lease-clock';
 import { useUserPreference } from '@/lib/dis/use-user-preference';
@@ -92,13 +93,15 @@ type Place = {
 type Places = { defaultPlaceId: string; placesComplete: boolean; places: Place[] };
 function WorkspaceView({ active, children }: { active: boolean; children: ReactNode }) {
   return (
-    <div
-      className="flex flex-1 flex-col min-h-0 overflow-hidden"
-      hidden={!active}
-      style={!active ? { display: 'none' } : undefined}
-    >
-      {children}
-    </div>
+    <DisReadVisibility active={active}>
+      <div
+        className="flex flex-1 flex-col min-h-0 overflow-hidden"
+        hidden={!active}
+        style={!active ? { display: 'none' } : undefined}
+      >
+        {children}
+      </div>
+    </DisReadVisibility>
   );
 }
 function DisPortalShell() {

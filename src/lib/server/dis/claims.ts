@@ -1,8 +1,8 @@
 import type { UserProfile } from '@/lib/dis/appwrite-client';
 import { CLAIM_LEASE_MS, stationClaimSchema, type StationClaim } from '@/lib/dis/claims';
 import type { DriverTrain } from '@/lib/dis/driver-train';
-import { canAssignShiftRole } from '@/lib/dis/shift-plan';
 import { isDisAdministrator } from '@/lib/dis/permissions';
+import { canAssignShiftRole } from '@/lib/dis/shift-plan';
 import { sessionIdSchema } from '@/lib/station/domain';
 import { isPublicStation } from '@/lib/station/visibility';
 import { MongoServerError } from 'mongodb';
@@ -37,7 +37,7 @@ export async function claimStation(body: unknown, profile: UserProfile) {
   await requireLiveSession(scope.sessionId);
   if (
     !isPublicStation(scope.stationId) ||
-    !(await stationRepository.findBySessionAndStationId(scope.sessionId, scope.stationId))
+    !(await stationRepository.findIdentity(scope.sessionId, scope.stationId))
   )
     throw new DisError(404, 'Stanica neexistuje.');
   const now = Date.now();

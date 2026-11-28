@@ -28,7 +28,12 @@ export async function loadDisPlaces() {
   const db = await getMongoDb();
   const templates = await db
     .collection<PlaceTemplateDocument>('roblox_place_templates')
-    .find({ universeId })
+    .find<{ placeId: string; schema: { stations: { stationId: string }[] } }>(
+      { universeId },
+      {
+        projection: { _id: 0, placeId: 1, 'schema.stations.stationId': 1 },
+      },
+    )
     .sort({ updatedAt: -1 })
     .toArray();
   const names = new Map<string, string>();

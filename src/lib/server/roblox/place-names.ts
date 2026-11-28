@@ -5,7 +5,20 @@ const pageSchema = z.object({
   nextPageCursor: z.string().nullable().optional(),
 });
 
+const placeNames = new Map<string, { until: number; request: Promise<Map<string, string>> }>();
 export async function getRobloxPlaceNames(universeId: string): Promise<Map<string, string>> {
+  let cached = placeNames.get(universeId);
+  if (!cached || cached.until <= Date.now()) {
+    const request = readRobloxPlaceNames(universeId);
+    cached = { until: Date.now() + 60000, request };
+    placeNames.set(universeId, cached);
+    void request.catch(() => {
+      if (placeNames.get(universeId)?.request === request) placeNames.delete(universeId);
+    });
+  }
+  return new Map(await cached.request);
+}
+async function readRobloxPlaceNames(universeId: string): Promise<Map<string, string>> {
   if (!/^[1-9]\d*$/.test(universeId)) throw new Error('Invalid Roblox universe ID.');
   const names = new Map<string, string>();
   const seenCursors = new Set<string>();

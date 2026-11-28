@@ -37,15 +37,28 @@ export function DriverDashboardView({
   const leaseNow = useLeaseClock();
   const { canDriveTrain } = useDisAuth();
   const {
-    value,
-    error: loadError,
+    value: liveValue,
+    error: liveError,
     loading,
     refresh,
   } = useDisResource<DriverDashboard>(
-    `/api/dis/driver-train?${new URLSearchParams({ sessionId })}`,
+    `/api/dis/driver-train?${new URLSearchParams({ sessionId, liveOnly: 'true' })}`,
     { radio: null, train: null, timetables: [], drivers: [], stations: [] },
     5000,
   );
+  const { value: catalogue, error: timetableError } = useDisResource<{ timetables: Timetable[] }>(
+    '/api/dis/session-timetables?' + new URLSearchParams({ sessionId }),
+    { timetables: [] },
+  );
+  const { value: stationCatalogue, error: stationError } = useDisResource<{
+    stations: DriverDashboard['stations'];
+  }>('/api/dis/station-catalogue?' + new URLSearchParams({ sessionId }), { stations: [] });
+  const value = {
+    ...liveValue,
+    timetables: catalogue.timetables,
+    stations: stationCatalogue.stations,
+  };
+  const loadError = liveError || timetableError || stationError;
   const [saved, setSaved] = useState<DriverTrain | null | undefined>();
   const candidate = saved === undefined ? value.train : saved;
   const train = candidate && (candidate.expiresAt || 0) > leaseNow ? candidate : null;
