@@ -1,4 +1,5 @@
 import { DocumentCenterView } from '@/app/components/dis/DocumentCenterView';
+import { useRadioTerminal } from '@/app/components/dis/RadioTerminal';
 import { ShiftManagementView } from '@/app/components/dis/ShiftManagementView';
 import { ShiftPlanView } from '@/app/components/dis/ShiftPlanView';
 import { StaffManagementView } from '@/app/components/dis/StaffManagementView';
@@ -18,11 +19,14 @@ import { test, type TestContext } from 'node:test';
 import { act, createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import type { Socket } from 'socket.io-client';
 import { clearDisToken } from '../api-client';
 import { account, type UserProfile } from '../appwrite-client';
 import { DisAuthProvider } from '../auth-context';
+import type { ChatClientEvents, ChatServerEvents } from '../chat';
 import { mergeChatMessages, type ChatMessage } from '../chat';
 import type { EddMessage, EddSendCommand } from '../edd';
+import { emptyRadioTerminal, RADIO_LEASE_MS, type RadioTerminalState } from '../radio';
 import type { PlannedShift, ShiftPlan } from '../shift-plan';
 import { useDisResource } from '../use-dis-resource';
 import { useEddOutbox } from '../use-edd-outbox';
@@ -83,6 +87,49 @@ async function mountHook<T>(context: TestContext, hook: () => T, render?: () => 
   };
 }
 const profile = { userId: 'operator', name: 'Operator', role: 'dispatcher' } as UserProfile;
+
+test('voice lease ignores clock skew, renews on heartbeat and expires without updates', async (context) => {
+  const listeners = new Map<string, (...args: never[]) => void>();
+  let checkExpiration = () => {};
+  let now = 0;
+  context.mock.method(performance, 'now', () => now);
+  context.mock.method(globalThis, 'setInterval', (callback: () => void) => {
+    checkExpiration = callback;
+    return 1 as unknown as ReturnType<typeof setInterval>;
+  });
+  context.mock.method(globalThis, 'clearInterval', () => {});
+  const socket = {
+    id: 'voice-owner',
+    connected: true,
+    on: (event: string, callback: (...args: never[]) => void) => listeners.set(event, callback),
+    off: (event: string) => listeners.delete(event),
+    emit: () => {},
+  } as unknown as Socket<ChatServerEvents, ChatClientEvents>;
+  const view = await mountHook(context, () => useRadioTerminal(socket, true));
+  const update = listeners.get('radio:terminal') as (state: RadioTerminalState) => void;
+  const lease = { ...emptyRadioTerminal, ownerSocketId: socket.id!, expiresAt: 1 };
+  await act(async () => update(lease));
+  await act(async () => {
+    now = 1000;
+    checkExpiration();
+  });
+  assert.equal(view.value.isOwner, true, 'an old server timestamp must not disable voice');
+  now = RADIO_LEASE_MS - 1000;
+  await act(async () => update(lease));
+  await act(async () => {
+    now += 2000;
+    checkExpiration();
+  });
+  assert.equal(view.value.isOwner, true, 'heartbeat renews the local watchdog');
+  await act(async () => {
+    now += RADIO_LEASE_MS;
+    checkExpiration();
+  });
+  assert.equal(view.value.isOwner, false, 'missing heartbeats still revoke local voice');
+  await act(async () => update(lease));
+  await act(async () => update(emptyRadioTerminal));
+  assert.equal(view.value.isOwner, false, 'server release takes effect immediately');
+});
 function preset(requestId = 'dbec7bf9-59b2-4d10-9b15-73b08a6c1554') {
   const command: EddSendCommand = {
     sessionId: 'session',

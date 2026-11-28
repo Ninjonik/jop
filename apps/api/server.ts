@@ -1,3 +1,5 @@
+// Load configuration before imported repositories capture environment values.
+import './load-env';
 import { allowedClientOrigin, handleCors } from '@/lib/server/cors';
 import { flushSessionActivity, recordSessionActivity } from '@/lib/server/session-activity';
 import { createServer } from 'node:http';
@@ -5,7 +7,6 @@ import { resolve } from 'node:path';
 import sirv from 'sirv';
 
 import type { ChatNamespace } from '@/lib/server/dis/chat-realtime';
-import { loadEnvConfig } from '@next/env';
 import type { ChangeStream, Collection } from 'mongodb';
 import next from 'next';
 import { Server } from 'socket.io';
@@ -20,9 +21,6 @@ import {
 } from '@/lib/station/realtime';
 
 const development = process.argv.includes('--dev');
-if (!process.env.NODE_ENV)
-  Object.assign(process.env, { NODE_ENV: development ? 'development' : 'production' });
-loadEnvConfig(process.cwd(), development);
 const hostname = process.env.HOSTNAME ?? '0.0.0.0';
 const port = Number.parseInt(process.env.PORT ?? '3000', 10);
 const httpServer = createServer();

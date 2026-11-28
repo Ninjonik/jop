@@ -8,9 +8,27 @@
     <link rel="icon" type="image/svg+xml" href="/brand/dis-icon.svg" />
     <link rel="alternate icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/brand/dis-icon-256.png" />
+    <link rel="stylesheet" href="/src/startup.css" />
   </head>
   <body class="flex min-h-full flex-col">
-    <div id="root" class="flex min-h-screen flex-1 flex-col"></div>
+    <div id="root" class="flex min-h-screen flex-1 flex-col">
+      <div class="aero-startup">
+        <section class="aero-startup-window" aria-label="ZSSK DIS">
+          <div class="aero-startup-caption">ZSSK DIS</div>
+          <div class="aero-startup-body" role="status" aria-live="polite">
+            <img src="/brand/dis-icon.svg" width="48" height="48" alt="" />
+            <div class="aero-startup-copy">
+              <strong>Dispečerský informačný systém</strong>
+              <p>Načítavam aplikáciu…</p>
+              <div class="aero-startup-progress" aria-hidden="true"><span></span></div>
+            </div>
+          </div>
+          <noscript
+            ><p class="aero-startup-footer">Na spustenie aplikácie povoľte JavaScript.</p></noscript
+          >
+        </section>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

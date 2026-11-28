@@ -6,6 +6,7 @@ import { DisClock } from '@/app/components/dis/DisClock';
 import { EddMessageComposer } from '@/app/components/dis/EddMessageComposer';
 import { SettingsView } from '@/app/components/dis/SettingsView';
 import { StationSelectionView } from '@/app/components/dis/StationSelectionView';
+import { AppLoading } from '@/app/components/ui/AppLoading';
 import {
   ActionFeedback,
   DispatcherFeedbackProvider,
@@ -340,7 +341,7 @@ function DisPortalShell() {
         </section>
       </div>
     );
-  if (loading || !user) return <div className="p-6">{t('Overujem prihlásenie...')}</div>;
+  if (loading || !user) return <AppLoading message="Overujem prihlásenie..." />;
   if (!profile)
     return (
       <div className="p-6">

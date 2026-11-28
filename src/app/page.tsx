@@ -1,5 +1,6 @@
 'use client';
 
+import { AppLoading } from '@/app/components/ui/AppLoading';
 import { useRouter } from '@/lib/navigation';
 import { useEffect } from 'react';
 
@@ -11,5 +12,5 @@ export default function HomePage() {
     router.replace('/dis');
   }, [router]);
 
-  return null;
+  return <AppLoading message="Overujem prihlásenie..." />;
 }

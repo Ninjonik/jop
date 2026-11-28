@@ -2,7 +2,7 @@
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 import { reportAudioPermissionError } from '@/lib/dis/audio-permissions';
 import type { ChatClientEvents, ChatServerEvents } from '@/lib/dis/chat';
-import { emptyRadioTerminal, type RadioTerminalState } from '@/lib/dis/radio';
+import { emptyRadioTerminal, RADIO_LEASE_MS, type RadioTerminalState } from '@/lib/dis/radio';
 import { useTranslation } from '@/lib/i18n/client';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -16,15 +16,20 @@ export function useRadioTerminal(socket: ChatSocket | null, ready: boolean) {
   const current = useRef(state);
   const autoEnabled = useRef(true);
   const autoAttemptedSocket = useRef<string | null>(null);
+  const leaseReceivedAt = useRef<number | null>(null);
   useEffect(() => {
     if (!socket) return;
     const changed = (next: RadioTerminalState) => {
+      // Server timestamps cannot be compared to the workstation clock. Each
+      // confirmed lease/heartbeat starts a local monotonic watchdog instead.
+      leaseReceivedAt.current = next.ownerSocketId ? performance.now() : null;
       current.current = next;
       setState(next);
       setClaiming(false);
       setNotice('');
     };
     const disconnected = () => {
+      leaseReceivedAt.current = null;
       current.current = emptyRadioTerminal;
       setState(emptyRadioTerminal);
       setClaiming(false);
@@ -42,7 +47,11 @@ export function useRadioTerminal(socket: ChatSocket | null, ready: boolean) {
     socket.on('call:error', failed);
     if (socket.connected) socket.emit('radio:status');
     const expiration = setInterval(() => {
-      if (current.current.expiresAt && current.current.expiresAt <= Date.now()) {
+      if (
+        leaseReceivedAt.current !== null &&
+        performance.now() - leaseReceivedAt.current >= RADIO_LEASE_MS
+      ) {
+        leaseReceivedAt.current = null;
         current.current = emptyRadioTerminal;
         setState(emptyRadioTerminal);
       }

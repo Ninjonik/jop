@@ -100,6 +100,116 @@ html.dark {
   --status-border: #323d52;
 }
 
+.aero-startup {
+  position: fixed;
+  inset: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--aero-bg);
+  color: var(--aero-text);
+  font:
+    12px/1.5 'Segoe UI',
+    Tahoma,
+    Arial,
+    sans-serif;
+}
+.aero-startup,
+.aero-startup * {
+  box-sizing: border-box;
+}
+.aero-startup-window {
+  width: min(100%, 390px);
+  overflow: hidden;
+  border: 1px solid var(--aero-window-border);
+  border-radius: 5px;
+  background: var(--aero-panel-bg);
+  box-shadow: 0 6px 24px #0002;
+}
+.aero-startup-caption {
+  padding: 7px 12px;
+  color: var(--aero-caption-text);
+  background: linear-gradient(var(--aero-caption-top), var(--aero-caption-bottom));
+  border-bottom: 1px solid var(--aero-window-border);
+  font-weight: 600;
+}
+.aero-startup-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px;
+}
+.aero-startup-body > img {
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.aero-startup-copy {
+  flex: 1;
+  min-width: 0;
+}
+.aero-startup-copy strong {
+  display: block;
+  min-height: 39px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 19.5px;
+}
+.aero-startup-copy p {
+  min-height: 36px;
+  margin: 6px 0 14px;
+  line-height: 18px;
+  color: var(--aero-text-muted);
+}
+.aero-startup-progress {
+  height: 9px;
+  overflow: hidden;
+  border: 1px solid var(--aero-panel-border);
+  border-radius: 2px;
+  background: var(--aero-ribbon-bg);
+  box-shadow: inset 0 1px 2px #0001;
+}
+.aero-startup-progress span {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: linear-gradient(var(--btn-hover-top), var(--btn-active-bottom));
+  border-inline: 1px solid var(--btn-hover-border);
+  animation: aero-startup-progress 1.8s ease-in-out infinite;
+}
+.aero-startup-footer {
+  padding: 8px 12px;
+  margin: 0;
+  border-top: 1px solid var(--status-border);
+  background: var(--status-bg);
+}
+@keyframes aero-startup-progress {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aero-startup-progress span {
+    animation: none;
+    width: 100%;
+    opacity: 0.65;
+  }
+}
+@media (max-width: 360px) {
+  .aero-startup-body {
+    padding: 16px;
+    gap: 12px;
+  }
+}
+
 /* Base Utility Classes */
 .aero-icon {
   display: inline-block;
