@@ -67,6 +67,11 @@ export function EddHelp({ onClose }: { onClose: () => void }) {
         </section>
         <section>
           <h3>{t('Význam stĺpcov')}</h3>
+          <p>
+            {t(
+              'Prichádzajúce hlásenia sa preberajú automaticky. Predvídaný odchod upravujete iba v riadku O.',
+            )}
+          </p>
           <dl>
             <dt>{t('Predv. odchod')}</dt>
             <dd>{t('Ohlásený predvídaný odchod. Nie je to plánovaný čas z grafikonu.')}</dd>

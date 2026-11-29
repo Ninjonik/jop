@@ -9,7 +9,11 @@ import {
   type EddMessage,
   type EddMovement,
 } from '@/lib/dis/edd';
-import { journalEditSchema, journalMessageUpdates } from '@/lib/dis/edd-journal';
+import {
+  canEditJournalColumn,
+  journalEditSchema,
+  journalMessageUpdates,
+} from '@/lib/dis/edd-journal';
 import type { EddRecord } from '@/lib/dis/records';
 import { stationKey } from '@/lib/dis/timetable';
 import { getStationDisplayName } from '@/lib/station/display-name';
@@ -227,6 +231,8 @@ export async function editDiary(input: unknown, profile: UserProfile) {
   } else if (c.action === 'journal') {
     if (!c.journalEdit) throw new DisError(400, 'Vyberte bunku denníka.');
     const { side, column, value } = c.journalEdit;
+    if (!canEditJournalColumn(side, column))
+      throw new DisError(403, 'Tento údaj preberá denník zo susednej stanice.');
     if (
       (side === 'arrival' && entry.movement === 'origin') ||
       (side === 'departure' && entry.movement === 'terminus')
@@ -497,7 +503,11 @@ export async function projectJournalAnnouncements(
     let changed = false;
     for (const fact of facts) {
       const previous = journal[fact.side]?.[fact.column];
-      if (previous?.source === 'manual' || (previous && previous.at >= message.createdAt)) continue;
+      if (
+        (previous?.source === 'manual' && canEditJournalColumn(fact.side, fact.column)) ||
+        (previous?.source !== 'manual' && previous && previous.at >= message.createdAt)
+      )
+        continue;
       journal[fact.side] = {
         ...journal[fact.side],
         [fact.column]: {

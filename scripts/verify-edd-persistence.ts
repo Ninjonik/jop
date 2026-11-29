@@ -372,6 +372,32 @@ async function main() {
         {
           ...scope,
           id: journalSeed.$id,
+          expectedRevision: 1,
+          action: 'journal',
+          journalEdit: { side: 'arrival', column: 'neighbourDeparture', value: '14:00' },
+        },
+        a,
+      ),
+      /susednej stanice/,
+    );
+    await assert.rejects(
+      editDiary(
+        {
+          ...scope,
+          id: journalSeed.$id,
+          expectedRevision: 1,
+          action: 'journal',
+          journalEdit: { side: 'arrival', column: 'expectedDeparture', value: '14:00' },
+        },
+        a,
+      ),
+      /susednej stanice/,
+    );
+    await assert.rejects(
+      editDiary(
+        {
+          ...scope,
+          id: journalSeed.$id,
           expectedRevision: 0,
           action: 'journal',
           journalEdit: { side: 'arrival', column: 'stationTrack', value: '4' },

@@ -36,6 +36,7 @@ export async function listEdd(scope: DisScope) {
   let imported = 0;
   const onward = new Map<string, { nextTransportPoint?: string; nextControlledArea?: string }>();
   const controlledAreas = await loadSessionStationIds(scope.sessionId);
+  const predecessors = new Map<string, string>();
   const hints = new Map<string, { movement: EddMovement; timetableId: string }>();
   const session = await sessionRepository.findById(scope.sessionId);
   if (
@@ -49,6 +50,19 @@ export async function listEdd(scope: DisScope) {
       timetable.stops.forEach((stop, index) => {
         if (stationKey(stop.station) === stationKey(scope.stationId)) {
           const following = timetable.stops.slice(index + 1);
+          const previous = timetable.stops
+            .slice(0, index)
+            .reverse()
+            .map((point) =>
+              controlledAreas.find((area) =>
+                [area.stationId, getStationDisplayName(area.stationId)].some(
+                  (name) => stationKey(name) === stationKey(point.station),
+                ),
+              ),
+            )
+            .find(Boolean);
+          if (previous)
+            predecessors.set(timetableEntryId(scope, timetable.$id, index), previous.stationId);
           const area = following
             .map((point) =>
               controlledAreas.find(
@@ -78,10 +92,51 @@ export async function listEdd(scope: DisScope) {
   )
     .find({ sessionId: scope.sessionId, stationId: scope.stationId, journalStandalone: true })
     .toArray();
+  const neighbours = predecessors.size
+    ? await (
+        await diaryEntries()
+      )
+        .find({
+          sessionId: scope.sessionId,
+          stationId: { $in: [...new Set(predecessors.values())] },
+          status: { $ne: 'cancelled' },
+        })
+        .toArray()
+    : [];
   return [
     ...(await projectDiary(imported ? await listStoredEdd(scope) : records, hints)),
     ...standalone,
-  ].map((record) => ({ ...record, ...onward.get(record.$id) }));
+  ].map((record) => {
+    const previous = neighbours.find(
+      (n) =>
+        n.stationId === predecessors.get(record.$id) &&
+        n.timetableId === record.timetableId &&
+        n.trainNumber === record.trainNumber,
+    );
+    return {
+      ...record,
+      ...onward.get(record.$id),
+      ...((previous?.actualDeparture || previous?.journal?.departure?.expectedDeparture) && {
+        journal: {
+          ...record.journal,
+          arrival: {
+            ...record.journal?.arrival,
+            ...(previous?.journal?.departure?.expectedDeparture && {
+              expectedDeparture: previous.journal.departure.expectedDeparture,
+            }),
+            ...(previous?.actualDeparture && {
+              neighbourDeparture: {
+                value: previous.actualDeparture,
+                date: previous.eventDates?.departure || '',
+                source: 'neighbour-record',
+                at: previous.history?.at(-1)?.at || '',
+              },
+            }),
+          },
+        },
+      }),
+    };
+  });
 }
 function timetableEntryId(scope: DisScope, timetableId: string, index: number) {
   return createHash('sha256')

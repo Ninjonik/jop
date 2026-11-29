@@ -2,6 +2,7 @@
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 import { eddClock, type EddEntry } from '@/lib/dis/edd';
 import {
+  canEditJournalColumn,
   isJournalEntry,
   journalDeviation,
   journalRows,
@@ -39,7 +40,7 @@ function cellValue(r: EddEntry, side: JournalSide, field: Field) {
   if (field === 'movement')
     return (side === 'arrival' ? r.actualArrival : r.actualDeparture)?.slice(0, 5) || '';
   if (r.journal?.[side]?.[field]) return r.journal[side]![field]!.value;
-  return field === 'stationTrack' && (r.actualArrival || r.actualDeparture) ? r.track : '';
+  return field === 'stationTrack' ? r.track : '';
 }
 const isTrack = (field: Field) => field === 'lineTrack' || field === 'stationTrack';
 export function EddJournalGrid({
@@ -151,6 +152,7 @@ export function EddJournalGrid({
   }
   const parkedDrafts = useRef(new Map<string, Draft>());
   function begin(record: EddEntry, side: JournalSide, field: Field, initial?: string) {
+    if (field !== 'movement' && !canEditJournalColumn(side, field)) return;
     if (busy || !writable || isCancelled(record) || record.status === 'cancelled') return;
     if (field === 'movement' && record.lockedEvents?.[side]) return;
     const key = (d: Pick<Draft, 'record' | 'side' | 'field'>) =>
@@ -259,7 +261,13 @@ export function EddJournalGrid({
               ? -columns.length
               : columns.length,
       );
-    } else if ((e.altKey && !e.ctrlKey && !e.metaKey) && e.key.toLowerCase() === 't' && !isTrack(field)) {
+    } else if (
+      e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      e.key.toLowerCase() === 't' &&
+      !isTrack(field)
+    ) {
       e.preventDefault();
       begin(record, side, field, now);
     } else if (/^[0-9+-]$/.test(e.key) && !e.ctrlKey && !e.metaKey) {
@@ -462,7 +470,9 @@ export function EddJournalGrid({
                                 void save(false, e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : 0);
                               }
                               if (
-                                (e.altKey && !e.ctrlKey && !e.metaKey) &&
+                                e.altKey &&
+                                !e.ctrlKey &&
+                                !e.metaKey &&
                                 e.key.toLowerCase() === 't' &&
                                 !isTrack(field)
                               ) {
@@ -479,7 +489,13 @@ export function EddJournalGrid({
                               'edd-cell ' + (field === 'movement' && value ? 'edd-actual' : '')
                             }
                             aria-label={label + ' ' + (value || '—')}
-                            disabled={busy || !writable || cancelled || locked}
+                            disabled={
+                              busy ||
+                              !writable ||
+                              cancelled ||
+                              locked ||
+                              (field !== 'movement' && !canEditJournalColumn(side, field))
+                            }
                             title={
                               locked
                                 ? t('Potvrdené')

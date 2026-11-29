@@ -84,3 +84,12 @@ export function journalMessageUpdates(message: EddMessage, stationId: string) {
     });
   return facts;
 }
+
+/** Remote reports are authoritative; only our outgoing expectation is locally editable. */
+export function canEditJournalColumn(side: JournalSide, column: JournalColumn) {
+  return (
+    column === 'lineTrack' ||
+    column === 'stationTrack' ||
+    (column === 'expectedDeparture' && side === 'departure')
+  );
+}

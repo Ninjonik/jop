@@ -791,6 +791,9 @@ function DisPortalShell() {
                                     active={stationId === current.stationId}
                                   >
                                     <RuntimeStationClient
+                                      approachEnabled={ownClaims.some(
+                                        (claim) => claim.stationId === stationId,
+                                      )}
                                       sessionId={current.sessionId}
                                       stationId={stationId}
                                       active={

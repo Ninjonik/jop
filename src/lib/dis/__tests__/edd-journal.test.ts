@@ -158,7 +158,7 @@ test('inline entry retains a failed draft and original revision through refresh;
   );
   assert.equal(
     container.querySelector('button[data-edd-cell="train:departure:stationTrack"]')?.textContent,
-    '—',
+    '1',
   );
   await act(async () =>
     departure.dispatchEvent(

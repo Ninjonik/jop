@@ -10,7 +10,7 @@ import {
   type EddEntry,
   type EddMessage,
 } from '@/lib/dis/edd';
-import { journalMessageUpdates } from '@/lib/dis/edd-journal';
+import { canEditJournalColumn, journalMessageUpdates } from '@/lib/dis/edd-journal';
 import { seedRailwayNetwork } from '@/lib/dis/railway-network';
 import type { Timetable } from '@/lib/dis/timetable';
 const sessionId = 'edd-preview';
@@ -281,6 +281,8 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     if (action === 'start') r.journalStartedAt ||= new Date().toISOString();
     else if (action === 'journal') {
       const { side, column, value } = c.journalEdit;
+      if (!canEditJournalColumn(side, column))
+        throw new Error('Tento údaj preberá denník zo susednej stanice.');
       r.journal = {
         ...r.journal,
         [side]: {

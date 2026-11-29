@@ -11,6 +11,7 @@ export const defaultBrowserSettings = {
   incomingMessageSounds: true,
   outgoingMessageSounds: true,
   messageVolume: 0.7,
+  approachVolume: 0.85,
   echoCancellation: true,
   noiseSuppression: true,
 };
@@ -31,7 +32,8 @@ function snapshot() {
           Object.assign(cached, { [name]: saved[name] });
       }
       cached.volume = Math.max(0, Math.min(2, cached.volume));
-  cached.messageVolume = Math.max(0, Math.min(1, cached.messageVolume));
+      cached.approachVolume = Math.max(0, Math.min(1, cached.approachVolume));
+      cached.messageVolume = Math.max(0, Math.min(1, cached.messageVolume));
     }
   } catch {
     /* Use defaults when storage is unavailable. */

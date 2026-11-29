@@ -3618,5 +3618,10 @@
   "± min": ["± min","± min"],
   "P/O": ["P/O","P/O"],
   "P": ["P","P"],
-  "Z": ["Z","Z"]
+  "Z": ["Z","Z"],
+  "Hlasitosť predhlášky": ["Hlasitosť predhlášky", "Approach bell volume"],
+  "Predhláška": ["Predhláška", "Approach notification"],
+  "Utíšiť": ["Utíšiť", "Silence"],
+  "Prichádzajúce hlásenia sa preberajú automaticky. Predvídaný odchod upravujete iba v riadku O.": ["Prichádzajúce hlásenia sa preberajú automaticky. Predvídaný odchod upravujete iba v riadku O.", "Incoming reports are filled automatically. Edit your expected departure only in row O."],
+ "Tento údaj preberá denník zo susednej stanice.": ["Tento údaj preberá denník zo susednej stanice.","This field is received from the neighbouring station."]
 }
