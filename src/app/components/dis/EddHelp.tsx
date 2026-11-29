@@ -42,7 +42,7 @@ export function EddHelp({ onClose }: { onClose: () => void }) {
             </li>
             <li>
               {t(
-                'Ctrl+T vloží aktuálny prevádzkový čas; Enter ho následne uloží. Dátum a dôvod opravy upravíte v lište pod tabuľkou.',
+                'Alt+T vloží aktuálny prevádzkový čas; Enter ho následne uloží. Dátum a dôvod opravy upravíte v lište pod tabuľkou.',
               )}
             </li>
             <li>

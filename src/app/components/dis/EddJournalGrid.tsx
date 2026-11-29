@@ -259,7 +259,7 @@ export function EddJournalGrid({
               ? -columns.length
               : columns.length,
       );
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 't' && !isTrack(field)) {
+    } else if ((e.altKey && !e.ctrlKey && !e.metaKey) && e.key.toLowerCase() === 't' && !isTrack(field)) {
       e.preventDefault();
       begin(record, side, field, now);
     } else if (/^[0-9+-]$/.test(e.key) && !e.ctrlKey && !e.metaKey) {
@@ -294,7 +294,7 @@ export function EddJournalGrid({
           {t('Plán vlakov')} ({records.filter((r) => !isJournalEntry(r)).length})
         </button>
         <span className="edd-muted">
-          {t('Zápis priamo do bunky · Enter uloží · Esc zruší · Ctrl+T teraz')}
+          {t('Zápis priamo do bunky · Enter uloží · Esc zruší · Alt+T teraz')}
         </span>
         <button className="aero-btn edd-help-button" onClick={() => setHelp(true)}>
           {t('Pomocník EDD')}
@@ -462,7 +462,7 @@ export function EddJournalGrid({
                                 void save(false, e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : 0);
                               }
                               if (
-                                (e.ctrlKey || e.metaKey) &&
+                                (e.altKey && !e.ctrlKey && !e.metaKey) &&
                                 e.key.toLowerCase() === 't' &&
                                 !isTrack(field)
                               ) {

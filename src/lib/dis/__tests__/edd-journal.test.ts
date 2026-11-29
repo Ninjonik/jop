@@ -162,7 +162,7 @@ test('inline entry retains a failed draft and original revision through refresh;
   );
   await act(async () =>
     departure.dispatchEvent(
-      new win.KeyboardEvent('keydown', { key: 't', ctrlKey: true, bubbles: true }),
+      new win.KeyboardEvent('keydown', { key: 't', altKey: true, bubbles: true }),
     ),
   );
   const input = () => container.querySelector('.edd-cell-input')!;
