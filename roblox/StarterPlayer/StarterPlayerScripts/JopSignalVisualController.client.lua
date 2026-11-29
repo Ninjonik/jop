@@ -109,6 +109,15 @@ local function observeSignal(instance)
 	observedSignals[instance] = true
 	instance:GetAttributeChangedSignal("JOPResolvedSignalLampModes"):Connect(function() refreshSignal(instance) end)
 	instance:GetAttributeChangedSignal("JOPResolvedSignalChangedAt"):Connect(function() refreshSignal(instance) end)
+	instance:GetAttributeChangedSignal("JOPResolvedSignalOpenTransparency"):Connect(function() refreshSignal(instance) end)
+	instance:GetAttributeChangedSignal("JOPResolvedSignalClosedTransparency"):Connect(function() refreshSignal(instance) end)
+	-- Streaming may deliver lamps, glass and lights after the signal's tag and
+	-- aspect. Apply the current aspect instead of retaining their saved appearance.
+	instance.DescendantAdded:Connect(function(descendant)
+		if descendant:IsA("BasePart") or descendant:IsA("Decal") or descendant:IsA("Light") then
+			refreshSignal(instance)
+		end
+	end)
 	instance.AncestryChanged:Connect(function(_, parent)
 		if not parent then observedSignals[instance] = nil end
 	end)

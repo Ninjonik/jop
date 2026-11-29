@@ -1153,7 +1153,14 @@ function getRouteCancelDelay(
   }
 
   const preStartPieceId = getRoutePreStartPieceId(station, route);
-  if (preStartPieceId && occupiedPieceIds.has(preStartPieceId)) {
+  const firstReservedIndex = route.path.findIndex((step) =>
+    route.reservedOccupations.some((reservation) => reservation.pieceId === step.pieceId),
+  );
+  const entranceApproachOccupied =
+    route.routeClass === 'premain-to-platform' &&
+    firstReservedIndex > 0 &&
+    route.path.slice(0, firstReservedIndex).some((step) => occupiedPieceIds.has(step.pieceId));
+  if (entranceApproachOccupied || (preStartPieceId && occupiedPieceIds.has(preStartPieceId))) {
     const label = route.routeType === 'shunt' ? '1min' : '3min';
     return {
       durationMs: route.routeType === 'shunt' ? 60_000 : 180_000,

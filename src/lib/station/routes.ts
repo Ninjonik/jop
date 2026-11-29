@@ -1800,11 +1800,13 @@ export function buildRouteFromSelection(
   });
 
   const targetKey = `${targetTraversal.pieceId}:${toOffsetKey(targetTraversal.entry)}`;
-  // An approaching train occupies the pre-main track circuit before its
-  // entrance route is set. That source sensor proves an inbound movement and
-  // must not block its own route; every later occupied section still does.
-  const isOccupiedInboundSource = (pieceId: string) =>
-    routeClass === 'premain-to-platform' && pieceId === sourcePieceId;
+  const isEntranceSignal = (pieceId: string) => {
+    const piece = station.layout.pieces[pieceId];
+    return (
+      (piece?.type === 'entrySignal' || piece?.type === 'entrySignalNoOcp') &&
+      getSignalFacingDirection(piece.type, piece.rotation) === direction
+    );
+  };
 
   while (queue.length > 0) {
     const current = queue.shift();
@@ -1978,6 +1980,19 @@ export function buildRouteFromSelection(
         }
       }
 
+      if (routeClass === 'premain-to-platform') {
+        const entranceIndex = extraDebugSteps.findIndex((step) => isEntranceSignal(step.pieceId));
+        if (entranceIndex < 0) {
+          throw new Error('No valid route could be found for the selected endpoints.');
+        }
+        // Retain the approach traversal for train movement, but reserve only
+        // the station side of the main entrance signal.
+        extraDebugSteps = extraDebugSteps.map((step, index) => {
+          if (index >= entranceIndex) return step;
+          delete extraReservedMap[step.pieceId];
+          return { ...step, occupationState: null, occupationVariant: null };
+        });
+      }
       const reservedOccupations = Object.values(extraReservedMap);
       const path = buildOrderedRoutePath(
         station,
@@ -2012,7 +2027,6 @@ export function buildRouteFromSelection(
         (step) =>
           step.occupationState &&
           !occupiedShuntTailPieceIds.has(step.pieceId) &&
-          !isOccupiedInboundSource(step.pieceId) &&
           isTraversalBlockedByOccupation(station, step.pieceId, step.occupationState),
       );
       if (validateRuntimeAvailability && occupiedStep) {
@@ -2045,6 +2059,10 @@ export function buildRouteFromSelection(
       continue;
     }
 
+    const isEntranceApproach =
+      routeClass === 'premain-to-platform' &&
+      !isEntranceSignal(current.pieceId) &&
+      !current.debugSteps.some((step) => isEntranceSignal(step.pieceId));
     const options = getSortedMatchingTraversalOptions(
       station,
       current.pieceId,
@@ -2055,7 +2073,7 @@ export function buildRouteFromSelection(
       (option) =>
         !validateRuntimeAvailability ||
         ((!isTraversalBlockedByOccupation(station, current.pieceId, option.occupationState) ||
-          isOccupiedInboundSource(current.pieceId)) &&
+          isEntranceApproach) &&
           isSwitchTraversalAllowedByButtonLocks(station, current.pieceId, option.state)),
     );
 

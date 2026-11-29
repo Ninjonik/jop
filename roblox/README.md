@@ -217,6 +217,24 @@ in `StarterPlayer/StarterPlayerScripts`. The server remains authoritative for
 signal/crossing state, barriers, bells, and timing; clients render all lamp
 blinking locally.
 
+The signal renderer reapplies the current aspect when streamed lamps, glass,
+or lights arrive and when delayed transparency attributes replicate. Refresh
+`JopSignalVisualController` in StarterPlayerScripts and start a new play session
+to use renderer changes; updating only the backend does not replace running
+clients' LocalScripts.
+
+Signal regressions can be checked with:
+
+```powershell
+node --env-file=.env.local --import tsx scripts/verify-signal-resolution.ts
+node --import tsx scripts/verify-roblox-signals.ts <path-to-luau>
+```
+
+These exercise occupied neighbouring tracks and turnout-to-straight changes in
+the backend snapshot, and streamed lamps and delayed attributes in the actual
+Lua renderer with Roblox service doubles. Physical-model verification in Studio
+is still required.
+
 Only `HardwareDriver.lua` remains intentionally provisional. When the final
 Roblox model hierarchy is defined, keep the bridge protocol and these link
 shapes stable, and replace the attribute-based plumbing with concrete model

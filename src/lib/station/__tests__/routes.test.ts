@@ -36,6 +36,43 @@ test('entrance routes do not require lineblock consent', () => {
   assert.equal(buildRouteFromSelection(station, target, premain, tiles).routeClass, 'platform-to-premain');
 });
 
+for (const reverse of [false, true]) {
+  for (const noOcp of [false, true]) {
+    test(`entrance reservations start at the main signal (${reverse ? 'right-to-left' : 'left-to-right'}, ${noOcp ? 'no OCP' : 'OCP'})`, () => {
+      const station = createTestStation();
+      station.layout = createInitialStationLayout(12, 3, tiles, stateGroups);
+      const place = (type: string, x: number) =>
+        placePieceAt(station.layout, type, reverse ? 11 - x : x, 1, tiles, stateGroups)!;
+      const behind = place('track', 0);
+      const premain = place(noOcp ? 'premainSignalNoOcp' : 'premainSignal', 1);
+      station.layout.pieces[premain].rotation = reverse ? 0 : 180;
+      const approach = place('track', 2);
+      const entrance = place(noOcp ? 'entrySignalNoOcp' : 'entrySignal', 3);
+      station.layout.pieces[entrance].rotation = reverse ? 180 : 0;
+      const inside = place('track', 4);
+      place('departureSignal', 5);
+      const target = place('departureButton', 6);
+      place('track', 7);
+      place('departureButton', 8);
+      place('departureSignal', 9);
+      for (const id of [behind, premain, approach]) {
+        station.layout.pieces[id].state.groups.occupation = { state: 'occupied', variant: 'normal' };
+      }
+      const route = buildRouteFromSelection(station, premain, target, tiles);
+      for (const id of [behind, premain, approach]) {
+        assert.ok(!route.reservedOccupations.some((reservation) => reservation.pieceId === id));
+        if (id !== behind) {
+          assert.equal(route.path.find((step) => step.pieceId === id)?.occupationState, null);
+        }
+      }
+      assert.equal(route.reservedOccupations[0].pieceId, noOcp ? inside : entrance);
+      assert.ok(route.reservedOccupations.some((reservation) => reservation.pieceId === inside));
+      station.layout.pieces[noOcp ? inside : entrance].state.groups.occupation = { state: 'occupied', variant: 'normal' };
+      assert.throws(() => buildRouteFromSelection(station, premain, target, tiles), /No valid route/);
+    });
+  }
+}
+
 function createTestStation(): StationDocument {
   const layout = createInitialStationLayout(10, 5, tiles, stateGroups);
 
