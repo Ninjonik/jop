@@ -183,6 +183,34 @@ test('shunting route does not reserve the ending target shunt control tile', () 
   assert.ok(!route.reservedOccupations.some((occ) => occ.pieceId === btn2));
 });
 
+for (const reverse of [false, true]) {
+  test(`shunt buttons are skipped only at physical path endpoints (${reverse ? 'right-to-left' : 'left-to-right'})`, () => {
+    const station = createTestStation();
+    station.layout = createInitialStationLayout(9, 3, tiles, stateGroups);
+    const place = (type: string, x: number) =>
+      placePieceAt(station.layout, type, reverse ? 8 - x : x, 1, tiles, stateGroups)!;
+    const source = place('shuntButton', 1);
+    place('shuntSignal', 2);
+    place('track', 3);
+    const target = place('shuntButton', 4);
+    const tailTrack = place('track', 5);
+    const last = place('shuntButton', 6);
+    place('shuntSignal', 7);
+
+    const route = buildRouteFromSelection(station, source, target, tiles, 'shunt');
+    assert.equal(route.path[0].pieceId, source);
+    assert.equal(route.path.at(-1)?.pieceId, last);
+    assert.ok(route.reservedOccupations.some((reservation) => reservation.pieceId === target));
+    assert.ok(route.reservedOccupations.some((reservation) => reservation.pieceId === tailTrack));
+    for (const id of [source, last]) {
+      assert.ok(!route.reservedOccupations.some((reservation) => reservation.pieceId === id));
+      assert.equal(route.path.find((step) => step.pieceId === id)?.occupationState, null);
+    }
+    station.layout.pieces[target].state.groups.occupation = { state: 'occupied', variant: 'normal' };
+    assert.throws(() => buildRouteFromSelection(station, source, target, tiles, 'shunt'), /No valid route/);
+  });
+}
+
 test('shunting route reserves an intermediate shunt control tile', () => {
   const station = createTestStation();
   const pieces = station.layout.pieces;

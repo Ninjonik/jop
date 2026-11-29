@@ -591,6 +591,15 @@ Verify front passage, repeated reports and both endpoints with
 Active routes persist an ordered `path`. `reservedOccupations` is intentionally
 not used as a movement path because it is an unordered visual aggregation.
 
+An entered route may retain reservations under a train while a newer route uses
+the same source control. Source cancellation prefers the route whose starting
+signal has not been passed; the retained route keeps its occupied reservations.
+A passed starting signal also stops applying that route's turnout speed to a
+new route from the same signal. Cancellation completion rechecks both physical
+and mock occupancy before releasing reservations. Verify with
+`node --env-file=.env.local --import tsx scripts/verify-route-source-cancellation.ts`
+and `scripts/verify-signal-resolution.ts`.
+
 Train mock routes:
 
 - `POST /api/sessions/[sessionId]/trains`

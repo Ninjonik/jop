@@ -143,6 +143,7 @@ export default function RuntimeStationClient({
         ...socketReconnectOptions,
         path: '/socket.io',
         transports: ['websocket'],
+        autoConnect: false,
       },
     );
 
@@ -186,6 +187,10 @@ export default function RuntimeStationClient({
         setError('Realtime subscription disconnected. Reconnecting...');
       }
     });
+
+    // A shared manager may have been created with autoConnect disabled by DIS.
+    // Start each station namespace explicitly, after its listeners are installed.
+    socket.connect();
 
     return () => {
       active = false;

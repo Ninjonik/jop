@@ -916,7 +916,12 @@ function getBaseResolvedSignalAspect(
   return 'danger';
 }
 
-function getResolvedStartSignalIdForRoute(station: StationDocument, route: ActiveTrainRoute) {
+function getRouteStartSignalId(station: StationDocument, route: ActiveTrainRoute) {
+  if (route.routeType === 'shunt') {
+    return route.path.find(
+      (step) => step.signalPieceId && route.signalPieceIds.includes(step.signalPieceId),
+    )?.signalPieceId ?? null;
+  }
   if (route.routeClass === 'platform-to-premain') {
     return route.targetPlatformDepartureSignalPieceId;
   }
@@ -1035,8 +1040,8 @@ function buildResolvedRobloxSignalAspects(station: StationDocument) {
       return;
     }
 
-    const startSignalId = getResolvedStartSignalIdForRoute(station, route);
-    if (!startSignalId) {
+    const startSignalId = getRouteStartSignalId(station, route);
+    if (!startSignalId || route.passedSignalPieceIds.includes(startSignalId)) {
       return;
     }
 
@@ -2540,9 +2545,20 @@ function getActiveRouteFromSource(
   station: StationDocument,
   sourcePieceId: string,
   routeType: RuntimeRouteType,
+  targetPieceId?: string,
 ) {
-  return Object.values(station.runtime.activeTrainRoutes).find(
-    (route) => route.sourcePieceId === sourcePieceId && route.routeType === routeType,
+  const routes = Object.values(station.runtime.activeTrainRoutes).filter(
+    (route) =>
+      route.sourcePieceId === sourcePieceId && route.routeType === routeType &&
+      (targetPieceId === undefined || route.targetPieceId === targetPieceId),
+  );
+  // Routes retain reservations under trains after their source signal clears.
+  // A later route from the same control owns its current cancellation action.
+  return (
+    routes.find((route) => {
+      const signalId = getRouteStartSignalId(station, route);
+      return signalId !== null && !route.passedSignalPieceIds.includes(signalId);
+    }) ?? routes[0]
   );
 }
 
@@ -2910,13 +2926,7 @@ async function completeRouteAction(actionId: string, sessionId: string, stationI
       } else if (action.type === 'route:cancel-normal' || action.type === 'route:cancel-shunt') {
         const routeId = action.payload.routeId as string;
         const route = station.runtime.activeTrainRoutes[routeId];
-        const occupiedPieceIds = new Set(
-          Object.values(session.runtime.trains).flatMap((train) =>
-            train.occupiedSensors
-              .filter((sensor) => sensor.stationId === station.stationId)
-              .map((sensor) => sensor.pieceId),
-          ),
-        );
+        const occupiedPieceIds = getOccupiedPieceIdsForStation(session, station.stationId);
         if (
           route?.reservedOccupations.some((occupation) => occupiedPieceIds.has(occupation.pieceId))
         ) {
@@ -5803,11 +5813,11 @@ export const stationService = {
       return { kind: 'build-queued' as const, action, station };
     }
 
-    const activeRoute = Object.values(station.runtime.activeTrainRoutes).find(
-      (route) =>
-        route.routeType === selection.routeType &&
-        route.sourcePieceId === selection.sourcePieceId &&
-        route.targetPieceId === command.payload.pieceId,
+    const activeRoute = getActiveRouteFromSource(
+      station,
+      selection.sourcePieceId,
+      selection.routeType,
+      command.payload.pieceId,
     );
     if (!activeRoute) {
       throw new Error('No active route exists for the selected endpoints.');

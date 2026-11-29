@@ -1831,14 +1831,12 @@ export function buildRouteFromSelection(
         tiles,
       );
       const reservedOccupationsMap = { ...current.reservedOccupations };
-      if (!isTargetShuntEndpoint) {
-        pushReservation(
-          station,
-          reservedOccupationsMap,
-          current.pieceId,
-          targetContribution.occupation,
-        );
-      }
+      pushReservation(
+        station,
+        reservedOccupationsMap,
+        current.pieceId,
+        targetContribution.occupation,
+      );
       const includeFinalShuntSignal =
         !isTargetShuntEndpoint ||
         shouldIncludeFinalShuntSignal(station, current.pieceId, targetContribution.exit, direction);
@@ -1869,12 +1867,8 @@ export function buildRouteFromSelection(
                 entry: toOffsetKey(current.entry),
                 exit: 'target',
                 traversableState: targetContribution.occupation?.state ?? 'none',
-                occupationState: isTargetShuntEndpoint
-                  ? null
-                  : (targetContribution.occupation?.state ?? null),
-                occupationVariant: isTargetShuntEndpoint
-                  ? null
-                  : (targetContribution.occupation?.variant ?? null),
+                occupationState: targetContribution.occupation?.state ?? null,
+                occupationVariant: targetContribution.occupation?.variant ?? null,
                 signalIncluded: targetContribution.includeSignal && includeFinalShuntSignal,
               },
             ]
@@ -1993,7 +1987,7 @@ export function buildRouteFromSelection(
           return { ...step, occupationState: null, occupationVariant: null };
         });
       }
-      const reservedOccupations = Object.values(extraReservedMap);
+      let reservedOccupations = Object.values(extraReservedMap);
       const path = buildOrderedRoutePath(
         station,
         sourcePieceId,
@@ -2001,6 +1995,27 @@ export function buildRouteFromSelection(
         extraDebugSteps,
         reservedOccupations,
       );
+      if (routeType === 'shunt') {
+        // A selected control can be inside the route when its tail continues.
+        // Only physical endpoint controls are exempt from reservation.
+        const endpointIds = new Set<string>();
+        for (const step of [path[0], path.at(-1)]) {
+          if (step && isRouteControlPieceType(station.layout.pieces[step.pieceId]?.type)) {
+            endpointIds.add(step.pieceId);
+          }
+        }
+        reservedOccupations = reservedOccupations.filter(
+          (reservation) => !endpointIds.has(reservation.pieceId),
+        );
+        for (const step of path) {
+          if (endpointIds.has(step.pieceId)) step.occupationState = null;
+        }
+        extraDebugSteps = extraDebugSteps.map((step) =>
+          endpointIds.has(step.pieceId)
+            ? { ...step, occupationState: null, occupationVariant: null }
+            : step,
+        );
+      }
       const targetPlatformDepartureSignalPieceId =
         routeType === 'normal'
           ? findAdjacentDepartureSignal(

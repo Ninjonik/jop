@@ -3,6 +3,7 @@ import { useRadioTerminal } from '@/app/components/dis/RadioTerminal';
 import { ShiftManagementView } from '@/app/components/dis/ShiftManagementView';
 import { ShiftPlanView } from '@/app/components/dis/ShiftPlanView';
 import { StaffManagementView } from '@/app/components/dis/StaffManagementView';
+import RuntimeStationClient from '@/app/components/runtime/RuntimeStationClient';
 import {
   ActionFeedback,
   DispatcherFeedbackProvider,
@@ -20,7 +21,7 @@ import { test, type TestContext } from 'node:test';
 import { act, createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import { Socket } from 'socket.io-client';
+import { io, Socket } from 'socket.io-client';
 import { clearDisToken } from '../api-client';
 import { account, type UserProfile } from '../appwrite-client';
 import { DisAuthProvider } from '../auth-context';
@@ -49,6 +50,7 @@ async function mountHook<T>(context: TestContext, hook: () => T, render?: () => 
   const descriptors = new Map<string, PropertyDescriptor | undefined>();
   for (const [key, value] of Object.entries({
     window,
+    location: window.location,
     document: window.document,
     navigator: window.navigator,
     localStorage: window.localStorage,
@@ -66,7 +68,7 @@ async function mountHook<T>(context: TestContext, hook: () => T, render?: () => 
     update: async () => {},
   }));
   context.mock.method(Realtime.prototype, 'disconnect', async () => {});
-  context.mock.method(Socket.prototype, 'connect', function (this: Socket) {
+  const socketConnect = context.mock.method(Socket.prototype, 'connect', function (this: Socket) {
     return this;
   });
   context.mock.method(account, 'createJWT', async () => ({ jwt: 'test-token' }));
@@ -91,6 +93,7 @@ async function mountHook<T>(context: TestContext, hook: () => T, render?: () => 
   return {
     container,
     window,
+    socketConnect,
     get value() {
       return value;
     },
@@ -100,6 +103,48 @@ async function mountHook<T>(context: TestContext, hook: () => T, render?: () => 
   };
 }
 const profile = { userId: 'operator', name: 'Operator', role: 'dispatcher' } as UserProfile;
+
+test('each station explicitly connects after DIS creates a manual socket manager', async (context) => {
+  const reference = io('http://localhost/dis-resources', { autoConnect: false });
+  context.after(() => reference.disconnect());
+  context.mock.method(globalThis, 'fetch', () => new Promise<Response>(() => {}));
+  const view = await mountHook(
+    context,
+    () => null,
+    () =>
+      createElement(
+        'div',
+        null,
+        createElement(RuntimeStationClient, { sessionId: 'session', stationId: 'kolarovo' }),
+        createElement(RuntimeStationClient, { sessionId: 'session', stationId: 'vesele' }),
+      ),
+  );
+  const sockets = view.socketConnect.mock.calls.map((call) => call.this);
+  assert.equal(sockets.length, 2, 'both boards must start their socket explicitly');
+  assert.equal(sockets[0].io, reference.io, 'the first board reproduces the shared manual manager');
+  assert.notEqual(sockets[1].io, reference.io);
+  for (const [index, socket] of sockets.entries()) {
+    await act(async () => {
+      for (const listener of socket.listeners('connect')) listener.call(socket);
+    });
+    assert.deepEqual(socket.sendBuffer.at(-1)?.data, [
+      'station:subscribe',
+      {
+        type: 'subscribe',
+        sessionId: 'session',
+        stationId: index === 0 ? 'kolarovo' : 'vesele',
+      },
+    ]);
+    await act(async () => {
+      for (const listener of socket.listeners('connect')) listener.call(socket);
+    });
+    assert.equal(
+      socket.sendBuffer.filter((packet) => packet.data[0] === 'station:subscribe').length,
+      2,
+      'reconnecting must subscribe to the same board again',
+    );
+  }
+});
 
 test('voice lease ignores clock skew, renews on heartbeat and expires without updates', async (context) => {
   const listeners = new Map<string, (...args: never[]) => void>();

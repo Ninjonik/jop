@@ -99,6 +99,21 @@ async function main() {
     }
     await check(routes[0], 'caution', false);
     await check(routes[0], 'caution', true);
+    const retained = { ...routes[1], id: 'retained', passedSignalPieceIds: [entry] };
+    for (const ordered of [
+      [retained, routes[0]],
+      [routes[0], retained],
+    ]) {
+      station.runtime.activeTrainRoutes = Object.fromEntries(
+        ordered.map((route) => [route.id, route]),
+      );
+      const snapshot = await stationService.getRobloxPhysicalSnapshot(session._id);
+      assert.equal(
+        snapshot.stations[0].pieces[entry].resolvedSignalAspect,
+        'caution',
+        'a retained diverging route must not restrict a new straight entrance',
+      );
+    }
     await check(routes[1], 'proceed40Caution', true);
     await check(routes[0], 'caution', true);
     console.log(
