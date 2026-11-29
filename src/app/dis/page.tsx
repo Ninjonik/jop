@@ -618,191 +618,85 @@ function DisPortalShell() {
         />
         <ActionFeedback message={activeTab !== 'preparation' ? t(networkError) : null} error />
         <div className="workspace min-h-0">
-          <main className="content-panel min-h-0 min-w-0">
-            {!workingMode ? (
-              <div className="working-mode-selection">
-                <h1>{t('Vyberte pracovnú pozíciu')}</h1>
-                <div className="working-mode-options">
-                  {(['admin', 'dispatcher', 'driver'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      className="aero-btn working-mode-choice"
-                      disabled={!canUseWorkingMode(profile.role, mode)}
-                      onClick={() => {
-                        setWorkingMode(mode);
-                        openTab(mode === 'driver' ? 'driver' : 'sessions');
-                      }}
-                    >
-                      <AeroIcon
-                        name={
-                          mode === 'admin'
-                            ? 'settings'
-                            : mode === 'dispatcher'
-                              ? 'dispatcher'
-                              : 'train'
-                        }
-                        size={32}
-                      />
-                      <strong>
-                        {t(
-                          mode === 'admin'
-                            ? 'Administratíva'
-                            : mode === 'dispatcher'
-                              ? 'Výpravca'
-                              : 'Rušňovodič a vlakový personál',
-                        )}
-                      </strong>
-                      <span>
-                        {t(
-                          mode === 'admin'
-                            ? 'Správa, GVD a dokumenty'
-                            : mode === 'dispatcher'
-                              ? 'Výber stanice a riadenie dopravy'
-                              : 'Môj vlak a cestovný poriadok',
-                        )}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <p>{t(profile.role)}</p>
-                <button className="aero-btn" onClick={logout}>
-                  <AeroIcon name="logout" />
-                  {t('Odhlásiť')}
-                </button>
-              </div>
-            ) : (
-              <>
-                {tool && (
-                  <JopEmbeddedView
-                    {...tool}
-                    onClose={() => setTool(null)}
-                    onNavigate={navigateTool}
-                  />
-                )}
-                {!tool && activeTab === 'preparation' && (
-                  <NetworkPreparationView onOpenTool={(target) => launch(target, '')} />
-                )}
-                {!tool && activeTab === 'settings' && <SettingsView />}
-                {!tool &&
-                  !selectedPlace &&
-                  activeTab !== 'settings' &&
-                  activeTab !== 'preparation' && <p className="p-4">{t('Najprv vyberte sieť.')}</p>}
-                {selectedPlace && (
-                  <WorkspaceView
-                    active={!tool && activeTab !== 'settings' && activeTab !== 'preparation'}
-                  >
-                    {visitedViews.sessions && (
-                      <WorkspaceView active={activeTab === 'sessions'}>
-                        {workingMode === 'dispatcher' ? (
-                          <StationSelectionView
-                            placeId={placeId}
-                            sessionId={current.sessionId}
-                            stations={sessionStations}
-                            claims={control.claims}
-                            userId={profile.userId}
-                            canTakeOver={
-                              isDisAdministrator(profile.role) && workingMode === 'dispatcher'
-                            }
-                            onSelect={launch}
-                            error={claimError || claimsError || ''}
-                          />
-                        ) : (
-                          <SessionControlView
-                            key={placeId}
-                            placeId={placeId}
-                            showSessionControls={!singlePlaceSessionMode}
-                            onLaunchRuntime={launch}
-                            canLaunchSimulator={hasSession && canOperateStation}
-                            canInspectInternalStations={isDisAdministrator(profile.role)}
-                          />
-                        )}
-                      </WorkspaceView>
-                    )}
-                    {visitedViews.driver && hasSession && workingMode === 'driver' && (
-                      <WorkspaceView active={activeTab === 'driver'}>
-                        <DriverDashboardView
-                          key={current.sessionId}
-                          sessionId={current.sessionId}
-                          onTrainChange={onDriverTrainChange}
+          <div className="dis-workspace-left">
+            <main className="content-panel min-h-0 min-w-0">
+              {!workingMode ? (
+                <div className="working-mode-selection">
+                  <h1>{t('Vyberte pracovnú pozíciu')}</h1>
+                  <div className="working-mode-options">
+                    {(['admin', 'dispatcher', 'driver'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        className="aero-btn working-mode-choice"
+                        disabled={!canUseWorkingMode(profile.role, mode)}
+                        onClick={() => {
+                          setWorkingMode(mode);
+                          openTab(mode === 'driver' ? 'driver' : 'sessions');
+                        }}
+                      >
+                        <AeroIcon
+                          name={
+                            mode === 'admin'
+                              ? 'settings'
+                              : mode === 'dispatcher'
+                                ? 'dispatcher'
+                                : 'train'
+                          }
+                          size={32}
                         />
-                      </WorkspaceView>
+                        <strong>
+                          {t(
+                            mode === 'admin'
+                              ? 'Administratíva'
+                              : mode === 'dispatcher'
+                                ? 'Výpravca'
+                                : 'Rušňovodič a vlakový personál',
+                          )}
+                        </strong>
+                        <span>
+                          {t(
+                            mode === 'admin'
+                              ? 'Správa, GVD a dokumenty'
+                              : mode === 'dispatcher'
+                                ? 'Výber stanice a riadenie dopravy'
+                                : 'Môj vlak a cestovný poriadok',
+                          )}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p>{t(profile.role)}</p>
+                  <button className="aero-btn" onClick={logout}>
+                    <AeroIcon name="logout" />
+                    {t('Odhlásiť')}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {tool && (
+                    <JopEmbeddedView
+                      {...tool}
+                      onClose={() => setTool(null)}
+                      onNavigate={navigateTool}
+                    />
+                  )}
+                  {!tool && activeTab === 'preparation' && (
+                    <NetworkPreparationView onOpenTool={(target) => launch(target, '')} />
+                  )}
+                  {!tool && activeTab === 'settings' && <SettingsView />}
+                  {!tool &&
+                    !selectedPlace &&
+                    activeTab !== 'settings' &&
+                    activeTab !== 'preparation' && (
+                      <p className="p-4">{t('Najprv vyberte sieť.')}</p>
                     )}
-                    {!current.sessionId &&
-                      ['runtime', 'edd', 'tpv', 'mock', 'recovery'].includes(activeTab) && (
-                        <p className="p-4">{t('Najprv vyberte reláciu pre vybranú sieť.')}</p>
-                      )}
-                    {visitedViews.runtime &&
-                      current.sessionId &&
-                      canOperateStation &&
-                      (workingMode === 'dispatcher' ||
-                        (workingMode === 'admin' && isDisAdministrator(profile.role))) && (
-                        <WorkspaceView active={activeTab === 'runtime'}>
-                          {current.sessionId &&
-                          current.stationId &&
-                          (isDisAdministrator(profile.role) ||
-                            (canOperateStation && ownsStation)) ? (
-                            <>
-                              <div
-                                className="ribbon-bar flex-wrap"
-                                role="group"
-                                aria-label={t('Ovládané stanice')}
-                              >
-                                {ownClaims.map((claim) => (
-                                  <span key={claim.stationId} className="station-control-tab">
-                                    <button
-                                      className="aero-btn"
-                                      aria-pressed={claim.stationId === current.stationId}
-                                      onClick={() =>
-                                        setScope({
-                                          sessionId: claim.sessionId,
-                                          stationId: claim.stationId,
-                                        })
-                                      }
-                                    >
-                                      {sessionStations.find((s) => s.stationId === claim.stationId)
-                                        ?.name || claim.stationId}
-                                    </button>
-                                    <button
-                                      className="aero-btn"
-                                      onClick={() => void releaseStation(claim.stationId)}
-                                      aria-label={t('Uvoľniť stanicu {0}', claim.stationId)}
-                                    >
-                                      <AeroIcon name="close" />
-                                    </button>
-                                  </span>
-                                ))}
-                                <button className="aero-btn" onClick={() => openTab('sessions')}>
-                                  <AeroIcon name="add" />
-                                  {t('Ďalšia stanica')}
-                                </button>
-                              </div>
-                              {Array.from(
-                                new Set([
-                                  ...ownClaims.map((claim) => claim.stationId),
-                                  current.stationId,
-                                ]),
-                              ).map((stationId) => (
-                                <WorkspaceView
-                                  key={`${current.sessionId}/${stationId}`}
-                                  active={stationId === current.stationId}
-                                >
-                                  <RuntimeStationClient
-                                    sessionId={current.sessionId}
-                                    stationId={stationId}
-                                    active={
-                                      activeTab === 'runtime' &&
-                                      !tool &&
-                                      stationId === current.stationId
-                                    }
-                                    embedded
-                                    readOnly={
-                                      workingMode === 'admin' && isDisAdministrator(profile.role)
-                                    }
-                                  />
-                                </WorkspaceView>
-                              ))}
-                            </>
-                          ) : (
+                  {selectedPlace && (
+                    <WorkspaceView
+                      active={!tool && activeTab !== 'settings' && activeTab !== 'preparation'}
+                    >
+                      {visitedViews.sessions && (
+                        <WorkspaceView active={activeTab === 'sessions'}>
+                          {workingMode === 'dispatcher' ? (
                             <StationSelectionView
                               placeId={placeId}
                               sessionId={current.sessionId}
@@ -815,104 +709,240 @@ function DisPortalShell() {
                               onSelect={launch}
                               error={claimError || claimsError || ''}
                             />
+                          ) : (
+                            <SessionControlView
+                              key={placeId}
+                              placeId={placeId}
+                              showSessionControls={!singlePlaceSessionMode}
+                              onLaunchRuntime={launch}
+                              canLaunchSimulator={hasSession && canOperateStation}
+                              canInspectInternalStations={isDisAdministrator(profile.role)}
+                            />
                           )}
                         </WorkspaceView>
                       )}
-                    {visitedViews.edd && current.sessionId && workingMode === 'dispatcher' && (
-                      <div
-                        className="flex flex-1 flex-col min-h-0 overflow-hidden"
-                        hidden={activeTab !== 'edd'}
-                        style={activeTab !== 'edd' ? { display: 'none' } : undefined}
-                      >
-                        {ownsStation ? (
-                          <EddTableView
+                      {visitedViews.driver && hasSession && workingMode === 'driver' && (
+                        <WorkspaceView active={activeTab === 'driver'}>
+                          <DriverDashboardView
+                            key={current.sessionId}
+                            sessionId={current.sessionId}
+                            onTrainChange={onDriverTrainChange}
+                          />
+                        </WorkspaceView>
+                      )}
+                      {!current.sessionId &&
+                        ['runtime', 'edd', 'tpv', 'mock', 'recovery'].includes(activeTab) && (
+                          <p className="p-4">{t('Najprv vyberte reláciu pre vybranú sieť.')}</p>
+                        )}
+                      {visitedViews.runtime &&
+                        current.sessionId &&
+                        canOperateStation &&
+                        (workingMode === 'dispatcher' ||
+                          (workingMode === 'admin' && isDisAdministrator(profile.role))) && (
+                          <WorkspaceView active={activeTab === 'runtime'}>
+                            {current.sessionId &&
+                            current.stationId &&
+                            (isDisAdministrator(profile.role) ||
+                              (canOperateStation && ownsStation)) ? (
+                              <>
+                                <div
+                                  className="ribbon-bar flex-wrap"
+                                  role="group"
+                                  aria-label={t('Ovládané stanice')}
+                                >
+                                  {ownClaims.map((claim) => (
+                                    <span key={claim.stationId} className="station-control-tab">
+                                      <button
+                                        className="aero-btn"
+                                        aria-pressed={claim.stationId === current.stationId}
+                                        onClick={() =>
+                                          setScope({
+                                            sessionId: claim.sessionId,
+                                            stationId: claim.stationId,
+                                          })
+                                        }
+                                      >
+                                        {sessionStations.find(
+                                          (s) => s.stationId === claim.stationId,
+                                        )?.name || claim.stationId}
+                                      </button>
+                                      <button
+                                        className="aero-btn"
+                                        onClick={() => void releaseStation(claim.stationId)}
+                                        aria-label={t('Uvoľniť stanicu {0}', claim.stationId)}
+                                      >
+                                        <AeroIcon name="close" />
+                                      </button>
+                                    </span>
+                                  ))}
+                                  <button className="aero-btn" onClick={() => openTab('sessions')}>
+                                    <AeroIcon name="add" />
+                                    {t('Ďalšia stanica')}
+                                  </button>
+                                </div>
+                                {Array.from(
+                                  new Set([
+                                    ...ownClaims.map((claim) => claim.stationId),
+                                    current.stationId,
+                                  ]),
+                                ).map((stationId) => (
+                                  <WorkspaceView
+                                    key={`${current.sessionId}/${stationId}`}
+                                    active={stationId === current.stationId}
+                                  >
+                                    <RuntimeStationClient
+                                      approachEnabled={ownClaims.some(
+                                        (claim) => claim.stationId === stationId,
+                                      )}
+                                      sessionId={current.sessionId}
+                                      stationId={stationId}
+                                      active={
+                                        activeTab === 'runtime' &&
+                                        !tool &&
+                                        stationId === current.stationId
+                                      }
+                                      embedded
+                                      readOnly={
+                                        workingMode === 'admin' && isDisAdministrator(profile.role)
+                                      }
+                                    />
+                                  </WorkspaceView>
+                                ))}
+                              </>
+                            ) : (
+                              <StationSelectionView
+                                placeId={placeId}
+                                sessionId={current.sessionId}
+                                stations={sessionStations}
+                                claims={control.claims}
+                                userId={profile.userId}
+                                canTakeOver={
+                                  isDisAdministrator(profile.role) && workingMode === 'dispatcher'
+                                }
+                                onSelect={launch}
+                                error={claimError || claimsError || ''}
+                              />
+                            )}
+                          </WorkspaceView>
+                        )}
+                      {visitedViews.edd && current.sessionId && workingMode === 'dispatcher' && (
+                        <div
+                          className="flex flex-1 flex-col min-h-0 overflow-hidden"
+                          hidden={activeTab !== 'edd'}
+                          style={activeTab !== 'edd' ? { display: 'none' } : undefined}
+                        >
+                          {ownsStation ? (
+                            <EddTableView
+                              key={scopeKey}
+                              {...current}
+                              placeId={placeId}
+                              active={activeTab === 'edd'}
+                              onSelectEntry={setComposerEntry}
+                            />
+                          ) : (
+                            <p className="p-3">
+                              {t('Pre prístup k EDD najprv prevezmite stanicu v riadení dopravy.')}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {visitedViews.tpv && current.sessionId && (
+                        <div
+                          className="flex flex-1 flex-col min-h-0 overflow-hidden"
+                          hidden={activeTab !== 'tpv'}
+                          style={activeTab !== 'tpv' ? { display: 'none' } : undefined}
+                        >
+                          <TpvFullView
                             key={scopeKey}
                             {...current}
                             placeId={placeId}
-                            active={activeTab === 'edd'}
-                            onSelectEntry={setComposerEntry}
+                            active={activeTab === 'tpv'}
                           />
-                        ) : (
-                          <p className="p-3">
-                            {t('Pre prístup k EDD najprv prevezmite stanicu v riadení dopravy.')}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {visitedViews.tpv && current.sessionId && (
-                      <div
-                        className="flex flex-1 flex-col min-h-0 overflow-hidden"
-                        hidden={activeTab !== 'tpv'}
-                        style={activeTab !== 'tpv' ? { display: 'none' } : undefined}
-                      >
-                        <TpvFullView
-                          key={scopeKey}
-                          {...current}
-                          placeId={placeId}
-                          active={activeTab === 'tpv'}
+                        </div>
+                      )}
+                      {visitedViews.shifts && (
+                        <WorkspaceView active={activeTab === 'shifts'}>
+                          <ShiftManagementView />
+                        </WorkspaceView>
+                      )}
+                      {!tool &&
+                        activeTab === 'staff' &&
+                        canManageStaff &&
+                        workingMode === 'admin' && <StaffManagementView />}
+                      {!tool && activeTab === 'docs' && <DocumentCenterView />}
+                      {!tool && activeTab === 'gvd' && canCreateGvd && workingMode === 'admin' && (
+                        <GvdEditorView
+                          key={placeId}
+                          place={selectedPlace}
+                          sessionId={current.sessionId}
                         />
-                      </div>
-                    )}
-                    {visitedViews.shifts && (
-                      <WorkspaceView active={activeTab === 'shifts'}>
-                        <ShiftManagementView />
-                      </WorkspaceView>
-                    )}
-                    {!tool &&
-                      activeTab === 'staff' &&
-                      canManageStaff &&
-                      workingMode === 'admin' && <StaffManagementView />}
-                    {!tool && activeTab === 'docs' && <DocumentCenterView />}
-                    {!tool && activeTab === 'gvd' && canCreateGvd && workingMode === 'admin' && (
-                      <GvdEditorView
-                        key={placeId}
-                        place={selectedPlace}
-                        sessionId={current.sessionId}
-                      />
-                    )}
-                    {visitedViews.recovery &&
-                      workingMode === 'admin' &&
-                      current.sessionId &&
-                      isDisAdministrator(profile.role) && (
-                        <WorkspaceView active={activeTab === 'recovery'}>
-                          <RecoveryView
-                            key={current.sessionId}
-                            sessionId={current.sessionId}
-                            stations={network.stations}
-                          />
-                        </WorkspaceView>
                       )}
-                    {visitedViews.mock &&
-                      current.sessionId &&
-                      canOperateStation &&
-                      workingMode === 'admin' && (
-                        <WorkspaceView active={activeTab === 'mock'}>
-                          <div className="dis-simulator flex-1 overflow-auto p-3">
-                            <Suspense fallback={<p> {t('Načítavam simulátor...')} </p>}>
-                              <MockControlClient
-                                key={current.sessionId}
-                                onSessionChange={(sessionId) =>
-                                  setScope({
-                                    sessionId,
-                                    stationId:
-                                      network.stations.find(
-                                        (station) => station.sessionId === sessionId,
-                                      )?.stationId || '',
-                                  })
-                                }
-                                embedded
-                                initialSessionId={current.sessionId}
-                                onLaunch={launch}
-                              />
-                            </Suspense>
-                          </div>
-                        </WorkspaceView>
-                      )}
-                  </WorkspaceView>
-                )}
-              </>
+                      {visitedViews.recovery &&
+                        workingMode === 'admin' &&
+                        current.sessionId &&
+                        isDisAdministrator(profile.role) && (
+                          <WorkspaceView active={activeTab === 'recovery'}>
+                            <RecoveryView
+                              key={current.sessionId}
+                              sessionId={current.sessionId}
+                              stations={network.stations}
+                            />
+                          </WorkspaceView>
+                        )}
+                      {visitedViews.mock &&
+                        current.sessionId &&
+                        canOperateStation &&
+                        workingMode === 'admin' && (
+                          <WorkspaceView active={activeTab === 'mock'}>
+                            <div className="dis-simulator flex-1 overflow-auto p-3">
+                              <Suspense fallback={<p> {t('Načítavam simulátor...')} </p>}>
+                                <MockControlClient
+                                  key={current.sessionId}
+                                  onSessionChange={(sessionId) =>
+                                    setScope({
+                                      sessionId,
+                                      stationId:
+                                        network.stations.find(
+                                          (station) => station.sessionId === sessionId,
+                                        )?.stationId || '',
+                                    })
+                                  }
+                                  embedded
+                                  initialSessionId={current.sessionId}
+                                  onLaunch={launch}
+                                />
+                              </Suspense>
+                            </div>
+                          </WorkspaceView>
+                        )}
+                    </WorkspaceView>
+                  )}
+                </>
+              )}
+            </main>
+            {hasSession && workingMode === 'dispatcher' && ownsStation && (
+              <ResizablePanel
+                id="operating-messages"
+                title={t('Dopravné správy')}
+                edge="bottom"
+                defaultSize={190}
+              >
+                <EddMessageComposer
+                  key={scopeKey}
+                  {...current}
+                  onSend={presetOutbox.send}
+                  reply={eddReply?.stationId === current.stationId ? eddReply : undefined}
+                  selected={
+                    composerEntry?.sessionId === current.sessionId &&
+                    composerEntry.stationId === current.stationId
+                      ? composerEntry
+                      : undefined
+                  }
+                  onOpenChat={(stationId) => setChatToOpen({ stationId, request: Date.now() })}
+                />
+              </ResizablePanel>
             )}
-          </main>
+          </div>
           {hasSession && workingMode && (
             <ResizablePanel
               id="communication"
@@ -942,28 +972,6 @@ function DisPortalShell() {
             </ResizablePanel>
           )}
         </div>
-        {hasSession && workingMode === 'dispatcher' && ownsStation && (
-          <ResizablePanel
-            id="operating-messages"
-            title={t('Dopravné správy')}
-            edge="bottom"
-            defaultSize={250}
-          >
-            <EddMessageComposer
-              key={scopeKey}
-              {...current}
-              onSend={presetOutbox.send}
-              reply={eddReply?.stationId === current.stationId ? eddReply : undefined}
-              selected={
-                composerEntry?.sessionId === current.sessionId &&
-                composerEntry.stationId === current.stationId
-                  ? composerEntry
-                  : undefined
-              }
-              onOpenChat={(stationId) => setChatToOpen({ stationId, request: Date.now() })}
-            />
-          </ResizablePanel>
-        )}
         <div className="statusbar">
           <a
             className="status-item"

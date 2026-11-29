@@ -25,6 +25,10 @@ export type EddAudit = {
   operatingTime: string;
 };
 export type EddEntry = EddRecord & {
+  journal?: import('./edd-journal').JournalCells;
+  journalStartedAt?: string;
+  journalStandalone?: boolean;
+  disruption?: { category: string; minutes: number; explanation: string };
   revision: number;
   movement: EddMovement;
   notes: string;

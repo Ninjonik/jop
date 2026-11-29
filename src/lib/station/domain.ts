@@ -283,6 +283,7 @@ export type StationDocument = {
     connections: Record<string, string>;
   };
   runtime: {
+    approachBellTokens?: Record<string, string>;
     physicalTrainLabels?: PhysicalTrainLabels;
     pendingActions: Record<string, PendingAction>;
     lineblockPremainLinks: Record<string, LineblockPremainLink>;
@@ -543,6 +544,7 @@ export const stationDocumentSchema = z.object({
   revision: z.number().int().nonnegative(),
   layout: stationLayoutSchema,
   runtime: z.object({
+    approachBellTokens: z.record(z.string(), z.string()).default({}),
     physicalTrainLabels: z.record(z.string(), z.object({ text: z.string() })).default({}),
     pendingActions: z.record(z.string(), pendingActionSchema),
     lineblockPremainLinks: z.record(

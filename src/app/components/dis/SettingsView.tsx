@@ -136,6 +136,19 @@ export function SettingsView() {
             {Math.round(settings.messageVolume * 100)} %
           </label>
         </div>
+        <label className="flex flex-wrap items-center gap-2">
+          {t('Hlasitosť predhlášky')}
+          <input
+            aria-label={t('Hlasitosť predhlášky')}
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={settings.approachVolume}
+            onChange={(e) => setBrowserSettings({ approachVolume: Number(e.target.value) })}
+          />
+          {Math.round(settings.approachVolume * 100)} %
+        </label>
         {(['microphone', 'speaker'] as const).map((kind) => (
           <label key={kind} className="flex flex-wrap items-center gap-2">
             {t(kind === 'microphone' ? 'Mikrofón' : 'Reproduktory')}

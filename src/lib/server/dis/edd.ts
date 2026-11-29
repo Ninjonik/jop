@@ -12,7 +12,7 @@ import { sessionRepository } from '../repositories/session-repository';
 import { stationRepository } from '../repositories/station-repository';
 import { databaseId, disDatabase, DisError, listDocuments } from './appwrite';
 import { requireStationClaim } from './claims';
-import { editDiary, projectDiary } from './edd-diary';
+import { diaryEntries, editDiary, projectDiary } from './edd-diary';
 import { getDisUniverseId } from './places';
 import { loadSessionStationIds } from './session-stations';
 import { loadOperatingTimetables } from './session-timetables';
@@ -36,6 +36,7 @@ export async function listEdd(scope: DisScope) {
   let imported = 0;
   const onward = new Map<string, { nextTransportPoint?: string; nextControlledArea?: string }>();
   const controlledAreas = await loadSessionStationIds(scope.sessionId);
+  const predecessors = new Map<string, string>();
   const hints = new Map<string, { movement: EddMovement; timetableId: string }>();
   const session = await sessionRepository.findById(scope.sessionId);
   if (
@@ -49,6 +50,19 @@ export async function listEdd(scope: DisScope) {
       timetable.stops.forEach((stop, index) => {
         if (stationKey(stop.station) === stationKey(scope.stationId)) {
           const following = timetable.stops.slice(index + 1);
+          const previous = timetable.stops
+            .slice(0, index)
+            .reverse()
+            .map((point) =>
+              controlledAreas.find((area) =>
+                [area.stationId, getStationDisplayName(area.stationId)].some(
+                  (name) => stationKey(name) === stationKey(point.station),
+                ),
+              ),
+            )
+            .find(Boolean);
+          if (previous)
+            predecessors.set(timetableEntryId(scope, timetable.$id, index), previous.stationId);
           const area = following
             .map((point) =>
               controlledAreas.find(
@@ -73,9 +87,56 @@ export async function listEdd(scope: DisScope) {
       });
     }
   }
-  return (await projectDiary(imported ? await listStoredEdd(scope) : records, hints)).map(
-    (record) => ({ ...record, ...onward.get(record.$id) }),
-  );
+  const standalone = await (
+    await diaryEntries()
+  )
+    .find({ sessionId: scope.sessionId, stationId: scope.stationId, journalStandalone: true })
+    .toArray();
+  const neighbours = predecessors.size
+    ? await (
+        await diaryEntries()
+      )
+        .find({
+          sessionId: scope.sessionId,
+          stationId: { $in: [...new Set(predecessors.values())] },
+          status: { $ne: 'cancelled' },
+        })
+        .toArray()
+    : [];
+  return [
+    ...(await projectDiary(imported ? await listStoredEdd(scope) : records, hints)),
+    ...standalone,
+  ].map((record) => {
+    const previous = neighbours.find(
+      (n) =>
+        n.stationId === predecessors.get(record.$id) &&
+        n.timetableId === record.timetableId &&
+        n.trainNumber === record.trainNumber,
+    );
+    return {
+      ...record,
+      ...onward.get(record.$id),
+      ...((previous?.actualDeparture || previous?.journal?.departure?.expectedDeparture) && {
+        journal: {
+          ...record.journal,
+          arrival: {
+            ...record.journal?.arrival,
+            ...(previous?.journal?.departure?.expectedDeparture && {
+              expectedDeparture: previous.journal.departure.expectedDeparture,
+            }),
+            ...(previous?.actualDeparture && {
+              neighbourDeparture: {
+                value: previous.actualDeparture,
+                date: previous.eventDates?.departure || '',
+                source: 'neighbour-record',
+                at: previous.history?.at(-1)?.at || '',
+              },
+            }),
+          },
+        },
+      }),
+    };
+  });
 }
 function timetableEntryId(scope: DisScope, timetableId: string, index: number) {
   return createHash('sha256')
@@ -97,23 +158,38 @@ const createSchema = scopeSchema.extend({
   schedDeparture: z.union([clockSchema, z.literal('')]),
   track: z.string().trim().max(16),
   direction: z.string().trim().max(128).default(''),
+  movement: z.enum(['stop', 'origin', 'terminus', 'pass']).optional(),
 });
 export async function createEdd(body: unknown, profile: UserProfile) {
   const command = createSchema.parse(body);
   await requireStationClaim(command.sessionId, command.stationId, profile);
   await requireStation(command);
-  if (!command.schedArrival && !command.schedDeparture)
+  if (!command.movement && !command.schedArrival && !command.schedDeparture)
     throw new DisError(400, 'Zadajte aspoň jeden plánovaný čas.');
-  return {
-    record: await disDatabase().createDocument(databaseId, 'edd_records', ID.unique(), {
-      ...command,
-      actualArrival: '',
-      actualDeparture: '',
-      delayMinutes: 0,
-      status: 'scheduled',
-      reportedBy: profile.userId,
-    }),
-  };
+  const { movement, ...stored } = command;
+  const record = await disDatabase().createDocument(databaseId, 'edd_records', ID.unique(), {
+    ...stored,
+    actualArrival: '',
+    actualDeparture: '',
+    delayMinutes: 0,
+    status: 'scheduled',
+    reportedBy: profile.userId,
+  });
+  const [entry] = await projectDiary([record as unknown as EddRecord]);
+  const journalStartedAt = new Date().toISOString();
+  const chosenMovement = movement || entry.movement;
+  await (
+    await diaryEntries()
+  ).updateOne(
+    {
+      sessionId: command.sessionId,
+      stationId: command.stationId,
+      $id: entry.$id,
+      revision: entry.revision,
+    },
+    { $set: { movement: chosenMovement, journalStartedAt } },
+  );
+  return { record: { ...entry, movement: chosenMovement, journalStartedAt } };
 }
 export async function importTimetable(body: unknown, profile: UserProfile) {
   const command = scopeSchema.extend({ timetableId: identity }).parse(body);

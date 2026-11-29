@@ -1,3 +1,181 @@
+/* Compact APM-style journal. Scoped so other DIS grids retain their own layout. */
+.edd-journal-workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 160px;
+  min-width: 0;
+  overflow: hidden;
+}
+.edd-journal-table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 921px;
+  color: var(--aero-text);
+  background: var(--aero-panel-bg);
+  font:
+    12px Tahoma,
+    Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.edd-journal-table th,
+.edd-journal-table td {
+  border: 1px solid color-mix(in srgb, var(--aero-text) 48%, var(--aero-panel-bg));
+  text-align: center;
+  padding: 0;
+}
+.edd-journal-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 44px;
+  padding: 3px 5px;
+  white-space: normal;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.15;
+  background: var(--aero-ribbon-bg);
+}
+.edd-journal-table td {
+  height: 24px;
+  line-height: 23px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.edd-journal-table tbody {
+  border-bottom: 2px solid color-mix(in srgb, var(--aero-text) 57%, var(--aero-panel-bg));
+}
+.edd-journal-table tbody:nth-of-type(even) {
+  background: color-mix(in srgb, var(--aero-text) 2%, var(--aero-panel-bg));
+}
+.edd-journal-table .edd-journal-recorded {
+  background: color-mix(in srgb, #32955a 4%, var(--aero-panel-bg));
+}
+.edd-journal-table tbody.edd-journal-selected {
+  background: var(--grid-row-selected-bottom);
+}
+.edd-journal-table .edd-journal-cancelled {
+  color: var(--sig-red);
+}
+.edd-journal-table .edd-cell,
+.edd-journal-number {
+  display: block;
+  width: 100%;
+  height: 23px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 23px;
+  cursor: text;
+}
+.edd-journal-number {
+  cursor: pointer;
+  font-weight: 600;
+}
+.edd-journal-number:hover {
+  text-decoration: underline;
+}
+.edd-journal-table .edd-cell:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.edd-journal-table .edd-cell:focus-visible {
+  outline: 2px solid var(--btn-hover-border);
+  outline-offset: -2px;
+}
+.edd-journal-table .edd-actual {
+  font-weight: 700;
+}
+.edd-journal-table .edd-cell-input {
+  display: block;
+  width: 100%;
+  height: 23px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 2px;
+  border: 0;
+  outline: 2px solid var(--btn-hover-border);
+  outline-offset: -2px;
+  text-align: center;
+  background: var(--aero-panel-bg);
+  color: var(--aero-text);
+  font: inherit;
+  font-weight: 600;
+}
+.edd-journal-direction {
+  text-overflow: ellipsis;
+  padding: 0 4px !important;
+}
+.edd-journal-tools {
+  min-height: 32px;
+}
+.edd-journal-tools .edd-muted {
+  font-size: 11px;
+}
+.edd-journal-tools button[aria-pressed='true'] {
+  background: var(--grid-row-selected-bottom);
+  border-color: var(--btn-hover-border);
+}
+.edd-cell-editor {
+  min-height: 34px;
+}
+.edd-cell-editor label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.edd-journal-status {
+  padding: 4px 8px;
+  border-top: 1px solid var(--aero-panel-border);
+  background: var(--aero-ribbon-bg);
+  font-size: 11px;
+}
+.edd-journal-empty {
+  padding: 12px;
+  color: var(--aero-text-muted);
+}
+.edd-journal-notes {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+.edd-journal-notes label {
+  display: grid;
+  gap: 4px;
+}
+.edd-journal-notes textarea {
+  resize: vertical;
+}
+@media print {
+  .edd-journal-tools,
+  .edd-cell-editor,
+  .edd-journal-status,
+  .edd-journal-notes {
+    display: none !important;
+  }
+  .edd-journal-workspace,
+  .edd-journal-workspace .edd-table-scroll {
+    overflow: visible;
+  }
+  .edd-journal-table {
+    color: black;
+    background: white;
+    width: 100%;
+    font-size: 9px;
+  }
+  .edd-journal-table th {
+    position: static;
+    background: #ddd;
+  }
+  .edd-journal-table tbody {
+    break-inside: avoid;
+  }
+}
+
 .edd-workstation {
   display: flex;
   flex: 1;
@@ -889,4 +1067,179 @@
   color: var(--aero-text);
   background: var(--aero-panel-bg);
   font-size: 12px;
+}
+
+/* Keep every lower work pane inside the left column; the chat spans its full height. */
+.dis-workspace-left {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.dis-workspace-left > .content-panel {
+  flex: 1;
+  min-height: 0;
+}
+.edd-preview-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.edd-journal-table {
+  width: 1105px;
+  font-size: 13px;
+}
+.edd-journal-table th {
+  height: 48px;
+  font-size: 12px;
+}
+.edd-journal-table td,
+.edd-journal-table .edd-cell,
+.edd-journal-number,
+.edd-journal-table .edd-cell-input {
+  height: 28px;
+  line-height: 27px;
+}
+.edd-journal-table .edd-cell-input:not(:focus) {
+  outline: none;
+}
+.edd-global-composer .edd-presets > .edd-toolbar {
+  padding: 3px 8px;
+  border-top: 0;
+  font-size: 11px;
+}
+.edd-global-composer .edd-presets > .edd-toolbar > strong {
+  display: none;
+}
+.edd-global-composer .edd-presets .edd-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 6px 8px;
+}
+.edd-global-composer .edd-composer-fields {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 90px minmax(150px, 1fr) 190px 76px;
+  gap: 8px;
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.edd-global-composer .edd-composer-fields label {
+  min-width: 0;
+}
+.edd-global-composer .edd-composer > textarea {
+  grid-column: 1/-1;
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  height: 24px;
+}
+.edd-global-composer .edd-message-preview {
+  grid-column: 1/-1;
+  padding: 4px 6px;
+}
+.edd-global-composer .edd-composer > p,
+.edd-global-composer .edd-composer > details,
+.edd-global-composer .edd-composer > label {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.edd-global-composer .edd-composer > small {
+  font-size: 10px;
+}
+.edd-global-composer .edd-composer > button {
+  justify-self: end;
+}
+@media (max-width: 1100px) {
+  .edd-global-composer .edd-composer-fields {
+    grid-template-columns: repeat(3, minmax(100px, 1fr));
+  }
+}
+@media (max-width: 850px) {
+  .edd-preview-layout {
+    flex-direction: column;
+  }
+}
+
+.edd-help {
+  max-height: 72vh;
+  overflow: auto;
+  padding: 14px 18px;
+  color: var(--aero-text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.edd-help section {
+  border-top: 1px solid var(--aero-panel-border);
+  padding-top: 10px;
+  margin-top: 12px;
+}
+.edd-help h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.edd-help p {
+  margin: 6px 0;
+}
+.edd-help ol {
+  padding-left: 22px;
+}
+.edd-help dl {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 7px 14px;
+}
+.edd-help dt {
+  font-weight: 600;
+}
+.edd-help dd {
+  margin: 0;
+}
+.edd-help-legend {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.edd-help-legend span {
+  padding: 4px 8px;
+  border-left: 3px solid;
+  background: var(--aero-ribbon-bg);
+}
+.edd-help-legend .edd-help-plan {
+  border-color: var(--sig-blue);
+}
+.edd-help-legend .edd-help-recorded {
+  border-color: var(--sig-green);
+}
+.edd-help-legend .edd-help-draft {
+  border-color: var(--sig-orange);
+}
+.edd-help-legend .edd-help-locked {
+  border-color: var(--aero-text-muted);
+}
+.edd-help-warning {
+  border-left: 3px solid var(--sig-orange);
+  padding: 8px 10px;
+  background: var(--aero-ribbon-bg);
+}
+.edd-help-button {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .edd-help dl {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+
+.edd-preview-layout .edd-preview-chat {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
 }

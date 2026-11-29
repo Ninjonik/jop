@@ -1222,10 +1222,7 @@ function traceBackwardToBoundary(
   };
 }
 
-function canDepartThroughLineblock(
-  station: StationDocument,
-  premainSignalPieceId: string,
-) {
+function canDepartThroughLineblock(station: StationDocument, premainSignalPieceId: string) {
   const premainState = station.runtime.premainSignalStates[premainSignalPieceId];
   if (!premainState) {
     // A premain without a connected lineblock is an uncontrolled station edge.
@@ -2028,10 +2025,7 @@ export function buildRouteFromSelection(
         const premainSignalPieceId = signalPieceIds.find(
           (pieceId) => station.layout.pieces[pieceId]?.type === 'premainSignal',
         );
-        if (
-          !premainSignalPieceId ||
-          !canDepartThroughLineblock(station, premainSignalPieceId)
-        ) {
+        if (!premainSignalPieceId || !canDepartThroughLineblock(station, premainSignalPieceId)) {
           throw new Error(
             'The linked lineblock does not currently allow an outbound route in this direction.',
           );
@@ -2178,4 +2172,21 @@ export function isInteriorShuntRouteTarget(
       neighbor?.pieceId === pieceId && toOffsetKey(neighbor.entry) === toOffsetKey(target.entry)
     );
   });
+}
+
+/** First monitored interstation piece; exclude station-throat sensors when the boundary is drawn. */
+export function firstDepartureSection(station: StationDocument, route: ActiveTrainRoute) {
+  if (route.routeClass !== 'platform-to-premain') return null;
+  const signal = route.path.findIndex((step) =>
+    ['departureSignal', 'departureSignalNoOcp'].includes(station.layout.pieces[step.pieceId]?.type),
+  );
+  if (signal < 0) return null;
+  const boundary = route.path.findLastIndex((step) =>
+    ['entrySignal', 'entrySignalNoOcp'].includes(station.layout.pieces[step.pieceId]?.type),
+  );
+  return (
+    route.path
+      .slice(Math.max(signal, boundary) + 1)
+      .find((step) => station.layout.pieces[step.pieceId]?.state.groups.occupation)?.pieceId || null
+  );
 }

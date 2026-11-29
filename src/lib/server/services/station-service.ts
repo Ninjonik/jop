@@ -63,6 +63,7 @@ import {
   buildRouteFromSelection,
   buildSignalRoutePlans,
   crossoverTraversalStatesConflict,
+  firstDepartureSection,
   getPremainEntryLinks,
 } from '@/lib/station/routes';
 import {
@@ -918,9 +919,11 @@ function getBaseResolvedSignalAspect(
 
 function getRouteStartSignalId(station: StationDocument, route: ActiveTrainRoute) {
   if (route.routeType === 'shunt') {
-    return route.path.find(
-      (step) => step.signalPieceId && route.signalPieceIds.includes(step.signalPieceId),
-    )?.signalPieceId ?? null;
+    return (
+      route.path.find(
+        (step) => step.signalPieceId && route.signalPieceIds.includes(step.signalPieceId),
+      )?.signalPieceId ?? null
+    );
   }
   if (route.routeClass === 'platform-to-premain') {
     return route.targetPlatformDepartureSignalPieceId;
@@ -2549,7 +2552,8 @@ function getActiveRouteFromSource(
 ) {
   const routes = Object.values(station.runtime.activeTrainRoutes).filter(
     (route) =>
-      route.sourcePieceId === sourcePieceId && route.routeType === routeType &&
+      route.sourcePieceId === sourcePieceId &&
+      route.routeType === routeType &&
       (targetPieceId === undefined || route.targetPieceId === targetPieceId),
   );
   // Routes retain reservations under trains after their source signal clears.
@@ -3431,7 +3435,8 @@ function updateLineblockArrivalEligibility(
   // Ordinary odhlaska is offered on front passage. AH retains its automatic
   // whole-train clearance rule, including the fully released route fallback.
   const frontPassedEntry = receivingStationSensors.some(
-    (sensor) => sensor.pieceId === transit.entrySignalPieceId || !protectedPieceIds.has(sensor.pieceId),
+    (sensor) =>
+      sensor.pieceId === transit.entrySignalPieceId || !protectedPieceIds.has(sensor.pieceId),
   );
   if (automatic ? completelyPastEntry || receivingRouteWasFullyReleased : frontPassedEntry) {
     const receivingPiece = receivingStation.layout.pieces[transit.receivingLineblockPieceId];
@@ -4117,6 +4122,37 @@ export const stationService = {
           station:
             (await stationRepository.findBySessionAndStationId(sessionId, stationId)) ?? station,
         };
+      }
+      if (input.occupied) {
+        for (const route of Object.values(station.runtime.activeTrainRoutes)) {
+          if (firstDepartureSection(station, route) !== input.pieceId) continue;
+          const link = Object.values(station.runtime.lineblockPremainLinks).find(
+            (l) => l.premainSignalPieceId === route.targetPieceId,
+          );
+          if (
+            !link ||
+            !getLineblockVisualState(station, link.lineblockPieceId).startsWith('sending')
+          )
+            continue;
+          const linked = getLinkedLineblock(station, session, link.lineblockPieceId);
+          if (!linked) continue;
+          const remote = await stationRepository.findBySessionAndStationId(
+            sessionId,
+            linked.remote.stationId,
+          );
+          if (
+            !remote ||
+            !getLineblockVisualState(remote, linked.remote.pieceId).startsWith('receiving')
+          )
+            continue;
+          ensureStationRuntimeState(remote);
+          remote.runtime.approachBellTokens = {
+            ...remote.runtime.approachBellTokens,
+            [linked.remote.pieceId]: input.eventId,
+          };
+          bumpRevision(remote);
+          await saveStation(remote, { skipRuntimeNotify: true });
+        }
       }
       getActiveLevelCrossingPieceIds(station, session);
       session.updatedAt = nowIso();
@@ -5321,10 +5357,14 @@ export const stationService = {
 
       if (command.type === 'lineblock:mark-arrived') {
         const localOccupied = isLineblockAdjacentSectionOccupied(
-          localStation, session, command.payload.pieceId,
+          localStation,
+          session,
+          command.payload.pieceId,
         );
         const remoteOccupied = isLineblockAdjacentSectionOccupied(
-          remoteStation, session, linked.remote.pieceId,
+          remoteStation,
+          session,
+          linked.remote.pieceId,
         );
         if (localOccupied === null || remoteOccupied === null) {
           throw new Error(
