@@ -10,6 +10,7 @@ import {
   editDiary,
   listDiaryMessages,
   projectDiary,
+  projectJournalAnnouncements,
   receiveDiaryMessage,
   sendDiaryMessage,
 } from '../src/lib/server/dis/edd-diary';
@@ -351,6 +352,129 @@ async function main() {
       },
       a,
     );
+    const [journalSeed] = await projectDiary([
+      { ...legacy, $id: 'journal-inline', trainNumber: '7711' },
+    ]);
+    const written = await editDiary(
+      {
+        ...scope,
+        id: journalSeed.$id,
+        expectedRevision: 0,
+        action: 'journal',
+        journalEdit: { side: 'arrival', column: 'stationTrack', value: '3a' },
+      },
+      a,
+    );
+    assert.equal(written.record?.journal?.arrival?.stationTrack?.value, '3a');
+    assert.equal(written.record?.actualArrival, '');
+    await assert.rejects(
+      editDiary(
+        {
+          ...scope,
+          id: journalSeed.$id,
+          expectedRevision: 0,
+          action: 'journal',
+          journalEdit: { side: 'arrival', column: 'stationTrack', value: '4' },
+        },
+        a,
+      ),
+      /iný používateľ/,
+    );
+    await assert.rejects(
+      editDiary(
+        {
+          ...scope,
+          id: journalSeed.$id,
+          expectedRevision: 1,
+          action: 'journal',
+          journalEdit: { side: 'arrival', column: 'stationTrack', value: '4' },
+        },
+        a,
+      ),
+      /dôvod opravy/,
+    );
+    await assert.rejects(
+      editDiary(
+        {
+          ...scope,
+          id: journalSeed.$id,
+          expectedRevision: 1,
+          action: 'journal',
+          journalEdit: { side: 'arrival', column: 'acceptedAt', value: '25:00' },
+        },
+        a,
+      ),
+    );
+    await assert.rejects(
+      editDiary(
+        {
+          ...scope,
+          id: journalSeed.$id,
+          expectedRevision: 1,
+          action: 'journal',
+          journalEdit: { side: 'arrival', column: 'acceptedAt', value: '14:00' },
+        },
+        driver,
+      ),
+      /ovládanie/,
+    );
+    const corrected = await editDiary(
+      {
+        ...scope,
+        id: journalSeed.$id,
+        expectedRevision: 1,
+        action: 'journal',
+        journalEdit: { side: 'arrival', column: 'stationTrack', value: '4' },
+        reason: 'QA correction',
+      },
+      a,
+    );
+    assert.equal(corrected.record?.track, '4');
+    const announcement = {
+      id: 'qa-announcement',
+      sessionId,
+      fromStation: 'vesele',
+      toStation: stationId,
+      trainNumber: '7711',
+      kind: 'expected' as const,
+      time: '14:00',
+      date: '2005-06-01',
+      createdAt: '2005-06-01T12:00:00Z',
+      operator: b.name,
+      userId: b.userId,
+      stationName: 'Veselé',
+      stationLocative: 'Veselom',
+      stationGenitive: 'Veselého',
+      text: '',
+    };
+    const projected = await projectJournalAnnouncements(
+      [corrected.record!],
+      [announcement],
+      sessionId,
+      stationId,
+    );
+    const again = await projectJournalAnnouncements(
+      projected,
+      [announcement],
+      sessionId,
+      stationId,
+    );
+    assert.equal(
+      again[0].revision,
+      projected[0].revision,
+      'Repeated reads do not rewrite operational cells',
+    );
+    assert.equal(again[0].journal?.arrival?.expectedDeparture?.value, '14:00');
+    assert.equal(again[0].actualArrival, '');
+    const unknown = await projectJournalAnnouncements(
+      [],
+      [{ ...announcement, id: 'qa-unknown', trainNumber: '99991' }],
+      sessionId,
+      stationId,
+    );
+    assert.equal(unknown[0].journalStandalone, true);
+    assert.equal(unknown[0].schedArrival, '');
+    assert.equal(unknown[0].actualDeparture, '');
     console.log(
       'PASS: isolated EDD persistence, concurrent edits, midnight, corrections, offset preservation, idempotent messages, ownership, receipt vs acknowledgment, reply race and odhlaska prerequisites.',
     );

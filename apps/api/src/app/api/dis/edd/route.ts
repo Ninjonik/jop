@@ -11,6 +11,7 @@ import {
   diaryContacts,
   editDiary,
   listDiaryMessages,
+  projectJournalAnnouncements,
   receiveDiaryMessage,
   sendDiaryMessage,
 } from '@/lib/server/dis/edd-diary';
@@ -29,7 +30,12 @@ export async function GET(request: Request) {
     ]);
     const owner = claims.find((claim) => claim.stationId === scope.stationId);
     return {
-      records,
+      records: await projectJournalAnnouncements(
+        records,
+        messages,
+        scope.sessionId,
+        scope.stationId,
+      ),
       messages,
       contacts,
       operator: owner?.userName || null,

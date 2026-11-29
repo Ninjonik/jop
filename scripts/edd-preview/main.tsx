@@ -104,70 +104,66 @@ function Preview() {
                 Test: ďalšie uloženie zlyhá
               </button>
             </div>
-            <div
-              className="edd-preview-workspace"
-              style={{ display: view === 'edd' ? '' : 'none' }}
-            >
-              <EddTableView
-                sessionId="edd-preview"
-                stationId={stationId}
-                placeId="113144512557419"
-                active={view === 'edd'}
-                onSelectEntry={setSelectedEntry}
-              />
-              <PreviewChat
-                key={stationId}
-                stationId={stationId}
-                target={target}
-                outgoing={outbox.messages}
-                onRetry={outbox.retry}
-                onConfirm={outbox.confirm}
-                onReply={setReply}
-              />
-            </div>
-            <div
-              className="tpv-preview-split"
-              style={{ display: view === 'tpv' ? undefined : 'none' }}
-            >
-              <TpvFullView
-                sessionId="edd-preview"
-                stationId={stationId}
-                placeId="113144512557419"
-                active={view === 'tpv'}
-              />
+            <div className="edd-preview-layout">
+              <div className="dis-workspace-left">
+                <div
+                  className="edd-preview-workspace"
+                  style={{ display: view === 'edd' ? '' : 'none' }}
+                >
+                  <EddTableView
+                    sessionId="edd-preview"
+                    stationId={stationId}
+                    placeId="113144512557419"
+                    active={view === 'edd'}
+                    onSelectEntry={setSelectedEntry}
+                  />
+                </div>
+                <div
+                  className="tpv-preview-split"
+                  style={{ display: view === 'tpv' ? undefined : 'none' }}
+                >
+                  <TpvFullView
+                    sessionId="edd-preview"
+                    stationId={stationId}
+                    placeId="113144512557419"
+                    active={view === 'tpv'}
+                  />
+                </div>
+                <ResizablePanel
+                  id="preview-operating-messages"
+                  title="Dopravné správy"
+                  edge="bottom"
+                  defaultSize={190}
+                >
+                  <EddMessageComposer
+                    key={stationId}
+                    sessionId="edd-preview"
+                    stationId={stationId}
+                    reply={reply}
+                    onSend={outbox.send}
+                    selected={selectedEntry?.stationId === stationId ? selectedEntry : undefined}
+                    onOpenChat={setTarget}
+                  />
+                </ResizablePanel>
+              </div>
               <ResizablePanel
-                id="tpv-preview-communication"
+                id="edd-preview-communication"
                 title="Komunikácia"
                 edge="right"
-                defaultSize={300}
+                defaultSize={340}
                 responsive
               >
                 <PreviewChat
+                  key={stationId}
                   stationId={stationId}
                   target={target}
-                  onReply={setReply}
                   outgoing={outbox.messages}
                   onRetry={outbox.retry}
                   onConfirm={outbox.confirm}
+                  onReply={setReply}
                 />
               </ResizablePanel>
             </div>
-            <ResizablePanel
-              id="preview-operating-messages"
-              title="Dopravné správy"
-              edge="bottom"
-              defaultSize={250}
-            >
-              <EddMessageComposer
-                key={stationId}
-                sessionId="edd-preview"
-                stationId={stationId}
-                reply={reply}
-                onSend={outbox.send}
-                selected={selectedEntry?.stationId === stationId ? selectedEntry : undefined}
-                onOpenChat={setTarget}
-              />
-            </ResizablePanel>
           </div>
         </TrainWorkspace>
       </I18nProvider>

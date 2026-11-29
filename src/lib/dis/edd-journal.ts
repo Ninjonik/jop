@@ -1,0 +1,86 @@
+import { z } from 'zod';
+import { eddTimeSchema, offsetEddTime, timeSeconds, type EddEntry, type EddMessage } from './edd';
+
+export const journalSides = ['arrival', 'departure'] as const;
+export type JournalSide = (typeof journalSides)[number];
+export const journalColumns = [
+  'lineTrack',
+  'expectedDeparture',
+  'acceptedAt',
+  'neighbourDeparture',
+  'stationTrack',
+  'clearanceAt',
+] as const;
+export type JournalColumn = (typeof journalColumns)[number];
+export type JournalCell = { value: string; date: string; source: string; at: string };
+export type JournalCells = Partial<
+  Record<JournalSide, Partial<Record<JournalColumn, JournalCell>>>
+>;
+export const journalEditSchema = z
+  .object({
+    side: z.enum(journalSides),
+    column: z.enum(journalColumns),
+    value: z.string().trim().max(16),
+  })
+  .superRefine((c, ctx) => {
+    if (
+      !['lineTrack', 'stationTrack'].includes(c.column) &&
+      !eddTimeSchema.safeParse(c.value).success
+    )
+      ctx.addIssue({ code: 'custom', message: 'Čas musí mať formát HH:mm.', path: ['value'] });
+  });
+export function isJournalEntry(entry: EddEntry) {
+  return !!(
+    entry.journalStartedAt ||
+    entry.actualArrival ||
+    entry.actualDeparture ||
+    entry.dwell ||
+    entry.notes ||
+    entry.history.length ||
+    Object.keys(entry.journal || {}).length
+  );
+}
+export function journalRows(entry: EddEntry): JournalSide[] {
+  return entry.movement === 'origin'
+    ? ['departure']
+    : entry.movement === 'terminus'
+      ? ['arrival']
+      : ['arrival', 'departure'];
+}
+export function journalDeviation(actual: string, planned: string) {
+  return actual && planned
+    ? Math.round((((timeSeconds(actual) - timeSeconds(planned) + 129600) % 86400) - 43200) / 60)
+    : null;
+}
+/** Offsets are explicit edits, never an automatic replacement of a blank actual. */
+export function parseJournalTime(input: string, planned: string, date: string) {
+  if (/^[+-]\d+$/.test(input.trim())) {
+    if (!planned) throw new Error('Vlak nemá plánovaný čas pre tento posun.');
+    return offsetEddTime(planned, date, Number(input));
+  }
+  return { time: eddTimeSchema.parse(input), date };
+}
+export function journalMessageUpdates(message: EddMessage, stationId: string) {
+  const sent = message.fromStation === stationId;
+  if (!sent && message.toStation !== stationId) return [];
+  const side: JournalSide = sent ? 'departure' : 'arrival';
+  const facts: { side: JournalSide; column: JournalColumn; value: string }[] = [];
+  if (message.kind === 'expected')
+    facts.push({ side, column: 'expectedDeparture', value: message.time });
+  // Acceptance repeats the offered departure in its body; that is NOT its acceptance time.
+  if (message.kind === 'accept' && message.sentOperatingTime)
+    facts.push({
+      side: sent ? 'arrival' : 'departure',
+      column: 'acceptedAt',
+      value: message.sentOperatingTime,
+    });
+  if (message.kind === 'departure' && !sent)
+    facts.push({ side, column: 'neighbourDeparture', value: message.time });
+  if (message.kind === 'odhlaska')
+    facts.push({
+      side: sent ? 'arrival' : 'departure',
+      column: 'clearanceAt',
+      value: message.sentOperatingTime || message.time,
+    });
+  return facts;
+}

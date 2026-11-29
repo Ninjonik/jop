@@ -9,6 +9,7 @@ import {
   type EddMessage,
   type EddMovement,
 } from '@/lib/dis/edd';
+import { journalEditSchema, journalMessageUpdates } from '@/lib/dis/edd-journal';
 import type { EddRecord } from '@/lib/dis/records';
 import { stationKey } from '@/lib/dis/timetable';
 import { getStationDisplayName } from '@/lib/station/display-name';
@@ -140,6 +141,8 @@ export const editDiarySchema = scope.extend({
   id: identity,
   expectedRevision: z.number().int().nonnegative(),
   action: z.enum([
+    'journal',
+    'start',
     'record',
     'correct',
     'details',
@@ -150,6 +153,14 @@ export const editDiarySchema = scope.extend({
     'restore-route',
   ]),
   cancellationFrom: identity.optional(),
+  journalEdit: journalEditSchema.optional(),
+  disruption: z
+    .object({
+      category: z.string().trim().min(1).max(64),
+      minutes: z.number().int().min(0).max(1440),
+      explanation: z.string().trim().max(500),
+    })
+    .optional(),
   arrival: eddTimeSchema.optional(),
   departure: eddTimeSchema.optional(),
   arrivalDate: date.optional(),
@@ -207,9 +218,40 @@ export async function editDiary(input: unknown, profile: UserProfile) {
     notes: entry.notes,
     movement: entry.movement,
     dates: entry.eventDates,
+    journal: entry.journal,
+    disruption: entry.disruption,
   });
   let patch: Partial<EddEntry> = {};
-  if (c.action === 'cancel-route' || c.action === 'restore-route') {
+  if (c.action === 'start') {
+    patch.journalStartedAt = entry.journalStartedAt || new Date().toISOString();
+  } else if (c.action === 'journal') {
+    if (!c.journalEdit) throw new DisError(400, 'Vyberte bunku denníka.');
+    const { side, column, value } = c.journalEdit;
+    if (
+      (side === 'arrival' && entry.movement === 'origin') ||
+      (side === 'departure' && entry.movement === 'terminus')
+    )
+      throw new DisError(400, 'Tento druh pohybu nepatrí vlaku.');
+    const previous = entry.journal?.[side]?.[column];
+    if (previous && previous.value !== value && !c.reason)
+      throw new DisError(400, 'Uveďte dôvod opravy.');
+    patch.journal = {
+      ...entry.journal,
+      [side]: {
+        ...entry.journal?.[side],
+        [column]: {
+          value: ['lineTrack', 'stationTrack'].includes(column)
+            ? value
+            : eddTimeSchema.parse(value),
+          date: c.date || clock.date,
+          source: 'manual',
+          at: new Date().toISOString(),
+        },
+      },
+    };
+    patch.journalStartedAt = entry.journalStartedAt || new Date().toISOString();
+    if (column === 'stationTrack') patch.track = value;
+  } else if (c.action === 'cancel-route' || c.action === 'restore-route') {
     if (!c.reason) throw new DisError(400, 'Uveďte dôvod zmeny.');
     const train = (await loadOperatingTimetables(c.sessionId)).find((t) =>
       entry.timetableId ? t.$id === entry.timetableId : t.trainNumber === entry.trainNumber,
@@ -294,7 +336,11 @@ export async function editDiary(input: unknown, profile: UserProfile) {
       }),
     };
   } else if (c.action === 'record' || c.action === 'correct') {
-    if (entry.lockedEvents?.[c.event as 'arrival' | 'departure'])
+    if (
+      entry.lockedEvents?.[
+        c.event === 'passage' ? 'departure' : (c.event as 'arrival' | 'departure')
+      ]
+    )
       throw new DisError(409, 'Potvrdený čas už nemožno meniť.');
     if (!c.event) throw new DisError(400, 'Vyberte druh pohybu.');
     const correction = c.action === 'correct';
@@ -309,7 +355,11 @@ export async function editDiary(input: unknown, profile: UserProfile) {
     } catch (e) {
       throw new DisError(409, (e as Error).message);
     }
-    patch.eventDates = { ...entry.eventDates, [c.event]: actualDate };
+    patch.eventDates = {
+      ...entry.eventDates,
+      [c.event === 'passage' ? 'departure' : c.event]: actualDate,
+    };
+    if (c.event !== 'arrival') patch.dwell = false;
     const arrivalStamp =
       patch.actualArrival &&
       `${patch.eventDates.arrival || actualDate}T${patch.actualArrival.padEnd(8, ':00')}`;
@@ -328,6 +378,7 @@ export async function editDiary(input: unknown, profile: UserProfile) {
     patch = {
       ...(c.track !== undefined && { track: c.track }),
       ...(c.notes !== undefined && { notes: c.notes }),
+      ...(c.disruption && { disruption: c.disruption }),
       ...(c.movement && { movement: c.movement }),
     };
   } else {
@@ -389,6 +440,89 @@ export async function diaryContacts(sessionId: string, stationId: string) {
     .sort(
       (a, b) => Number(b.neighbour) - Number(a.neighbour) || a.name.localeCompare(b.name, 'sk'),
     );
+}
+
+/** Materialize only newly observed message facts. Repeated reads never rewrite the journal.
+ * These are reports, not commands to signals or lineblocks. A manual correction wins.
+ */
+export async function projectJournalAnnouncements(
+  records: EddEntry[],
+  history: EddMessage[],
+  sessionId: string,
+  stationId: string,
+) {
+  const collection = await diaryEntries();
+  const result = [...records];
+  for (const message of [...history].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    if (!['expected', 'accept', 'departure', 'odhlaska'].includes(message.kind)) continue;
+    const facts = journalMessageUpdates(message, stationId);
+    if (!facts.length) continue;
+    let entry = result.find((r) => r.trainNumber === message.trainNumber);
+    if (!entry) {
+      // Reports for unscheduled trains need a journal row too; never invent a timetable.
+      const id = createHash('sha256')
+        .update(JSON.stringify([sessionId, stationId, message.trainNumber, message.date]))
+        .digest('hex')
+        .slice(0, 36);
+      const initial: EddEntry = {
+        $id: id,
+        sessionId,
+        stationId,
+        trainNumber: message.trainNumber,
+        trainType: '',
+        direction: '',
+        schedArrival: '',
+        schedDeparture: '',
+        actualArrival: '',
+        actualDeparture: '',
+        track: '',
+        delayMinutes: 0,
+        status: 'approaching',
+        revision: 0,
+        movement: 'stop',
+        notes: '',
+        history: [],
+        eventDates: {},
+        journalStandalone: true,
+      };
+      await collection.updateOne(
+        { _id: entryKey(initial) },
+        { $setOnInsert: initial },
+        { upsert: true },
+      );
+      entry = (await collection.findOne({ _id: entryKey(initial) }))!;
+      result.push(entry);
+    }
+    const journal = structuredClone(entry.journal || {});
+    let changed = false;
+    for (const fact of facts) {
+      const previous = journal[fact.side]?.[fact.column];
+      if (previous?.source === 'manual' || (previous && previous.at >= message.createdAt)) continue;
+      journal[fact.side] = {
+        ...journal[fact.side],
+        [fact.column]: {
+          value: fact.value.slice(0, 5),
+          date: message.date,
+          source: message.id,
+          at: message.createdAt,
+        },
+      };
+      changed = true;
+    }
+    if (!changed) continue;
+    const updated = await collection.findOneAndUpdate(
+      { _id: entryKey(entry), revision: entry.revision },
+      {
+        $set: { journal, journalStartedAt: entry.journalStartedAt || message.createdAt },
+        $inc: { revision: 1 },
+      },
+      { returnDocument: 'after' },
+    );
+    // Do not overwrite a concurrent manual edit with our older projection.
+    const fresh = updated || (await collection.findOne({ _id: entryKey(entry) }));
+    if (fresh) result[result.findIndex((r) => r.$id === entry!.$id)] = { ...entry, ...fresh };
+  }
+  return result;
 }
 export async function listDiaryMessages(sessionId: string, stationId: string) {
   const history = await (

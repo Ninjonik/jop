@@ -1,0 +1,225 @@
+import { EddJournalGrid } from '@/app/components/dis/EddJournalGrid';
+import { Window } from 'happy-dom';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { EddEntry, EddMessage } from '../edd';
+import {
+  isJournalEntry,
+  journalDeviation,
+  journalEditSchema,
+  journalMessageUpdates,
+  journalRows,
+  parseJournalTime,
+} from '../edd-journal';
+const entry: EddEntry = {
+  $id: 'train',
+  sessionId: 'session',
+  stationId: 'kolarovo',
+  trainNumber: '6206',
+  trainType: 'Os',
+  direction: '',
+  schedArrival: '15:00',
+  schedDeparture: '15:00',
+  actualArrival: '',
+  actualDeparture: '',
+  track: '1',
+  delayMinutes: 0,
+  status: 'scheduled',
+  revision: 0,
+  movement: 'pass',
+  notes: '',
+  history: [],
+  eventDates: {},
+};
+test('journal does not treat timetable hints as operational records', () => {
+  assert.equal(isJournalEntry(entry), false);
+  assert.equal(isJournalEntry({ ...entry, actualDeparture: '14:55' }), true);
+  assert.deepEqual(journalRows({ ...entry, movement: 'origin' }), ['departure']);
+  assert.deepEqual(journalRows({ ...entry, movement: 'terminus' }), ['arrival']);
+  assert.deepEqual(journalRows(entry), ['arrival', 'departure']);
+});
+test('minute editing accepts compact times and explicit offsets across midnight', () => {
+  assert.deepEqual(parseJournalTime('1803', '15:00', '2005-06-01'), {
+    time: '18:03',
+    date: '2005-06-01',
+  });
+  assert.deepEqual(parseJournalTime('-5', '00:02', '2005-06-02'), {
+    time: '23:57',
+    date: '2005-06-01',
+  });
+  assert.equal(journalDeviation('14:54', '15:00'), -6);
+  assert.throws(() => parseJournalTime('+5', '', '2005-06-01'));
+  assert.throws(() => parseJournalTime('18:03:30', '15:00', '2005-06-01'));
+  assert.equal(
+    journalEditSchema.safeParse({ side: 'arrival', column: 'acceptedAt', value: '2460' }).success,
+    false,
+  );
+  assert.equal(
+    journalEditSchema.safeParse({ side: 'arrival', column: 'stationTrack', value: '3a' }).success,
+    true,
+  );
+});
+test('message-derived acceptance uses acceptance time, not offered departure time', () => {
+  const message = {
+    fromStation: 'vesele',
+    toStation: 'kolarovo',
+    kind: 'accept',
+    time: '18:00',
+    sentOperatingTime: '17:56',
+  } as EddMessage;
+  assert.deepEqual(journalMessageUpdates(message, 'kolarovo'), [
+    { side: 'departure', column: 'acceptedAt', value: '17:56' },
+  ]);
+  assert.deepEqual(
+    journalMessageUpdates({ ...message, sentOperatingTime: undefined }, 'kolarovo'),
+    [],
+  );
+  assert.deepEqual(journalMessageUpdates({ ...message, kind: 'expected' }, 'kolarovo'), [
+    { side: 'arrival', column: 'expectedDeparture', value: '18:00' },
+  ]);
+  assert.deepEqual(journalMessageUpdates({ ...message, kind: 'arrival' }, 'kolarovo'), []);
+  assert.deepEqual(journalMessageUpdates(message, 'other'), []);
+});
+test('inline entry retains a failed draft and original revision through refresh; duplicate Enter is locked', async (context) => {
+  const win = new Window({ url: 'http://localhost' });
+  const old = new Map<string, PropertyDescriptor | undefined>();
+  for (const [key, value] of Object.entries({
+    window: win,
+    document: win.document,
+    navigator: win.navigator,
+    HTMLElement: win.HTMLElement,
+    Node: win.Node,
+    requestAnimationFrame: (callback: () => void) => setTimeout(callback, 0),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  })) {
+    old.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, writable: true, configurable: true });
+  }
+  const container = win.document.createElement('div');
+  win.document.body.append(container);
+  const root = createRoot(container as unknown as HTMLElement);
+  const commands: Record<string, unknown>[] = [];
+  let finish: (value: boolean) => void = () => {};
+  let deferred = false;
+  const onCommand = (payload: object) => {
+    commands.push(payload as Record<string, unknown>);
+    return deferred
+      ? new Promise<boolean>((resolve) => {
+          finish = resolve;
+        })
+      : Promise.resolve(false);
+  };
+  const props = {
+    records: [{ ...entry, journalStartedAt: '2005-06-01T10:00:00Z' }],
+    timetables: [],
+    controlledStations: ['kolarovo'],
+    date: '2005-06-01',
+    now: '14:55',
+    busy: false,
+    writable: true,
+    onCommand,
+    onOpen: () => {},
+    onCopy: () => {},
+    onDetails: () => {},
+    isCancelled: () => false,
+  };
+  const render = async () => {
+    await act(async () => root.render(createElement(EddJournalGrid, props)));
+  };
+  context.after(async () => {
+    await act(async () => root.unmount());
+    await win.happyDOM.close();
+    for (const [key, descriptor] of old) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  });
+  await render();
+  const plainCell = container.querySelector('tbody tr td')!;
+  await act(async () => {
+    plainCell.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
+    plainCell.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+  });
+  assert.ok(container.querySelector('tbody.edd-journal-selected'));
+  await act(async () =>
+    plainCell.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true })),
+  );
+  assert.ok(
+    container.querySelector('tbody.edd-journal-selected'),
+    'Pressing another plain row cell does not clear selection before its click',
+  );
+  const departure = container.querySelector('button[data-edd-cell="train:departure:movement"]')!;
+  assert.equal(departure.textContent?.trim(), '');
+  assert.equal(
+    container.querySelector('button[data-edd-cell="train:arrival:movement"]')?.textContent,
+    'pr',
+  );
+  assert.equal(
+    container.querySelector('button[data-edd-cell="train:departure:stationTrack"]')?.textContent,
+    '—',
+  );
+  await act(async () =>
+    departure.dispatchEvent(
+      new win.KeyboardEvent('keydown', { key: 't', ctrlKey: true, bubbles: true }),
+    ),
+  );
+  const input = () => container.querySelector('.edd-cell-input')!;
+  assert.equal((input() as unknown as { value: string }).value, '14:55');
+  await act(async () =>
+    input().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),
+  );
+  assert.equal(commands[0].event, 'passage');
+  assert.equal(commands[0].expectedRevision, 0);
+  assert.ok(input());
+  assert.match(container.textContent || '', /Údaje zostali rozpísané/);
+  const tab = (name: string) =>
+    Array.from(container.querySelectorAll('.edd-journal-tools button')).find((button) =>
+      button.textContent?.startsWith(name),
+    )!;
+  await act(async () => (tab('Plán vlakov') as unknown as { click: () => void }).click());
+  assert.equal(
+    container.querySelector('.edd-cell-input'),
+    null,
+    'View switches directly with an unfinished entry',
+  );
+  await act(async () => (tab('Denník') as unknown as { click: () => void }).click());
+  assert.equal(
+    (input() as unknown as { value: string }).value,
+    '14:55',
+    'Returning restores the original draft',
+  );
+  assert.equal(commands.length, 1, 'Switching never writes the draft');
+  props.records = [{ ...props.records[0], revision: 8 }];
+  await render();
+  deferred = true;
+  await act(async () => {
+    input().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    input().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+  assert.equal(commands.length, 2);
+  assert.equal(commands[1].expectedRevision, 0);
+  await act(async () => finish(false));
+  await act(async () =>
+    input().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+  );
+  assert.equal(container.querySelector('.edd-cell-input'), null);
+  await act(async () => (tab('Pomocník EDD') as unknown as { click: () => void }).click());
+  assert.ok(container.querySelector('[role="dialog"]'));
+  assert.match(container.textContent || '', /Predv. odchod/);
+  await act(async () =>
+    win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+  );
+  assert.equal(container.querySelector('[role="dialog"]'), null);
+  props.writable = false;
+  await render();
+  assert.equal(
+    (
+      container.querySelector('button[data-edd-cell="train:departure:movement"]') as unknown as {
+        disabled: boolean;
+      }
+    ).disabled,
+    true,
+  );
+});

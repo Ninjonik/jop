@@ -7,7 +7,9 @@ takeover/release remains in the existing station-selection workflow rather than 
 
 ## Workflow
 
-- One row per train presents arrival and departure side by side, including passing trains. Origins and termini disable only the inapplicable endpoint. A manual train's movement type can be set before actual movements exist.
+- The compact journal uses paired P/O rows with a shared actual-time column. Origins have only O and termini only P; a passage displays `pr` on P and its time on O. A manual train's movement type can be set before actual movements exist.
+- **Denník** contains operating entries, announcements and deliberately started records. **Plán vlakov** contains timetable trains without a journal entry; planned times are reference values, never fabricated actual movements. An incoming announcement can also create an unscheduled train entry.
+- Edit a cell directly: Enter saves, Tab saves and advances, Ctrl+T inserts the operating time, and Esc cancels. Clicking away deselects the cell. Switching views is immediate and preserves each view's unfinished draft without submitting it. The Help button explains the fields, colours and shortcuts in Slovak or English.
 - Quick actions use server operating time at whole-minute precision. Manual entries accept `1803`
   or `18:03` and an explicit operating date. Midnight is resolved using dates, not
   an assumed clock ordering. Existing records without event dates retain their original values.
@@ -20,7 +22,11 @@ takeover/release remains in the existing station-selection workflow rather than 
 - The diary keeps its order while editing. Active/completed/all filters, train search and
   preset-composer display preferences use the existing account-preference service.
 
-Manual movement controls remain visible directly beside each row action, including a planned → resulting time preview and individual arrival/departure offsets. Train numbers can be copied; unspecified tracks display “–”. Unused endpoint rows are omitted. Enter HH:mm or a whole-minute offset from the planned time, review actual/planned time and date, then save. Negative offsets and midnight date changes are supported. This offset belongs to that movement and never changes the session clock. Existing times require a correction reason.
+The active cell's compact editor shows its date and correction reason. Enter HH:mm, compact HHmm, or a signed whole-minute offset from the planned time. Negative offsets and midnight date changes are supported. This offset belongs to that movement and never changes the session clock. Existing times require a correction reason. Only Copy prepares the message composer; opening train information does not. The lower composer/editors stay within the diary pane alongside the existing chat.
+
+Announcements reuse the existing bounded message read and project only changed facts with revision checks. Acceptance records when the acceptance was sent, not the offered departure time; manual journal values take precedence. Repeated polling does not rewrite unchanged entries. No additional polling loop or infrastructure command is introduced.
+
+Run `npm run preview:edd` for the local sample preview (no game connection), `npm run test:dis` for domain/component regression tests, and `npm run test:dis:edd` for isolated persistence verification.
 
 ## Preset communication
 

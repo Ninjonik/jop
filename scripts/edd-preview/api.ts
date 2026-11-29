@@ -10,6 +10,7 @@ import {
   type EddEntry,
   type EddMessage,
 } from '@/lib/dis/edd';
+import { journalMessageUpdates } from '@/lib/dis/edd-journal';
 import { seedRailwayNetwork } from '@/lib/dis/railway-network';
 import type { Timetable } from '@/lib/dis/timetable';
 const sessionId = 'edd-preview';
@@ -196,6 +197,8 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
   }
   if (path === '/api/dis/railway-network')
     return { network: seedRailwayNetwork('113144512557419'), updatedAt: null } as T;
+  if (path === '/api/dis/session-timetables')
+    return { timetables: structuredClone(timetables) } as T;
   if (path === '/api/dis/traffic')
     return structuredClone({
       timetables,
@@ -254,7 +257,9 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
       ...rows[0],
       ...c,
       $id: crypto.randomUUID(),
-      movement: !c.schedArrival ? 'origin' : !c.schedDeparture ? 'terminus' : 'stop',
+      movement:
+        c.movement || (!c.schedArrival ? 'origin' : !c.schedDeparture ? 'terminus' : 'stop'),
+      journalStartedAt: new Date().toISOString(),
       actualArrival: '',
       actualDeparture: '',
       history: [],
@@ -273,7 +278,26 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
       status: r.status,
     });
     const action = c.action || 'record';
-    if (action === 'cancel-route' || action === 'restore-route') {
+    if (action === 'start') r.journalStartedAt ||= new Date().toISOString();
+    else if (action === 'journal') {
+      const { side, column, value } = c.journalEdit;
+      r.journal = {
+        ...r.journal,
+        [side]: {
+          ...r.journal?.[side],
+          [column]: {
+            value: ['lineTrack', 'stationTrack'].includes(column)
+              ? value
+              : eddTimeSchema.parse(value),
+            date: c.date || clock().date,
+            source: 'manual',
+            at: new Date().toISOString(),
+          },
+        },
+      };
+      r.journalStartedAt ||= new Date().toISOString();
+      if (column === 'stationTrack') r.track = value;
+    } else if (action === 'cancel-route' || action === 'restore-route') {
       if (!c.reason) throw new Error('Uveďte dôvod zmeny.');
       r.cancellation =
         action === 'restore-route' ? null : { fromStation: c.cancellationFrom, reason: c.reason };
@@ -316,7 +340,17 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
         ),
       );
     } else if (action === 'details')
-      Object.assign(r, { track: c.track, notes: c.notes, movement: c.movement });
+      Object.assign(
+        r,
+        Object.fromEntries(
+          Object.entries({
+            track: c.track,
+            notes: c.notes,
+            movement: c.movement,
+            disruption: c.disruption,
+          }).filter(([, v]) => v !== undefined),
+        ),
+      );
     else {
       if (!c.reason) throw new Error('Uveďte dôvod zmeny.');
       r.status = action === 'cancel' ? 'cancelled' : 'scheduled';
@@ -369,6 +403,19 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     };
     requests.set(c.requestId, m);
     messages.push(m);
+    m.sentOperatingTime = clock().minuteTime;
+    for (const r of rows.filter((r) => r.trainNumber === m.trainNumber)) {
+      for (const f of journalMessageUpdates(m, r.stationId)) {
+        r.journal = {
+          ...r.journal,
+          [f.side]: {
+            ...r.journal?.[f.side],
+            [f.column]: { value: f.value, date: m.date, source: m.id, at: m.createdAt },
+          },
+        };
+        r.journalStartedAt ||= m.createdAt;
+      }
+    }
     return { message: m } as T;
   } else if (c.command === 'receive') {
     const m = messages.find((m) => m.id === c.id && m.toStation === stationId)!;

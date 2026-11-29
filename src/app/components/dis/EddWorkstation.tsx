@@ -6,14 +6,14 @@ import { disFetch } from '@/lib/dis/api-client';
 import { useDisAuth } from '@/lib/dis/auth-context';
 import { operatingClockParts } from '@/lib/dis/clock';
 import { eddClock, type EddEntry, type EddMessage, type EddMovement } from '@/lib/dis/edd';
-import { trainCancellation, trainProgress } from '@/lib/dis/train-progress';
+import { trainCancellation } from '@/lib/dis/train-progress';
 import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useSessionClock } from '@/lib/dis/use-session-clock';
 import { useUserPreference } from '@/lib/dis/use-user-preference';
 import { useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
 import { useRef, useState } from 'react';
-import { EddTrainEntry } from './EddTrainEntry';
+import { EddJournalGrid } from './EddJournalGrid';
 import { TrainCategoryOptions } from './TrainCategoryOptions';
 import { useTrainWorkspace } from './TrainWorkspace';
 import './edd.css';
@@ -33,14 +33,6 @@ export type EddSnapshot = {
   records: EddEntry[];
   messages: EddMessage[];
   contacts: { stationId: string; name: string; neighbour: boolean }[];
-};
-const statusNames = {
-  scheduled: 'Plánovaný',
-  approaching: 'Očakávaný',
-  arrived: 'V stanici',
-  departed: 'Odišiel',
-  passed: 'Prešiel',
-  cancelled: 'Zrušený',
 };
 const movementNames: Record<EddMovement, string> = {
   stop: 'Zastavujúci',
@@ -92,6 +84,7 @@ export function EddWorkstation({
     schedArrival: '',
     schedDeparture: '',
     track: '',
+    movement: 'stop' as EddMovement,
   });
   const [details, setDetails] = useState({ track: '', notes: '', movement: 'stop' as EddMovement });
   const [reason, setReason] = useState('');
@@ -144,13 +137,13 @@ export function EddWorkstation({
       setBusy(false);
     }
   }
-  function choose(record: EddEntry) {
+  function choose(record: EddEntry, prepareCommunication = false) {
     setSelectedId(record.$id);
     setEditRevision(record.revision);
     setDetails({ track: record.track, notes: record.notes || '', movement: record.movement });
-    onSelectEntry?.(record);
+    if (prepareCommunication) onSelectEntry?.(record);
     setReason('');
-    onSelectTrain?.(`${record.trainType} ${record.trainNumber}`);
+    if (prepareCommunication) onSelectTrain?.(`${record.trainType} ${record.trainNumber}`);
   }
   const records = value.records.filter((record) => {
     const done =
@@ -201,7 +194,7 @@ export function EddWorkstation({
               <AeroIcon name="add" /> {t('Mimoriadny vlak')}
             </button>
           )}
-          <span className="edd-muted">{t('Vlaky z GVD sa načítavajú automaticky.')}</span>
+          <span className="edd-muted">{t('Plán a prevádzkové zápisy sú oddelené.')}</span>
           <button className="aero-btn" disabled={busy} onClick={refresh}>
             <AeroIcon name="refresh" /> {t('Obnoviť')}
           </button>
@@ -244,26 +237,18 @@ export function EddWorkstation({
           >
             <TrainCategoryOptions />
           </select>
-          <label>
-            {t('Plánovaný príchod')}{' '}
-            <input
-              className="aero-input"
-              type="time"
-              step="60"
-              value={manual.schedArrival}
-              onChange={(e) => setManual({ ...manual, schedArrival: e.target.value })}
-            />
-          </label>
-          <label>
-            {t('Plánovaný odchod')}{' '}
-            <input
-              className="aero-input"
-              type="time"
-              step="60"
-              value={manual.schedDeparture}
-              onChange={(e) => setManual({ ...manual, schedDeparture: e.target.value })}
-            />
-          </label>
+          <select
+            className="aero-select"
+            aria-label={t('Druh pohybu')}
+            value={manual.movement}
+            onChange={(e) => setManual({ ...manual, movement: e.target.value as EddMovement })}
+          >
+            {Object.entries(movementNames).map(([key, label]) => (
+              <option key={key} value={key}>
+                {t(label)}
+              </option>
+            ))}
+          </select>
           <input
             className="aero-input edd-track"
             aria-label={t('Koľaj')}
@@ -279,130 +264,28 @@ export function EddWorkstation({
       )}
       <div className="edd-body edd-body-single">
         <main className="edd-diary">
-          <div className="edd-table-scroll">
-            {loading && <p className="p-3">{t('Načítavam denník...')}</p>}
-            {!loading && !records.length && (
-              <p className="p-3">{t('Žiadne vlaky pre toto zobrazenie.')}</p>
-            )}
-            {!!records.length && (
-              <table className="aero-grid edd-table">
-                <thead>
-                  <tr>
-                    {['Vlak / smer', 'Koľaj', 'Stav', 'Príchod / odchod'].map((h) => (
-                      <th key={h}>{t(h)}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {records.map((record, index) => (
-                    <tr
-                      key={record.$id}
-                      className={`${index % 2 ? 'edd-pair-alt' : ''} ${selectedId === record.$id ? 'edd-selected' : ''} ${record.actualArrival || record.actualDeparture ? 'edd-recorded' : ''}`}
-                    >
-                      <td>
-                        <button
-                          className="edd-train"
-                          onClick={() => {
-                            traffic.openTrain(record.trainNumber);
-                          }}
-                        >
-                          {record.trainType} {record.trainNumber}
-                        </button>
-                        <button
-                          className="aero-btn edd-copy-train"
-                          onClick={() => {
-                            choose(record);
-                            void navigator.clipboard
-                              .writeText(record.trainNumber)
-                              .catch(() =>
-                                setError(
-                                  'Číslo vlaku sa nepodarilo skopírovať. Označte ho a skopírujte ručne.',
-                                ),
-                              );
-                          }}
-                        >
-                          {t('Kopírovať')}
-                        </button>
-                        <small>
-                          {record.direction
-                            .split('→')
-                            .map((part) => getStationDisplayName(part.trim()))
-                            .join(' → ')}
-                        </small>
-                        {record.nextTransportPoint && (
-                          <small className="edd-onward">
-                            {t('Ďalší dopravný bod')}:{' '}
-                            <b>{getStationDisplayName(record.nextTransportPoint)}</b>
-                          </small>
-                        )}
-                        {record.nextControlledArea && (
-                          <small className="edd-onward">
-                            {t('Ďalší riadený dopravný bod')}:{' '}
-                            <b>{getStationDisplayName(record.nextControlledArea)}</b>
-                          </small>
-                        )}
-                      </td>
-                      <td>
-                        <span className="edd-track-label">{record.track?.trim() || '–'}</span>
-                      </td>
-                      <td>
-                        <span
-                          className={
-                            'edd-status edd-status-' +
-                            (cancelledAt(record) ? 'cancelled' : record.status)
-                          }
-                        >
-                          {t(
-                            cancelledAt(record)
-                              ? 'Zrušený'
-                              : record.dwell
-                                ? 'Pobyt'
-                                : statusNames[record.status],
-                          )}
-                        </span>
-                        <small>
-                          {t('Príchod')}: {eddClock(record.actualArrival)} · {t('Odchod')}:{' '}
-                          {eddClock(record.actualDeparture)}
-                        </small>
-                      </td>
-                      <td>
-                        {writable && record.status !== 'cancelled' && !cancelledAt(record) ? (
-                          <EddTrainEntry
-                            key={record.$id + record.revision}
-                            record={record}
-                            forecast={(() => {
-                              const train =
-                                traffic.value.timetables.find(
-                                  (train) => train.$id === record.timetableId,
-                                ) ||
-                                traffic.value.timetables.find(
-                                  (train) => train.trainNumber === record.trainNumber,
-                                );
-                              return train
-                                ? trainProgress(train, traffic.value.records, traffic.minute).find(
-                                    (stop) =>
-                                      stop.station.toLocaleLowerCase('sk') ===
-                                      record.stationId.toLocaleLowerCase('sk'),
-                                  )
-                                : undefined;
-                            })()}
-                            date={current.date}
-                            now={current.minuteTime}
-                            busy={busy || !clock || !!clockError}
-                            onCommand={command}
-                          />
-                        ) : (
-                          <span>
-                            {eddClock(record.actualArrival)} / {eddClock(record.actualDeparture)}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+          {loading && <p className="p-3">{t('Načítavam denník...')}</p>}
+          <EddJournalGrid
+            records={records}
+            timetables={traffic.value.timetables}
+            controlledStations={[stationId, ...value.contacts.map((c) => c.stationId)]}
+            date={current.date}
+            now={current.minuteTime}
+            busy={busy || !clock || !!clockError}
+            writable={writable}
+            onCommand={command}
+            isCancelled={cancelledAt}
+            onOpen={(record) => traffic.openTrain(record.trainNumber)}
+            onDetails={(record) => choose(record)}
+            onCopy={(record) => {
+              choose(record, true);
+              void navigator.clipboard
+                .writeText(record.trainNumber)
+                .catch(() =>
+                  setError('Číslo vlaku sa nepodarilo skopírovať. Označte ho a skopírujte ručne.'),
+                );
+            }}
+          />
           {selected && (
             <section className="edd-detail">
               <div className="edd-toolbar">
