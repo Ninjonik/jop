@@ -168,6 +168,23 @@ test('inline entry retains a failed draft and original revision through refresh;
   const input = () => container.querySelector('.edd-cell-input')!;
   assert.equal((input() as unknown as { value: string }).value, '14:55');
   await act(async () =>
+    (
+      container.querySelector(
+        'button[data-edd-cell="train:departure:stationTrack"]',
+      ) as unknown as { click(): void }
+    ).click(),
+  );
+  assert.equal(input().getAttribute('aria-label'), 'Stan. koľ. 6206');
+  await act(async () =>
+    (
+      container.querySelector('button[data-edd-cell="train:departure:movement"]') as unknown as {
+        click(): void;
+      }
+    ).click(),
+  );
+  assert.equal((input() as unknown as { value: string }).value, '14:55');
+  assert.equal(commands.length, 0, 'Switching cells retains drafts without saving');
+  await act(async () =>
     input().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),
   );
   assert.equal(commands[0].event, 'passage');

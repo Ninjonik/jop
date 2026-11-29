@@ -149,16 +149,23 @@ export function EddJournalGrid({
     const point = rest.find((stop) => controlled.has(stationKey(stop.station)));
     return point ? getStationDisplayName(point.station) : '—';
   }
+  const parkedDrafts = useRef(new Map<string, Draft>());
   function begin(record: EddEntry, side: JournalSide, field: Field, initial?: string) {
     if (busy || !writable || isCancelled(record) || record.status === 'cancelled') return;
     if (field === 'movement' && record.lockedEvents?.[side]) return;
-    if (draft) {
-      setError(t('Dokončite alebo zrušte rozpracovaný zápis.'));
-      return;
-    }
+    const key = (d: Pick<Draft, 'record' | 'side' | 'field'>) =>
+      [view, d.record.$id, d.side, d.field].join(':');
+    if (draft) parkedDrafts.current.set(key(draft), draft);
     const original = cellValue(record, side, field);
     setSelected(record.$id);
     setError('');
+    const targetKey = key({ record, side, field });
+    const parked = parkedDrafts.current.get(targetKey);
+    if (parked) {
+      parkedDrafts.current.delete(targetKey);
+      setDraft(parked);
+      return;
+    }
     setDraft({
       record,
       side,
