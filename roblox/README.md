@@ -3,7 +3,7 @@
 Create a `Script` named `JopBridge` under `ServerScriptService`. Use
 `Main.server.lua` as its source and add the other `.lua` files as child
 `ModuleScript` instances named `Config`, `ApiClient`, `HardwareDriver`,
-`InstanceRegistry`, and `SignalController`.
+`InstanceRegistry`, `SignalController`, `GsmRController`, and `GsmRPresentation`.
 
 Before running it:
 

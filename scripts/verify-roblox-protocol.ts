@@ -130,7 +130,7 @@ async function verify() {
   assert.equal(typeof acknowledged.clock.serverUnixMs, 'number');
   assert.equal(await db.collection('roblox_runtime_updates').countDocuments({ sessionId }), 0);
   const bundle = await json(await bridgeScripts(request('bridge-scripts')));
-  assert.equal(bundle.scripts.length, 10);
+  assert.equal(bundle.scripts.length, 11);
   assert(
     bundle.scripts.some(
       (script: { name: string; className: string }) =>
@@ -141,6 +141,12 @@ async function verify() {
     bundle.scripts.some(
       (script: { name: string; className: string }) =>
         script.name === 'GsmRController' && script.className === 'ModuleScript',
+    ),
+  );
+  assert(
+    bundle.scripts.some(
+      (script: { name: string; className: string }) =>
+        script.name === 'GsmRPresentation' && script.className === 'ModuleScript',
     ),
   );
   assert(

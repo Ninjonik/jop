@@ -132,9 +132,20 @@ function api:GsmR(_, command)
   local result = {}; for _, vehicle in pairs(stored) do table.insert(result, vehicle) end
   return snapshot({ vehicles = result })
 end
-local services = { HttpService = { GenerateGUID = function() return "one-sensor-id" end }, Players = playerService }
+local cues = {}
+local presentation = {
+  Attach = function() end, Render = function() end, SyncAudio = function() end, StopAudio = function() end,
+  Play = function(vehicle, name)
+    if vehicle.powered then cues[name] = (cues[name] or 0) + 1 end
+  end,
+}
+local click = { new = function(button) return button:FindFirstChildOfClass("ClickDetector") end }
+local serverScripts = { WaitForChild = function() return { Modules = { CustomClickDetector = "Click" } } end }
+local services = { HttpService = { GenerateGUID = function() return "one-sensor-id" end }, Players = playerService, ServerScriptService = serverScripts }
 local chunk = assert(loadstring([====[${source}]====]))
-setfenv(chunk, setmetatable({ game = { GetService = function(_, key) return services[key] end },
+setfenv(chunk, setmetatable({ game = { GetService = function(_, key) return services[key] end, ServerScriptService = serverScripts },
+  script = { Parent = { WaitForChild = function() return "Presentation" end } },
+  require = function(module) if module == "Presentation" then return presentation end; return click end,
   workspace = workspace, task = tasks,
   Instance = { new = function(class, parent) return instance(class, class, parent) end },
   Color3 = { fromRGB = function(r,g,b) return {r,g,b} end },
@@ -228,7 +239,7 @@ failureMessage = "V DIS aktivujte hlasovy terminal rusnovodica v tejto relacii."
 offline = true
 press(first, "F8"); same()
 assert(label(first, "MainScreen", "REGISTROVAN_text").Text == failureMessage)
-assert(label(first, "MainScreen", "CELEJTE_text").Text == "F8: VYPRAVCA | F1: CISLO")
+assert(string.find(label(first, "MainScreen", "CELEJTE_text").Text, "F4: ZRUSIT REGISTRACIU", 1, true))
 offline = false
 local previousRegistrations = registrations
 press(first, "F8"); advance(now + 1.1); same()
@@ -289,6 +300,14 @@ assert(#actions == previousActions, "A stranger cannot make calls using another 
 press(first, "F4", stranger); assert(deregistrations == 0)
 press(second, "Power"); assert(first.attributes.JOPGsmRStatus == "registered")
 press(second, "F4"); same()
+assert(deregistrations == 0 and first.attributes.JOPGsmRStatus == "registered", "F4 asks before deregistering")
+assert(string.find(label(first, "MainScreen", "REGISTROVAN_text").Text, "ZRUSIT REGISTRACIU", 1, true))
+press(first, "Null"); same()
+assert(deregistrations == 0, "NULL cancels without writing")
+press(second, "F4"); press(first, "RadioStop"); advance(now + 1.1); same()
+assert(actions[#actions].action == "emergency-session", "Emergency key remains available at deregistration confirmation")
+press(first, "F6"); advance(now + 1.1)
+press(second, "F4"); press(first, "StarEnter"); same()
 assert(first.attributes.JOPGsmRStatus == "unregistered" and not sensor.attributes.JOPGsmRTrainNumber)
 -- Register again, then release both cabins when their driver leaves.
 press(first, "F3")
@@ -311,6 +330,9 @@ press(first, "StarEnter"); press(first, "F1"); press(first, "StarEnter")
 first.Destroying:Fire(); second.Destroying:Fire()
 advance(now + 20)
 assert(deregistrations == 3 and not sensor.attributes.JOPGsmRTrainNumber)
+assert((cues.PowerOn or 0) == 2, "One shared power-on cue, not one per render")
+assert((cues.Registered or 0) == registrations, "Registration cues only follow confirmed transitions")
+assert((cues.CallConnected or 0) >= 1 and (cues.CallEnded or 0) >= 1)
 print("Actual GSM-R controller: synchronized cabins, keypad, lost replies, ownership, zones, two-way calls/emergencies and disconnect cleanup passed.")
 `;
 const directory = mkdtempSync(path.join(tmpdir(), 'jop-gsmr-luau-'));

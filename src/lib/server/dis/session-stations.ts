@@ -4,7 +4,11 @@ type StationId = { sessionId: string; stationId: string };
 type StationTracks = StationId & {
   tracks: { pieceId: string; type: string; texts: Record<string, string> }[];
 };
-type Catalogue = { ids?: Promise<StationId[]>; tracks?: Promise<StationTracks[]> };
+type Catalogue = {
+  labels?: ReturnType<typeof stationRepository.listSessionTrackLabels>;
+  ids?: Promise<StationId[]>;
+  tracks?: Promise<StationTracks[]>;
+};
 declare global {
   var __jopStationCatalogues: Map<string, Catalogue> | undefined;
 }
@@ -42,4 +46,16 @@ export function loadSessionStationTracks(sessionId: string): Promise<StationTrac
     });
   }
   return catalogue.tracks;
+}
+
+export function loadSessionTrackLabels(sessionId: string) {
+  const catalogue = catalogueFor(sessionId);
+  if (!catalogue.labels) {
+    const pending = stationRepository.listSessionTrackLabels(sessionId);
+    catalogue.labels = pending;
+    void pending.catch(() => {
+      if (catalogue.labels === pending) catalogue.labels = undefined;
+    });
+  }
+  return catalogue.labels;
 }

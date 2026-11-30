@@ -124,6 +124,19 @@ export function SessionChatView({
       }
       setMessages((previous) => mergeChatMessages(previous, snapshot.messages));
     });
+    socket.on('chat:locations', (locations) => {
+      if (!active) return;
+      setContacts((previous) =>
+        previous.map((contact) =>
+          contact.kind === 'driver'
+            ? {
+                ...contact,
+                location: locations[contact.id] ?? { stationName: null, trackLabel: null },
+              }
+            : contact,
+        ),
+      );
+    });
     socket.on('chat:message', (message) => {
       if (!active || message.sessionId !== sessionId) return;
       onConfirmPreset?.(message);
@@ -486,6 +499,15 @@ export function SessionChatView({
                           />
                           <span>
                             {contact.name}
+                            {contact.kind === 'driver' && (
+                              <small className="chat-roblox-name">
+                                {t(
+                                  'Poloha: {0} · koľaj: {1}',
+                                  contact.location?.stationName || '-',
+                                  contact.location?.trackLabel || '-',
+                                )}
+                              </small>
+                            )}
                             {contact.robloxUsername && (
                               <small className="chat-roblox-name">
                                 {t('Roblox: {0}', contact.robloxUsername)}

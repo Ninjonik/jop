@@ -75,6 +75,24 @@ export const sessionRepository = {
     return collection.findOne({ _id: sessionId });
   },
 
+  async findPhysicalLocationSnapshot(sessionId: string) {
+    return (await getCollection()).findOne<
+      Pick<SessionDocument, 'status' | 'interpreter'> & {
+        runtime: Pick<SessionDocument['runtime'], 'physicalOccupations'>;
+      }
+    >(
+      { _id: sessionId },
+      {
+        projection: {
+          _id: 0,
+          status: 1,
+          interpreter: 1,
+          'runtime.physicalOccupations': 1,
+        },
+      },
+    );
+  },
+
   async recordRobloxHeartbeat(sessionId: string, serverId: string, heartbeatAt: string) {
     return (await getCollection()).findOneAndUpdate(
       { _id: sessionId, 'interpreter.kind': 'roblox', 'interpreter.serverId': serverId },

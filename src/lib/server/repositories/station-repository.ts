@@ -70,6 +70,30 @@ export const stationRepository = {
       .toArray();
   },
 
+  async listSessionTrackLabels(sessionId: string) {
+    return (await getCollection())
+      .aggregate<{
+        stationId: string;
+        pieces: { pieceId: string; trackLabel?: string }[];
+      }>([
+        { $match: { sessionId } },
+        {
+          $project: {
+            _id: 0,
+            stationId: 1,
+            pieces: {
+              $map: {
+                input: { $objectToArray: '$layout.pieces' },
+                as: 'piece',
+                in: { pieceId: '$$piece.k', trackLabel: '$$piece.v.trackLabel' },
+              },
+            },
+          },
+        },
+      ])
+      .toArray();
+  },
+
   async listSessionStationTracks(sessionIds: string[]) {
     if (!sessionIds.length) return [];
     return (await getCollection())

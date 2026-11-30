@@ -1014,6 +1014,9 @@ function normalizePieceRecord(pieceId: string, piece: PieceRecord): PieceRecord 
 
   return {
     ...piece,
+    ...(piece.trackLabel !== undefined
+      ? { trackLabel: z.string().trim().max(5).parse(piece.trackLabel) }
+      : {}),
     state: {
       groups: Object.fromEntries(
         Object.entries(defaultGroups).map(([groupKey, defaultSelection]) => [

@@ -35,9 +35,8 @@ It does not change train movement or implement simplex radio hardware.
    until repaired/restarted, rather than transferring a registration silently.
 
 `SmallGrayButton` is intentionally unassigned: its physical purpose has not been
-specified. No GUI assets need editing. Existing labels are reused for prompts,
-errors, pending state, train number, function code, and the registration marker.
-Check that the existing status label has enough room for error text in Studio.
+specified. The shared `GsmRPresentation` module supplies the GUI, transparent
+artwork, prompts and status labels; no per-cabin GUI editing is needed.
 
 ## Operation
 
@@ -64,7 +63,8 @@ silently attached to a timetable ID by number alone.
   from the train. These map to functional codes **01–05**.
 - Press **StarEnter** again on the main screen to send registration to JOP.
   `R`, `REGISTROVANY`, and the registered train appear only after confirmation.
-- **F4**: deregister. Wait for server confirmation before changing identity or
+- **F4**, then **StarEnter/Enter**: confirm deregistration (F6/NULL cancels).
+  Wait for server confirmation before changing identity or
   powering off. There is no forced takeover of somebody else's registration.
 - **F → F8**: select locomotive function; **F → F9**: reopen callsign/number
   entry. These actions require deregistration if already registered.
@@ -215,13 +215,9 @@ window resizing, moving/rotated radios, keypad exclusion and camera/input
 restoration checks. Physical mesh orientation and actual Roblox input behavior
 still need Studio acceptance.
 
-The focused screen temporarily uses `SurfaceGui.AlwaysOnTop` to prevent
-intersecting model geometry from cutting into its text. This is local to the
-focused panel; its original depth behavior returns on exit. Keypad text uses
-transparent backgrounds rather than baked-in white selection blocks. Number
-entry has explicit callsign/train-number prompts, a large value with an
-underscore cursor, and confirmation/deletion instructions. Both cabins receive
-the same prompt and input value.
+The focused LCD keeps ordinary depth rendering: forcing `AlwaysOnTop` made it
+blank in the locomotive during playtesting. Its noninteractive SurfaceGui does
+not consume clicks, so clicking the LCD also opens the close-up.
 
 ## DIS connection, position and occupation labels
 
@@ -416,3 +412,59 @@ an arbitrary dispatcher. Existing emergency audiences remain frozen.
 Internal inter occupancy is still reported for railway logic; ignoring it here
 only changes identification/radio location and prevents it stealing a station's
 train label.
+
+## Centralized display and acoustic feedback (November 2026)
+
+`GsmRPresentation` reuses the **original authored VO67 SurfaceGui** from
+`ServerStorage.JopGsmR.SurfaceGui`, cloning it into every cabin. The original
+fonts, pixel sizing, volume bars, separator lines, startup artwork, existing
+icons and HV-selection menu remain intact. Do not generate replacement screens
+or restyle them in Lua. If the central template is missing, the first radio's
+existing SurfaceGui supplies it. A new radio without a GUI can use an already
+installed central template. Keep that authored template in the place when
+installing the scripts; the script updater does not manufacture replacement art.
+
+Only available actions show their existing icons. Registration/number-entry
+and HV-selection pages retain the original shared header (train number,
+function, channel, registration marker and mode). Unrelated dispatcher action
+icons stay hidden on those pages, while the original drawing remains intact. No new F-key labels or toolbar
+slots are added. F6/NULL instructions remain in the existing contextual help row.
+The per-model MainHandler remains unchanged.
+
+**Deregistration:** F4 opens a prompt naming the train. Press StarEnter/Enter
+to confirm, or F6/NULL to return without a write. End an active ordinary call
+or outgoing emergency first with F6/NULL. RadioStop remains available even at
+the confirmation prompt. A successful release clears the old train/callsign
+draft, and the main screen explains that F3 begins a new registration.
+This confirmation is a game usability adaptation, not a claim about the exact
+real VO67 sequence.
+
+Spatial cabin cues cover startup, accepted keypresses, confirmed registration,
+DIS terminal availability, incoming/outgoing ringing, call connection/end,
+command errors and emergencies. Polling does not restart ringing or replay
+confirmation cues. Ringing stops on call state changes, power-off, invalid sensor
+links and backend uncertainty. Confirmed registrations are retained through an
+outage. Audio is local to an 18-stud radius of each radio, not broadcast across
+the map. The browser remains the existing voice transport.
+
+The upload files, sound provenance and exact ID mapping are documented in
+`roblox/assets/gsm-r/README.md`. These are synthesized approximations with some
+standard GSM tone parameters; exact VO67 recordings have not been verified.
+Silent/unconfigured cues are intentionally supported until IDs are installed.
+No additional image uploads are required for the reused transparent artwork.
+
+Studio backups for this change are retained under
+`ServerStorage.JopGsmRBeforePresentation_20261130`. Changes to the open place are
+not a publish to live servers. New servers receive the update after normal
+place publishing; running servers do not hot-load controller code.
+
+### Local Studio playtest after restoring the original GUI
+
+The attempted generated GUI was removed, and all four radios were restored from
+`ServerStorage.JopGsmRBeforePresentation_20261130`. The shared template now contains
+the original authored UI. Local mouse playtesting verified power/startup/off,
+three-digit callsign entry, leading-zero train numbers, deletion and input limits,
+all five function codes (01–05), mirrored cabins, cancel, unavailable-action
+feedback, invalid callsign feedback, LCD close-up and Escape camera restoration.
+Startup/keypad audio assets loaded in both cabins. Actual DIS registration,
+calling and deregistration require DIS and were intentionally excluded.

@@ -18,6 +18,7 @@ export const chatRecipientSchema = z.union([
 export type ChatRecipient = z.infer<typeof chatRecipientSchema>;
 export type ChatContact = ChatRecipient & {
   name: string;
+  location?: { stationName: string | null; trackLabel: string | null };
   robloxUsername?: string;
   role?: UserRole;
 };
@@ -122,6 +123,7 @@ export interface ChatServerEvents {
   'radio:heartbeat-request': () => void;
   'radio:emergency-connected': (call: RadioEmergency & RadioCredentials) => void;
   'radio:emergency-ended': (call: { id: string; reason: string }) => void;
+  'chat:locations': (locations: Record<string, NonNullable<ChatContact['location']>>) => void;
   'chat:snapshot': (snapshot: ChatSnapshot) => void;
   'chat:message': (message: ChatMessage) => void;
   'chat:error': (message: string) => void;

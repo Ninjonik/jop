@@ -12,7 +12,10 @@ export function supportsPhysicalTrainLabel(pieceType: string) {
   const tile = tiles[pieceType];
   return !!tile?.groups?.occupation && tile.space.x === 1 && tile.space.y === 1;
 }
-export function physicalVehicleContacts(session: SessionDocument, sensorId: string) {
+export type PhysicalOccupationSession = {
+  runtime: Pick<SessionDocument['runtime'], 'physicalOccupations'>;
+};
+export function physicalVehicleContacts(session: PhysicalOccupationSession, sensorId: string) {
   return Object.values(session.runtime?.physicalOccupations ?? {}).flatMap((occupation) => {
     if (!occupation.occupied) return [];
     const contact = occupation.vehicles?.find((vehicle) => vehicle.sensorId === sensorId);

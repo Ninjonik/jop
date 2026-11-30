@@ -3510,7 +3510,8 @@
   "Ďalší dopravný bod": ["Ďalší dopravný bod","Next transport point"],
   "Ďalší riadený dopravný bod": ["Ďalší riadený dopravný bod","Next dispatcher-controlled transport point"],
   "Náskok": ["Náskok","Early running"],
-  "A4 · mierka 100 % · pre sivé riadky zapnite grafiku na pozadí.": ["A4 · mierka 100 % · pre sivé riadky zapnite grafiku na pozadí.","A4 · 100% scale · enable background graphics for grey rows."],
+  "A4 · mierka 100 % · pre sivé riadky zapnite grafiku na pozadí.": ["A4 · mierka 100 % · pre sivé riadky zapnite grafiku na pozadí.","A4 · 100% scale · enable background graphics for grey rows."]
+,
   "Posledný zápis výpravcu": ["Posledný zápis výpravcu","Last dispatcher report"],
   "Zatiaľ bez hlásenia": ["Zatiaľ bez hlásenia","No report yet"],
   "Pre tento vlak zatiaľ nie je dostupný cestovný poriadok.": ["Pre tento vlak zatiaľ nie je dostupný cestovný poriadok.","No timetable is available for this train yet."],
@@ -3623,5 +3624,10 @@
   "Predhláška": ["Predhláška", "Approach notification"],
   "Utíšiť": ["Utíšiť", "Silence"],
   "Prichádzajúce hlásenia sa preberajú automaticky. Predvídaný odchod upravujete iba v riadku O.": ["Prichádzajúce hlásenia sa preberajú automaticky. Predvídaný odchod upravujete iba v riadku O.", "Incoming reports are filled automatically. Edit your expected departure only in row O."],
- "Tento údaj preberá denník zo susednej stanice.": ["Tento údaj preberá denník zo susednej stanice.","This field is received from the neighbouring station."]
+ "Tento údaj preberá denník zo susednej stanice.": ["Tento údaj preberá denník zo susednej stanice.","This field is received from the neighbouring station."],
+  "Priradiť koľaj": ["Priradiť koľaj", "Assign track"],
+  "Odstrániť označenie koľaje": ["Odstrániť označenie koľaje", "Remove track label"],
+  "Výber: {0} · koľaj: {1}": ["Výber: {0} · koľaj: {1}", "Selected: {0} · track: {1}"],
+  "Viac prvkov vyberiete cez Ctrl/Cmd + kliknutie.": ["Viac prvkov vyberiete cez Ctrl/Cmd + kliknutie.", "Select multiple pieces with Ctrl/Cmd + click."],
+  "Poloha: {0} · koľaj: {1}": ["Poloha: {0} · koľaj: {1}", "Location: {0} · track: {1}"]
 }

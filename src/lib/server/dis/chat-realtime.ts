@@ -20,6 +20,7 @@ import { isRobloxSessionLive } from '../services/station-service';
 import { requireDisProfile } from './appwrite';
 import { authorizeChatScope, chatMessagesCollection, loadChat, resolveContact } from './chat';
 import { renewOperationClaims } from './claims';
+import { loadContactLocations } from './contact-locations';
 import { RadioCalls, type RadioEmit } from './radio-calls';
 import { driverRadioStation } from './radio-location';
 import { assertVoiceConfigured, radioMedia } from './radio-media';
@@ -252,6 +253,28 @@ export async function startChatRealtime(namespace: ChatNamespace) {
       );
     });
   });
+  let updatingLocations = false;
+  const locationTimer = setInterval(() => {
+    if (stopped || updatingLocations) return;
+    updatingLocations = true;
+    const sessionIds = [
+      ...new Set(
+        [...namespace.sockets.values()].flatMap((socket) =>
+          socket.data.scope ? [socket.data.scope.sessionId] : [],
+        ),
+      ),
+    ];
+    void Promise.allSettled(
+      sessionIds.map(async (sessionId) => {
+        const locations = await loadContactLocations(sessionId);
+        for (const socket of namespace.sockets.values()) {
+          if (socket.data.scope?.sessionId === sessionId) socket.emit('chat:locations', locations);
+        }
+      }),
+    ).finally(() => {
+      updatingLocations = false;
+    });
+  }, 5000);
   async function refreshChatSnapshots(sessionId?: string) {
     for (const socket of namespace.sockets.values()) {
       if (!socket.data.scope || (sessionId && socket.data.scope.sessionId !== sessionId)) continue;
@@ -266,7 +289,9 @@ export async function startChatRealtime(namespace: ChatNamespace) {
     change: ChangeStreamDocument<ChatMessage | DriverTrain | StationClaim>,
   ) {
     if (!('ns' in change) || !('coll' in change.ns)) return;
-    if (['session_driver_trains', 'session_station_claims'].includes(change.ns.coll)) {
+    if (
+      ['session_driver_trains', 'session_station_claims', 'gsm_r_vehicles'].includes(change.ns.coll)
+    ) {
       if (
         change.operationType === 'update' &&
         (change.updateDescription.removedFields?.length ?? 0) === 0 &&
@@ -310,7 +335,9 @@ export async function startChatRealtime(namespace: ChatNamespace) {
                     operationType: { $in: ['insert', 'update', 'replace'] },
                   },
                   {
-                    'ns.coll': { $in: ['session_driver_trains', 'session_station_claims'] },
+                    'ns.coll': {
+                      $in: ['session_driver_trains', 'session_station_claims', 'gsm_r_vehicles'],
+                    },
                     operationType: { $in: ['insert', 'update', 'replace', 'delete'] },
                   },
                 ],
@@ -343,6 +370,7 @@ export async function startChatRealtime(namespace: ChatNamespace) {
     stopped = true;
     clearInterval(radioTimer);
     clearInterval(presenceTimer);
+    clearInterval(locationTimer);
     await enqueueRadio(() => radio.stop());
     await changes?.close();
   };

@@ -25,6 +25,7 @@ import { sessionRepository } from '../repositories/session-repository';
 import { stationRepository } from '../repositories/station-repository';
 import { databaseId, disDatabase, DisError, listDocuments } from './appwrite';
 import { requireStationClaim } from './claims';
+import { loadContactLocations } from './contact-locations';
 import { loadSessionStationIds } from './session-stations';
 
 export async function chatMessagesCollection() {
@@ -127,7 +128,7 @@ export async function authorizeChatScope(body: unknown, profile: UserProfile) {
 
 export async function loadChat(body: unknown, profile: UserProfile) {
   const scope = await authorizeChatScope(body, profile);
-  const [stations, messages, selectedTrains, stationClaims] = await Promise.all([
+  const [stations, messages, selectedTrains, stationClaims, locations] = await Promise.all([
     loadSessionStationIds(scope.sessionId),
     (await chatMessagesCollection())
       .find(chatHistoryFilter(scope.sessionId, scope.endpoint))
@@ -144,6 +145,7 @@ export async function loadChat(body: unknown, profile: UserProfile) {
       .collection<StationClaim>('session_station_claims')
       .find({ sessionId: scope.sessionId, expiresAt: { $gt: Date.now() } })
       .toArray(),
+    loadContactLocations(scope.sessionId),
   ]);
   const stationOwners = new Map(stationClaims.map((claim) => [claim.stationId, claim.userId]));
   const selectedDrivers = new Set(selectedTrains.map((train) => train.userId));
@@ -155,7 +157,12 @@ export async function loadChat(body: unknown, profile: UserProfile) {
       .map((endpoint) => endpoint.id),
   );
   const contactIds = [
-    ...new Set([...stationOwners.values(), ...selectedDrivers, ...conversationDrivers]),
+    ...new Set([
+      ...stationOwners.values(),
+      ...selectedDrivers,
+      ...conversationDrivers,
+      ...Object.keys(locations),
+    ]),
   ];
   const profiles: (Models.Document & UserProfile)[] = [];
   for (let offset = 0; offset < contactIds.length; offset += 100) {
@@ -183,12 +190,15 @@ export async function loadChat(body: unknown, profile: UserProfile) {
       .filter(
         (person) =>
           canAssignShiftRole(person, 'driver') &&
-          (selectedDrivers.has(person.userId) || conversationDrivers.has(person.userId)),
+          (selectedDrivers.has(person.userId) ||
+            conversationDrivers.has(person.userId) ||
+            !!locations[person.userId]),
       )
       .map((person) => ({
         kind: 'driver' as const,
         id: person.userId,
         role: person.role,
+        location: locations[person.userId] ?? { stationName: null, trackLabel: null },
         name: driverChatDisplayName(person.userId, selectedTrains, person.name),
         robloxUsername: person.robloxUsername,
       })),

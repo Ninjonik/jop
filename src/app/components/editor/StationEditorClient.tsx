@@ -81,6 +81,7 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
   const [stationLoadError, setStationLoadError] = useState<string | null>(null);
   const [loadedStationKey, setLoadedStationKey] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [trackLabelDraft, setTrackLabelDraft] = useState('');
   const [selectedCells, setSelectedCells] = useState<[number, number][]>([]);
   const [pendingVariants, setPendingVariants] = useState<PlacementVariant[]>([]);
   const [pendingPosition, setPendingPosition] = useState<PendingPlacementPosition | null>(null);
@@ -134,6 +135,25 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
     () => getAllowedPlacements(editorState, selectedCells, placementVariants),
     [editorState, placementVariants, selectedCells],
   );
+
+  const selectedPieceIds = [
+    ...new Set(selectedCells.map(([x, y]) => parseCellRef(editorState.map[y]?.[x] ?? '').pieceId)),
+  ].filter((id) => editorState.pieces[id]?.type !== 'filler' && editorState.pieces[id]);
+  const selectedTrackLabels = [
+    ...new Set(selectedPieceIds.map((id) => editorState.pieces[id].trackLabel || '-')),
+  ];
+  const assignTrackLabel = (label: string) => {
+    setEditorState((current) => {
+      const pieces = { ...current.pieces };
+      for (const id of selectedPieceIds) {
+        const piece = { ...pieces[id] };
+        if (label) piece.trackLabel = label;
+        else delete piece.trackLabel;
+        pieces[id] = piece;
+      }
+      return { ...current, pieces };
+    });
+  };
 
   const toolbarTileKeys = useMemo(
     () => Array.from(new Set(allowedPlacements.map((variant) => variant.tileKey))),
@@ -970,6 +990,40 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
           onSave={sessionId && stationId && !isStationLoading ? handleSaveStation : undefined}
           saveLabel={isSaving ? t('Ukladám…') : t('Uložiť koľajisko')}
         />
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
+          <label htmlFor="editor-track-label">{t('Koľaj')}</label>
+          <input
+            id="editor-track-label"
+            className="aero-input"
+            maxLength={5}
+            value={trackLabelDraft}
+            onChange={(event) => setTrackLabelDraft(event.target.value)}
+          />
+          <button
+            type="button"
+            className="aero-btn"
+            disabled={!selectedPieceIds.length || !trackLabelDraft.trim()}
+            onClick={() => assignTrackLabel(trackLabelDraft.trim())}
+          >
+            {t('Priradiť koľaj')}
+          </button>
+          <button
+            type="button"
+            className="aero-btn"
+            disabled={!selectedPieceIds.length}
+            onClick={() => assignTrackLabel('')}
+          >
+            {t('Odstrániť označenie koľaje')}
+          </button>
+          <span>
+            {t(
+              'Výber: {0} · koľaj: {1}',
+              String(selectedPieceIds.length),
+              selectedTrackLabels.join(', ') || '-',
+            )}
+          </span>
+          <span>{t('Viac prvkov vyberiete cez Ctrl/Cmd + kliknutie.')}</span>
+        </div>
         <div className="authoring-section-title">
           {' '}
           {t('Prvky koľajiska · vyberte prvok a kliknite do plánu')}{' '}

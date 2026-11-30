@@ -1223,3 +1223,31 @@ while data loads or forms are edited. This standardizes chrome without changing
 station controller/designer/linker rendering or domain behavior. DOM tests verify
 that captions and toolbars remain mounted through content changes; browser inspection
 is still needed for visual layout and CLS measurement.
+
+### Optional station track labels
+
+`PieceRecord.trackLabel` is optional layout metadata (a trimmed string of up to
+five characters). The editor assigns or clears it for selected pieces through
+Ctrl/Cmd-click selection. It survives layout JSON import/export and persistence;
+legacy layouts require no migration. Labels never affect routing or occupancy.
+
+The chat contact location is derived from server physical occupation reports for
+GSM-R vehicles bound to a driver in a live Roblox session. Multiple occupied
+boards (including `inter`) or no reports yield an unknown location. Within one
+public station, all occupied pieces must have the same nonempty label to show a
+track. Different or missing labels yield an unknown track while retaining the
+station name. This conservative contact display does not change radio zone or
+call routing. The authenticated chat socket publishes locations every five
+seconds, sharing one projected operational read per subscribed session; layout
+label summaries reuse the station catalogue cache and its invalidation.
+
+GSM-R display construction and spatial cue playback live in the shared
+`GsmRPresentation` bridge module. It clones the original authored
+`ServerStorage.JopGsmR.SurfaceGui` template into every discovered radio, falling
+back to an existing radio's authored GUI if the template is absent. It does not
+rebuild fonts, artwork, geometry or menus in Lua; no per-cabin GUI edits are needed. Existing VO67 icons are reused with
+transparent backgrounds, including the previously misnamed keypad artwork for
+F1 dialing. F4 deregistration requires explicit Enter confirmation with
+F6/NULL cancellation. Confirmed backend transitions own success/call cues;
+polling never restarts a ringing loop. Sound provenance, provisional waveform
+fidelity and upload mappings are in `roblox/assets/gsm-r/README.md`.

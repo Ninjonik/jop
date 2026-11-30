@@ -69,7 +69,6 @@ local function exitCloseUp()
 	-- Clear it before handing back to Roblox; FPS/shift-lock reacquire their own
 	-- lock through the normal camera controller, which remains authoritative.
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	if previous.gui.Parent then previous.gui.AlwaysOnTop = previous.alwaysOnTop end
 	local camera = previous.camera
 	if camera.Parent then
 		camera.FieldOfViewMode = previous.fieldOfViewMode
@@ -150,16 +149,14 @@ local function enterCloseUp(radio)
 	player:SetAttribute("RailRadioCloseUp",true)
 	active = {
 		seat=seat,seatFrame=seat and seat.CFrame:ToObjectSpace(camera.CFrame),seatFocus=seat and seat.CFrame:ToObjectSpace(camera.Focus),
-		radio = radio, display = display, face = gui.Face, gui = gui, alwaysOnTop = gui.AlwaysOnTop,
+		radio = radio, display = display, face = gui.Face, gui = gui,
 		points = points, centerX = centerX, centerY = centerY,
 		camera = camera, cameraType = camera.CameraType, subject = camera.CameraSubject,
 		cframe = camera.CFrame, focus = camera.Focus,
 		fieldOfView = player:GetAttribute("RailZoomBaselineFOV") or camera.FieldOfView, fieldOfViewMode = camera.FieldOfViewMode,
 		mouseIconEnabled = UserInputService.MouseIconEnabled,
 	}
-	-- Only the focused panel bypasses depth testing, so a coplanar housing mesh
-	-- cannot cut triangles out of the text. Other radios stay world-occluded.
-	gui.AlwaysOnTop = true
+	-- Keep the physical LCD depth-rendered; AlwaysOnTop blanks it in this cab.
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	ContextActionService:BindActionAtPriority(EXIT_ACTION, function(_, state)
 		if UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen then return Enum.ContextActionResult.Pass end

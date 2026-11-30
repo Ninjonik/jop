@@ -51,6 +51,8 @@ export interface PieceRecord {
   mirrored: boolean;
   /** Maximum speed through the diverging route; omitted remains the legacy 40 km/h. */
   switchSpeed?: 40 | 60 | 80 | 100;
+  /** Optional authoring metadata; never controls railway movement. */
+  trackLabel?: string;
   levelCrossingTimings?: {
     warningSeconds?: number;
     lowerSeconds?: number;

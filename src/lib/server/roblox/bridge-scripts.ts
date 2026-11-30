@@ -3,6 +3,14 @@ import path from 'path';
 
 const BRIDGE_SCRIPTS = [
   {
+    name: 'GsmRPresentation',
+    className: 'ModuleScript',
+    fileName: 'GsmRPresentation.lua',
+    directory: 'ServerScriptService/JopBridge',
+    parentService: 'ServerScriptService',
+    parentPath: ['JopBridge'],
+  },
+  {
     name: 'JopRadioCameraController',
     className: 'LocalScript',
     fileName: 'JopRadioCameraController.client.lua',

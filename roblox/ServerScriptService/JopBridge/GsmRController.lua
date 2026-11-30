@@ -2,6 +2,7 @@
 -- Only confirmed HTTP responses change registration; keypad drafts are local UI state.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local Presentation = require(script.Parent:WaitForChild("GsmRPresentation"))
 local Controller = {}
 local vehicles, radios, started = {}, {}, false
 local waitingLinks = {}
@@ -182,38 +183,65 @@ local function render(vehicle)
 		if main then
 			text(main, "TrainNumberFrame/TrainNumber", binding and binding.trainNumber or vehicle.trainNumber)
 			text(main, "TrainNumberFrame/TrainNumber2", binding and ("VL" .. binding.trainNumber .. " STR" .. tonumber(binding.functionCode)) or "")
-			local status = binding and "REGISTROVANY" or "NEREGISTROVANY"
+			local status = binding and (communication.browserConnected and "REGISTROVANY | DIS PRIPOJENY" or "REGISTROVANY | OTVORTE HLAS V DIS") or "NEREGISTROVANY"
+			if screen == "deregister" then status = "ZRUSIT REGISTRACIU VLAKU " .. (binding and binding.trainNumber or "") .. "?" end
 			if call then status = (call.phase == "connected" and "HOVOR: " or call.incoming and "PRICHADZA HOVOR: " or "VOLAM: ") .. (call.contact and call.contact.name or "") end
 			if emergency then status = "TIESNOVE VYSIELANIE" end
 			if (communication.incomingEmergencies or 0) > 0 then status ..= " | PRIJEM TIESNE: " .. communication.incomingEmergencies end
+			if vehicle.uncertain then status = "SPOJENIE S JOP NEDOSTUPNE" end
 			text(main, "REGISTROVAN_text", vehicle.message ~= "" and vehicle.message or (communication.notice or "") ~= "" and communication.notice or status)
 			text(main, "CELEJTE_text", vehicle.busy and "CAKAJTE" or emergency and "F6 / NULL: KONIEC TIESNE"
 			or call and (call.incoming and call.phase == "ringing" and "*: ZDVIHNUT SLUCHADLO\nF6 / NULL: ODMIETNUT" or "F6 / NULL: ZAVESIT")
-			or binding and "F8: VYPRAVCA | F1: CISLO" or "")
+			or screen == "deregister" and "*: POTVRDIT | F6 / NULL: SPAT"
+			or vehicle.prefix and "F + STOP: TIESEN V STANICI\nF8: FUNKCIA | F9: VLAK"
+			or binding and "F8: VYPRAVCA | F1: CISLO\nF4: ZRUSIT REGISTRACIU"
+			or vehicle.driverId ~= "" and vehicle.trainNumber ~= "" and "*: POTVRDIT | NULL: SPAT" or "F3: REGISTRACIA")
 			text(main, "GSMRcountry", vehicle.prefix and "F: F8 funkcia / F9 vlak" or "GSM-R SK")
-			local icons = main:FindFirstChild("Icons")
-			if icons then
-				for _, icon in ipairs(icons:GetChildren()) do
-					if icon:IsA("ImageLabel") then
-						icon.Visible = icon.Name == "deregestration" and binding ~= nil
-						or icon.Name == "regrestration" and binding == nil
-						or icon.Name == "CallDispatcher"
-						or icon.Name == "CallTrafficDispatcher"
-						or icon.Name == "CallElectricalDispatcher"
-						or icon.Name == "GroupCall" and (emergency ~= nil or (communication.incomingEmergencies or 0) > 0)
-					end
-				end
-			end
+
 			local arrow = main:FindFirstChild("DeregistrationArrow")
 			if arrow then arrow.Visible = binding ~= nil end
 		end
+		Presentation.Render(radio, vehicle)
+		Presentation.SyncAudio(radio, vehicle)
 		radio:SetAttribute("JOPGsmRStatus", vehicle.busy and "pending" or binding and "registered" or "unregistered")
 		radio:SetAttribute("JOPVehicleSensorId", vehicle.sensorId)
 	end
 end
 local function apply(vehicle, confirmed)
 	if not confirmed or (vehicle.confirmed and confirmed.revision < vehicle.confirmed.revision) then return end
+	local previousBinding = vehicle.confirmed and vehicle.confirmed.binding
+	local previousCommunication = vehicle.communication or {}
+	local previousCall = type(previousCommunication.call) == "table" and previousCommunication.call or nil
+	local nextCall = type(confirmed.communication) == "table" and confirmed.communication.call or nil
+	local bound = type(confirmed.binding) == "table"
 	vehicle.confirmed = confirmed
+	if bound and type(previousBinding) ~= "table" then
+		Presentation.Play(vehicle, "Registered")
+	elseif not bound and type(previousBinding) == "table" then
+		vehicle.message = "REGISTRACIA ZRUSENA. F3: NOVA REGISTRACIA"
+		vehicle.trainNumber, vehicle.driverId, vehicle.entry = "", "", ""
+		vehicle.screen, vehicle.prefix = "main", false
+		vehicle.communication, vehicle.communicationSignature = {}, nil
+		Presentation.Play(vehicle, "CallEnded")
+	end
+	-- A registration POST has no communication payload; it must not end a call.
+	if type(confirmed.communication) == "table" then
+		local communication = confirmed.communication
+		if communication.browserConnected and not previousCommunication.browserConnected then
+			Presentation.Play(vehicle, "TerminalConnected")
+		end
+		if type(nextCall) == "table" and nextCall.phase == "connected"
+		and (not previousCall or previousCall.id ~= nextCall.id or previousCall.phase ~= "connected") then
+			Presentation.Play(vehicle, "CallConnected")
+		elseif previousCall and type(nextCall) ~= "table" then
+			Presentation.Play(vehicle, "CallEnded")
+		end
+		local oldEmergency = previousCommunication.outgoingEmergency
+		if (type(communication.outgoingEmergency) == "table" and type(oldEmergency) ~= "table")
+		or (communication.incomingEmergencies or 0) > (previousCommunication.incomingEmergencies or 0) then
+			Presentation.Play(vehicle, "Emergency")
+		end
+	end
 	if type(confirmed.communication) == "table" then
 		local communication = confirmed.communication
 		local call = type(communication.call) == "table" and communication.call or {}
@@ -270,6 +298,7 @@ local function command(vehicle, player, deregister)
 	if result.vehicle then apply(vehicle, result.vehicle) end
 	if result.error then
 		vehicle.message = result.error
+		Presentation.Play(vehicle, "Error")
 		-- A lost reply can mean the write succeeded. Reconcile before allowing
 		-- another operation, including Power/End or an opposite command.
 		vehicle.uncertain = not reconcile(vehicle)
@@ -294,6 +323,7 @@ local function radioAction(vehicle, player, action)
 		actorUserId = tostring(player.UserId), action = action, commandId = HttpService:GenerateGUID(false) })
 	vehicle.busy = false
 	vehicle.message = result.error or ""
+	if result.error then Presentation.Play(vehicle, "Error") end
 end
 local function press(vehicle, radio, button, player)
 	if not player or player.Parent ~= Players or vehicle.busy or vehicle.releaseRequested then return end
@@ -314,6 +344,7 @@ local function press(vehicle, radio, button, player)
 	if name == "StarEnter" then name = "Enter" end
 	if name == "Null" or name == "NULL" then name = "End" end
 	vehicle.message = ""
+	if vehicle.powered and vehicle.screen ~= "startup" then Presentation.Play(vehicle, "Keypress") end
 	if name == "Power" then
 		if vehicle.uncertain then vehicle.message = "Najprv obnovte spojenie s JOP."
 		elseif type(binding) == "table" then
@@ -322,12 +353,16 @@ local function press(vehicle, radio, button, player)
 			vehicle.powered = not vehicle.powered
 			vehicle.screen = vehicle.powered and "startup" or "main"
 			if vehicle.powered then
+				Presentation.Play(vehicle, "PowerOn")
 				task.delay(3, function()
 					if vehicle.screen == "startup" then vehicle.screen = "main"; render(vehicle) end
 				end)
 			end
 		end
 	elseif not vehicle.powered or vehicle.screen == "startup" then return
+	elseif vehicle.screen == "deregister" and name ~= "RadioStop" then
+		if name == "Enter" then command(vehicle, player, true)
+		elseif name == "End" or name == "F6" then vehicle.screen = "main" end
 	elseif name == "RadioStop" then
 		local communication = vehicle.communication or {}
 		if type(communication.outgoingEmergency) == "table" then
@@ -362,7 +397,12 @@ local function press(vehicle, radio, button, player)
 		vehicle.screen, vehicle.entry, vehicle.prefix = "main", "", false
 	elseif name == "F" then vehicle.prefix = not vehicle.prefix
 	elseif name == "F4" and not vehicle.prefix and vehicle.screen == "main" then
-		if type(binding) == "table" then command(vehicle, player, true) end
+		if type(binding) == "table" then
+			local communication = vehicle.communication or {}
+			if type(communication.call) == "table" or type(communication.outgoingEmergency) == "table" then
+				vehicle.message = "NAJPRV UKONCITE HOVOR: F6 / NULL"
+			else vehicle.screen = "deregister" end
+		else vehicle.message = "RADIO NIE JE REGISTROVANE. F3: REGISTRACIA" end
 	elseif (name == "F3" and vehicle.screen == "main") or (vehicle.prefix and name == "F9") then
 		vehicle.prefix = false
 		if type(binding) == "table" then vehicle.message = "Najprv zrušte registráciu tlačidlom F4."
@@ -374,7 +414,7 @@ local function press(vehicle, radio, button, player)
 		local index = tonumber(string.match(name, "^F([1-5])$")) or tonumber(digits[name])
 		if index and index >= 1 and index <= 5 then
 			vehicle.functionCode, vehicle.screen = string.format("%02d", index), "main"
-			vehicle.message = "ENTER: potvrdiť registráciu"
+			vehicle.message = vehicle.driverId ~= "" and vehicle.trainNumber ~= "" and "*: POTVRDIT REGISTRACIU" or "F3: REGISTRACIA"
 		end
 	elseif vehicle.screen == "dial" then
 		local digit = digits[name]
@@ -419,7 +459,7 @@ function Controller.Attach(radio)
 	if radios[radio] or rejectedRadios[radio] or not radio:IsDescendantOf(workspace) then return end
 	local buttons = radio:FindFirstChild("Buttons")
 	local part = radio:FindFirstChild("Part")
-	if not buttons or not part or not part:FindFirstChild("SurfaceGui") then return end
+	if not buttons or not part then return end
 	local link = radio:FindFirstChild("VehicleSensorLink")
 	if link and link:IsA("ObjectValue") and not link.Value and not waitingLinks[link] then
 		local changed, destroyed
@@ -446,8 +486,10 @@ function Controller.Attach(radio)
 		vehicles[sensor] = vehicle
 		sensor.Destroying:Connect(function() vehicle.releaseRequested = true end)
 	end
-	prepareDisplay(part:FindFirstChild("SurfaceGui"))
+	-- Claim before parenting GUI descendants: discovery can re-enter Attach.
 	vehicle.radios[radio], radios[radio] = true, vehicle
+	Presentation.Attach(radio)
+	prepareDisplay(part:FindFirstChild("SurfaceGui"))
 	local connections = {}
 	if buttons then
 		for _, button in ipairs(buttons:GetChildren()) do
@@ -465,6 +507,7 @@ function Controller.Attach(radio)
 		for _, connection in ipairs(connections) do connection:Disconnect() end
 		local gui = radio:FindFirstChild("Part") and radio.Part:FindFirstChild("SurfaceGui")
 		if gui then showScreen(gui, "JOPPoweredOff") end
+		Presentation.StopAudio(radio)
 		vehicle.radios[radio], radios[radio] = nil, nil
 		if not next(vehicle.radios) then vehicle.releaseRequested = true end
 	end))
@@ -524,6 +567,9 @@ function Controller.Start(client, id, isReady)
 							end
 						end
 					end
+				end
+				if result.error then
+					for _, vehicle in pairs(vehicles) do vehicle.uncertain = true; render(vehicle) end
 				end
 				for sensor, vehicle in pairs(vehicles) do
 					if vehicle.releaseRequested and not vehicle.busy then
