@@ -28,6 +28,15 @@ export const gsmRRepository = {
     return (await collection()).find({ sessionId }).toArray();
   },
 
+  async listBoardLocations(sessionId: string) {
+    return (await collection())
+      .find<{ sensorId: string; binding: { trainNumber: string } }>(
+        { sessionId, 'binding.trainNumber': { $type: 'string' } },
+        { projection: { _id: 0, sensorId: 1, 'binding.trainNumber': 1 } },
+      )
+      .toArray();
+  },
+
   async listBoundLocations(sessionId: string) {
     return (await collection())
       .find<{ sensorId: string; binding: { userId: string } }>(

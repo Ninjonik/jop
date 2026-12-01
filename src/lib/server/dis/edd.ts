@@ -138,7 +138,7 @@ export async function listEdd(scope: DisScope) {
     };
   });
 }
-function timetableEntryId(scope: DisScope, timetableId: string, index: number) {
+export function timetableEntryId(scope: DisScope, timetableId: string, index: number) {
   return createHash('sha256')
     .update(JSON.stringify([scope.sessionId, scope.stationId, timetableId, index]))
     .digest('hex')

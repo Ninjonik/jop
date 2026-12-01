@@ -6,6 +6,7 @@ import { isPublicStation } from '@/lib/station/visibility';
 import { ID, Query, type Models } from 'node-appwrite';
 import { z } from 'zod';
 import { getMongoDb } from '../mongo';
+import { notifyPassengerBoardCatalogue } from '../roblox/passenger-board-events';
 import { databaseId, disDatabase, DisError, listDocuments } from './appwrite';
 import { loadLines } from './lines';
 import { getDisPlaceTemplate } from './places';
@@ -199,6 +200,7 @@ export async function saveTimetable(body: unknown) {
     saved = input.id
       ? await db.updateDocument(databaseId, 'timetables_gvd', input.id, payload)
       : await db.createDocument(databaseId, 'timetables_gvd', ID.unique(), payload);
+  await notifyPassengerBoardCatalogue(input.placeId);
   return { timetable: { ...timetable, $id: saved.$id, $updatedAt: saved.$updatedAt }, report };
 }
 
@@ -324,5 +326,6 @@ export async function deleteTimetable(body: unknown) {
     await db.updateTransaction({ transactionId: transaction.$id, rollback: true }).catch(() => {});
     throw error;
   }
+  await notifyPassengerBoardCatalogue(input.placeId);
   return { deleted: true };
 }

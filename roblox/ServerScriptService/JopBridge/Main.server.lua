@@ -49,6 +49,9 @@ local currentUpdateCursor = 0
 require(script.GsmRController).Start(api, sessionId, function()
 	return isRegistered and not bridgeDisabled
 end)
+local refreshPassengerBoards = require(script.PassengerBoards).Start(api, sessionId, function()
+	return isRegistered and not bridgeDisabled
+end)
 local occupationFlushScheduled = false
 local switchFeedbackFlushScheduled = false
 local occupationFlushInProgress = false
@@ -387,6 +390,9 @@ local function heartbeatLoop()
 				warn("[JOP] Heartbeat failed: " .. tostring(response))
 			else
 				applyOperatingClock(response and response.clock)
+				if response and type(response.boardRevision) == "string" then
+					task.spawn(refreshPassengerBoards, response.boardRevision)
+				end
 				if not confirmed then
 					confirmed = true
 					print(string.format("[JOP] Heartbeat confirmed by %s for session %s", Config.BackendBaseUrl, sessionId))
@@ -404,6 +410,9 @@ local subscribed, subscribeResult = pcall(function()
 		pcall(function()
 			decoded = HttpService:JSONDecode(message.Data)
 		end)
+		if decoded and decoded.type == "boards:changed" and decoded.sessionId == sessionId then
+			task.spawn(refreshPassengerBoards)
+		end
 		if decoded and decoded.type == "session:changed" and decoded.sessionId == sessionId then
 			task.spawn(fetchQueuedUpdates)
 		end
@@ -433,6 +442,7 @@ task.spawn(function()
 			scheduleSwitchFeedbackFlush()
 			-- Catch changes published between the registration snapshot and becoming ready.
 			task.spawn(fetchQueuedUpdates)
+			task.spawn(refreshPassengerBoards)
 			break
 		end
 

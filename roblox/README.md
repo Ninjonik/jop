@@ -269,3 +269,10 @@ Workspace exposes DiSClockOffsetMinutes, DiSOperatingDate, DiSClockServerUnixMs
 and DiSClockSecondOfDay for other clocks. The last two form a reference sample:
 advance its seconds by elapsed real milliseconds / 1000, modulo 86400. The
 offset affects operating displays, not sensor timestamps, TTLs or protocol order.
+
+## Passenger information boards
+
+See [passenger board installation and verification](../docs/PASSENGER-BOARDS.md).
+The updater now includes the `PassengerBoards` bridge module and
+`JopPassengerBoardController` client script. Copy the authored template folder
+from the test place separately; script refresh never replaces board artwork.

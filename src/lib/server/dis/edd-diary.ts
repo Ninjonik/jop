@@ -14,6 +14,7 @@ import {
   journalEditSchema,
   journalMessageUpdates,
 } from '@/lib/dis/edd-journal';
+import { canManageTrainCancellations } from '@/lib/dis/permissions';
 import type { EddRecord } from '@/lib/dis/records';
 import { stationKey } from '@/lib/dis/timetable';
 import { getStationDisplayName } from '@/lib/station/display-name';
@@ -24,7 +25,7 @@ import { getMongoDb } from '../mongo';
 import { sessionRepository } from '../repositories/session-repository';
 import { DisError } from './appwrite';
 import { chatMessagesCollection, sendChat } from './chat';
-import { requireStationClaim } from './claims';
+import { requireLiveSession, requireStationClaim } from './claims';
 import { sessionClockSnapshot } from './session-clock';
 import { loadSessionStationIds } from './session-stations';
 import { loadOperatingTimetables } from './session-timetables';
@@ -180,7 +181,12 @@ export const editDiarySchema = scope.extend({
 });
 export async function editDiary(input: unknown, profile: UserProfile) {
   const c = editDiarySchema.parse(input);
-  await requireStationClaim(c.sessionId, c.stationId, profile);
+  if (
+    ['cancel-route', 'restore-route'].includes(c.action) &&
+    canManageTrainCancellations(profile.role)
+  )
+    await requireLiveSession(c.sessionId);
+  else await requireStationClaim(c.sessionId, c.stationId, profile);
   const collection = await diaryEntries();
   const _id = entryKey({ ...c, $id: c.id });
   const entry = await collection.findOne({ _id });
@@ -264,7 +270,9 @@ export async function editDiary(input: unknown, profile: UserProfile) {
     );
     if (!train) throw new DisError(404, 'Vlak neexistuje.');
     const ownIndex = train.stops.findIndex(
-      (s) => stationKey(s.station) === stationKey(c.stationId),
+      (s) =>
+        stationKey(getStationDisplayName(s.station)) ===
+        stationKey(getStationDisplayName(c.stationId)),
     );
     const fromIndex = train.stops.findIndex(
       (s) => stationKey(s.station) === stationKey(c.cancellationFrom || ''),
@@ -290,7 +298,11 @@ export async function editDiary(input: unknown, profile: UserProfile) {
       if (
         reports.some((r) => {
           if (r.timetableId && r.timetableId !== train.$id) return false;
-          const i = train.stops.findIndex((s) => stationKey(s.station) === stationKey(r.stationId));
+          const i = train.stops.findIndex(
+            (s) =>
+              stationKey(getStationDisplayName(s.station)) ===
+              stationKey(getStationDisplayName(r.stationId)),
+          );
           return (i >= fromIndex && !!r.actualDeparture) || (i > fromIndex && !!r.actualArrival);
         })
       )

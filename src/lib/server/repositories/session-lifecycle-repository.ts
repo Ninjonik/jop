@@ -20,6 +20,7 @@ const sessionCollections = [
   'session_timetables',
   'session_clocks',
   'session_activity',
+  'passenger_board_revisions',
   'session_chat_messages',
   'edd_diary_entries',
 ];

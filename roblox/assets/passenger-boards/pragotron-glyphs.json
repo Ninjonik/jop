@@ -1,0 +1,625 @@
+{
+  "columns": 20,
+  "tileWidth": 48,
+  "tileHeight": 48,
+  "matrixRows": 12,
+  "lampPitch": 4,
+  "styleRows": 7,
+  "glyphs": {
+    "A": {
+      "index": 0,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "B": {
+      "index": 1,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "C": {
+      "index": 2,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "D": {
+      "index": 3,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "E": {
+      "index": 4,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "F": {
+      "index": 5,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "G": {
+      "index": 6,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "H": {
+      "index": 7,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "I": {
+      "index": 8,
+      "width": 4,
+      "italicWidth": 6
+    },
+    "J": {
+      "index": 9,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "K": {
+      "index": 10,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "L": {
+      "index": 11,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "M": {
+      "index": 12,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "N": {
+      "index": 13,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "O": {
+      "index": 14,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "P": {
+      "index": 15,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Q": {
+      "index": 16,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "R": {
+      "index": 17,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "S": {
+      "index": 18,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "T": {
+      "index": 19,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "U": {
+      "index": 20,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "V": {
+      "index": 21,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "W": {
+      "index": 22,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "X": {
+      "index": 23,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Y": {
+      "index": 24,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Z": {
+      "index": 25,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "0": {
+      "index": 26,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "1": {
+      "index": 27,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "2": {
+      "index": 28,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "3": {
+      "index": 29,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "4": {
+      "index": 30,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "5": {
+      "index": 31,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "6": {
+      "index": 32,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "7": {
+      "index": 33,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "8": {
+      "index": 34,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "9": {
+      "index": 35,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "a": {
+      "index": 36,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "b": {
+      "index": 37,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "c": {
+      "index": 38,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "d": {
+      "index": 39,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "e": {
+      "index": 40,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "f": {
+      "index": 41,
+      "width": 5,
+      "italicWidth": 7
+    },
+    "g": {
+      "index": 42,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "h": {
+      "index": 43,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "i": {
+      "index": 44,
+      "width": 2,
+      "italicWidth": 4
+    },
+    "j": {
+      "index": 45,
+      "width": 3,
+      "italicWidth": 5
+    },
+    "k": {
+      "index": 46,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "l": {
+      "index": 47,
+      "width": 3,
+      "italicWidth": 5
+    },
+    "m": {
+      "index": 48,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "n": {
+      "index": 49,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "o": {
+      "index": 50,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "p": {
+      "index": 51,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "q": {
+      "index": 52,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "r": {
+      "index": 53,
+      "width": 5,
+      "italicWidth": 7
+    },
+    "s": {
+      "index": 54,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "t": {
+      "index": 55,
+      "width": 5,
+      "italicWidth": 7
+    },
+    "u": {
+      "index": 56,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "v": {
+      "index": 57,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "w": {
+      "index": 58,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "x": {
+      "index": 59,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "y": {
+      "index": 60,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "z": {
+      "index": 61,
+      "width": 6,
+      "italicWidth": 8
+    },
+    " ": {
+      "index": 62,
+      "width": 4,
+      "italicWidth": 6
+    },
+    ":": {
+      "index": 63,
+      "width": 2,
+      "italicWidth": 4
+    },
+    ".": {
+      "index": 64,
+      "width": 2,
+      "italicWidth": 4
+    },
+    ",": {
+      "index": 65,
+      "width": 3,
+      "italicWidth": 5
+    },
+    "-": {
+      "index": 66,
+      "width": 4,
+      "italicWidth": 6
+    },
+    "–": {
+      "index": 67,
+      "width": 4,
+      "italicWidth": 6
+    },
+    "—": {
+      "index": 68,
+      "width": 4,
+      "italicWidth": 6
+    },
+    "/": {
+      "index": 69,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "?": {
+      "index": 70,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "!": {
+      "index": 71,
+      "width": 2,
+      "italicWidth": 4
+    },
+    "(": {
+      "index": 72,
+      "width": 4,
+      "italicWidth": 6
+    },
+    ")": {
+      "index": 73,
+      "width": 4,
+      "italicWidth": 6
+    },
+    "+": {
+      "index": 74,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "%": {
+      "index": 75,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "&": {
+      "index": 76,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "'": {
+      "index": 77,
+      "width": 2,
+      "italicWidth": 4
+    },
+    "\"": {
+      "index": 78,
+      "width": 4,
+      "italicWidth": 6
+    },
+    "=": {
+      "index": 79,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "°": {
+      "index": 80,
+      "width": 4,
+      "italicWidth": 6
+    },
+    "Á": {
+      "index": 81,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ä": {
+      "index": 82,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Č": {
+      "index": 83,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ď": {
+      "index": 84,
+      "width": 7,
+      "italicWidth": 9
+    },
+    "É": {
+      "index": 85,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Í": {
+      "index": 86,
+      "width": 4,
+      "italicWidth": 6
+    },
+    "Ĺ": {
+      "index": 87,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ľ": {
+      "index": 88,
+      "width": 7,
+      "italicWidth": 9
+    },
+    "Ň": {
+      "index": 89,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ó": {
+      "index": 90,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ô": {
+      "index": 91,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ö": {
+      "index": 92,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ŕ": {
+      "index": 93,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ř": {
+      "index": 94,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Š": {
+      "index": 95,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ť": {
+      "index": 96,
+      "width": 7,
+      "italicWidth": 9
+    },
+    "Ú": {
+      "index": 97,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ů": {
+      "index": 98,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ü": {
+      "index": 99,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ý": {
+      "index": 100,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "Ž": {
+      "index": 101,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "á": {
+      "index": 102,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ä": {
+      "index": 103,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "č": {
+      "index": 104,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ď": {
+      "index": 105,
+      "width": 7,
+      "italicWidth": 9
+    },
+    "é": {
+      "index": 106,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "í": {
+      "index": 107,
+      "width": 4,
+      "italicWidth": 6
+    },
+    "ĺ": {
+      "index": 108,
+      "width": 4,
+      "italicWidth": 6
+    },
+    "ľ": {
+      "index": 109,
+      "width": 4,
+      "italicWidth": 6
+    },
+    "ň": {
+      "index": 110,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ó": {
+      "index": 111,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ô": {
+      "index": 112,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ö": {
+      "index": 113,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ŕ": {
+      "index": 114,
+      "width": 5,
+      "italicWidth": 7
+    },
+    "ř": {
+      "index": 115,
+      "width": 5,
+      "italicWidth": 7
+    },
+    "š": {
+      "index": 116,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ť": {
+      "index": 117,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ú": {
+      "index": 118,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ů": {
+      "index": 119,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ü": {
+      "index": 120,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ý": {
+      "index": 121,
+      "width": 6,
+      "italicWidth": 8
+    },
+    "ž": {
+      "index": 122,
+      "width": 6,
+      "italicWidth": 8
+    }
+  }
+}

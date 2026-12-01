@@ -58,6 +58,7 @@ export function pathsForWrite(path: string) {
     shifts: 'shifts',
     documents: 'documents',
     edd: 'edd_records',
+    'train-cancellation': 'edd_diary_entries',
     radio: 'radio_messages',
     lines: 'railway_lines',
     'railway-network': 'railway_networks',

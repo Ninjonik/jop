@@ -10,7 +10,7 @@ import { mockRuntimeInterpreter } from './mock-roblox-port';
 import { robloxRuntimeInterpreter } from './roblox-open-cloud-port';
 
 export type RuntimeInvalidation = {
-  type: 'session:changed';
+  type: 'session:changed' | 'boards:changed';
   sessionId: string;
   issuedAt: string;
 };

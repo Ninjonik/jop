@@ -3,6 +3,22 @@ import path from 'path';
 
 const BRIDGE_SCRIPTS = [
   {
+    name: 'PassengerBoards',
+    className: 'ModuleScript',
+    fileName: 'PassengerBoards.lua',
+    directory: 'ServerScriptService/JopBridge',
+    parentService: 'ServerScriptService',
+    parentPath: ['JopBridge'],
+  },
+  {
+    name: 'JopPassengerBoardController',
+    className: 'LocalScript',
+    fileName: 'JopPassengerBoardController.client.lua',
+    directory: 'StarterPlayer/StarterPlayerScripts',
+    parentService: 'StarterPlayer',
+    parentPath: ['StarterPlayerScripts'],
+  },
+  {
     name: 'GsmRPresentation',
     className: 'ModuleScript',
     fileName: 'GsmRPresentation.lua',

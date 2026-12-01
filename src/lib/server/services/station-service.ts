@@ -5075,17 +5075,23 @@ export const stationService = {
         'Cancel or complete active station actions and routes before editing its layout.',
       );
     }
-    if (
-      Object.values(session.topology.lineblockLinks).some(
-        (link) => link.a.stationId === stationId || link.b.stationId === stationId,
-      )
-    ) {
-      throw new Error(
-        'Remove this station’s inter-station lineblock links before editing its layout.',
-      );
+    const nextLayout = serializeStationLayout(deserializeStationLayout(layout));
+    for (const link of Object.values(session.topology.lineblockLinks)) {
+      const endpoint =
+        link.a.stationId === stationId ? link.a : link.b.stationId === stationId ? link.b : null;
+      if (!endpoint) continue;
+      const piece = nextLayout.pieces[endpoint.pieceId];
+      const previousPiece = station.layout.pieces[endpoint.pieceId];
+      if (!piece || !isLineblockPieceType(piece.type) || piece.type !== previousPiece?.type) {
+        throw new Error(
+          'Disconnect the affected lineblock before removing it or changing its type.',
+        );
+      }
+      // Layout authoring must not reset consent at just one end of a live link.
+      piece.state.groups.lineblock = { ...previousPiece.state.groups.lineblock };
     }
 
-    station.layout = serializeStationLayout(deserializeStationLayout(layout));
+    station.layout = nextLayout;
     ensureStationRuntimeState(station);
     station.runtime.switchAlignments = {};
     station.runtime.activePrivolavaciaSignals = {};

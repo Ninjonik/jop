@@ -12,6 +12,7 @@ export async function pruneSessionArtifacts(onlySessionId?: string) {
     'session_timetables',
     'session_clocks',
     'session_activity',
+    'passenger_board_revisions',
   ].map((name) => db.collection(name));
   const sessionIds = onlySessionId
     ? new Set([onlySessionId])
@@ -33,13 +34,11 @@ export async function pruneSessionArtifacts(onlySessionId?: string) {
   }
   const now = Date.now();
   await Promise.all(
-    collections
-      .slice(0, 2)
-      .map((collection) =>
-        collection.deleteMany({
-          ...(onlySessionId ? { sessionId: onlySessionId } : {}),
-          expiresAt: { $lte: now },
-        }),
-      ),
+    collections.slice(0, 2).map((collection) =>
+      collection.deleteMany({
+        ...(onlySessionId ? { sessionId: onlySessionId } : {}),
+        expiresAt: { $lte: now },
+      }),
+    ),
   );
 }

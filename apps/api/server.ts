@@ -2,6 +2,7 @@
 import { allowedClientOrigin, handleCors } from '@/lib/server/cors';
 import { startDisReadRealtime } from '@/lib/server/dis/read-realtime';
 import { pruneExpiredRobloxSessions } from '@/lib/server/repositories/session-lifecycle-repository';
+import { startPassengerBoardUpdates } from '@/lib/server/roblox/passenger-boards';
 import { ROBLOX_SESSION_SWEEP_INTERVAL_MS } from '@/lib/server/roblox/session-liveness';
 import { flushSessionActivity, recordSessionActivity } from '@/lib/server/session-activity';
 import { createServer } from 'node:http';
@@ -100,6 +101,7 @@ async function start() {
   const { startChatRealtime } = await import('@/lib/server/dis/chat-realtime');
   const stopChat = await startChatRealtime(io.of('/chat') as unknown as ChatNamespace);
   const stopReadRealtime = await startDisReadRealtime(io.of('/dis-resources'), database);
+  const stopPassengerBoards = startPassengerBoardUpdates(database);
   let pruningSessions = false;
   const pruneSessions = async () => {
     if (pruningSessions || shuttingDown) return;
@@ -321,6 +323,7 @@ async function start() {
     clearInterval(sessionCleanupTimer);
     await stationChanges?.close();
     await stopChat();
+    await stopPassengerBoards();
     await stopReadRealtime();
     await new Promise<void>((resolve) => io.close(() => resolve()));
     await new Promise<void>((resolve) => {

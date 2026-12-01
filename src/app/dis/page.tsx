@@ -15,7 +15,11 @@ import {
 import { ResizablePanel } from '@/app/components/ui/ResizablePanel';
 import { disFetch } from '@/lib/dis/api-client';
 import type { StationClaim } from '@/lib/dis/claims';
-import { canUseWorkingMode, type WorkingMode } from '@/lib/dis/permissions';
+import {
+  canManageTrainCancellations,
+  canUseWorkingMode,
+  type WorkingMode,
+} from '@/lib/dis/permissions';
 import { DisReadVisibility } from '@/lib/dis/read-visibility';
 import { useEddOutbox } from '@/lib/dis/use-edd-outbox';
 import { useLeaseClock } from '@/lib/dis/use-lease-clock';
@@ -400,6 +404,7 @@ function DisPortalShell() {
       active={activeTab === 'edd' || activeTab === 'tpv'}
       stationId={current.stationId}
       writable={ownsStation && workingMode === 'dispatcher'}
+      canManageCancellations={canManageTrainCancellations(profile.role)}
     >
       <div className="dis-portal h-screen flex flex-col overflow-hidden bg-[var(--aero-bg)] text-[var(--aero-text)] text-xs">
         <AccountSettingsSync />

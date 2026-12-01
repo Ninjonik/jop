@@ -1251,3 +1251,28 @@ F1 dialing. F4 deregistration requires explicit Enter confirmation with
 F6/NULL cancellation. Confirmed backend transitions own success/call cues;
 polling never restarts a ringing loop. Sound provenance, provisional waveform
 fidelity and upload mappings are in `roblox/assets/gsm-r/README.md`.
+
+### Passenger information boards
+
+`src/lib/roblox/passenger-boards.ts` projects shared ordered timetable progress,
+operating calendars, EDD cancellations and conservative physical track locations.
+A Mongo change stream handles live source changes; website Appwrite GVD commits
+write `passenger_board_catalogue_changes` invalidations. Only changed projection
+hashes publish `boards:changed`. One-shot domain timers handle the next window,
+calendar or dwell-delay boundary; there is no periodic board scan/fetch loop.
+`passenger_board_revisions` persists the latest hash before publication. Existing
+bridge heartbeats include that revision to repair a lost hint without additional
+board requests when unchanged. Reconnect/startup resynchronizes live sessions.
+Roblox conditionally fetches authorized HTTPS board data on events/startup and
+replicates changed station presentation records. One client renderer preserves
+the authored GUI and runs clocks, flashing and direction cycling locally. Operator
+labels are fixed to ZSSK; audio is excluded. The transferable Kolárovo model includes
+boards, templates and runtime scripts, with preview restricted to the testing place.
+See `docs/PASSENGER-BOARDS.md` for installation, tests and display policy.
+
+Operations dispatchers and DIS administrators may cancel/restore a session train
+from its detail dialog without claiming a signalling station. This narrow
+management command reuses the EDD cancellation representation, revision/audit
+rules, uniqueness and completed-movement checks. All other EDD writes retain the
+live station-claim requirement. Cancelled trains remain visible in station-board
+lists and the existing timetable graph; platform departure displays exclude them.

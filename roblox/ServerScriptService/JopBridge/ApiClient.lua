@@ -132,4 +132,9 @@ function ApiClient:GsmR(sessionId, command)
 	return result
 end
 
+function ApiClient:PassengerBoards(sessionId, revision)
+	return self:_request("GET", "/api/roblox/sessions/" .. HttpService:UrlEncode(sessionId)
+		.. "/boards?revision=" .. HttpService:UrlEncode(revision or ""))
+end
+
 return ApiClient

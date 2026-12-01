@@ -38,3 +38,8 @@ export function canPublishAnnouncements(role: UserRole) {
     isDisAdministrator(role) || role === 'relations_manager' || role === 'operations_dispatcher'
   );
 }
+
+/** Shift management can cancel service without claiming a signalling station. */
+export function canManageTrainCancellations(role: UserRole | undefined) {
+  return isDisAdministrator(role) || role === 'operations_dispatcher';
+}

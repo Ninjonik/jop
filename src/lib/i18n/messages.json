@@ -2271,6 +2271,10 @@
     "Koľajisko nemožno upraviť pri skutočnom obsadení.",
     "Track layouts cannot be edited while physically occupied."
   ],
+  "Disconnect the affected lineblock before removing it or changing its type.": [
+    "Pred odstránením traťového súhlasu alebo zmenou jeho typu zrušte jeho prepojenie.",
+    "Disconnect the affected block instrument before removing it or changing its type."
+  ],
   "Cancel or complete active station actions and routes before editing its layout.": [
     "Pred úpravou koľajiska dokončite alebo zrušte aktívne úkony a cesty.",
     "Cancel or complete active operations and routes before editing the layout."

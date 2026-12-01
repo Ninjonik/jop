@@ -18,7 +18,15 @@ import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useLeaseClock } from '@/lib/dis/use-lease-clock';
 import { useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { GvdDialog } from './GvdDialog';
 import './train-workspace.css';
 export type TrafficSnapshot = {
@@ -41,6 +49,7 @@ const Context = createContext<{
   sessionId: string;
   stationId: string;
   writable: boolean;
+  canManageCancellations: boolean;
 }>({
   value: initial,
   date: '',
@@ -52,6 +61,7 @@ const Context = createContext<{
   sessionId: '',
   stationId: '',
   writable: false,
+  canManageCancellations: false,
 });
 export const useTrainWorkspace = () => useContext(Context);
 export function TrainWorkspace({
@@ -59,12 +69,14 @@ export function TrainWorkspace({
   active,
   stationId = '',
   writable = false,
+  canManageCancellations = false,
   children,
 }: {
   sessionId: string;
   active: boolean;
   stationId?: string;
   writable?: boolean;
+  canManageCancellations?: boolean;
   children: ReactNode;
 }) {
   const [selection, setSelection] = useState<{ number: string; train?: Timetable }>({ number: '' });
@@ -116,6 +128,7 @@ export function TrainWorkspace({
       sessionId,
       stationId,
       writable,
+      canManageCancellations,
     }),
     [
       current,
@@ -128,6 +141,7 @@ export function TrainWorkspace({
       sessionId,
       stationId,
       writable,
+      canManageCancellations,
       openTrain,
     ],
   );
@@ -155,8 +169,17 @@ function TrainOverview({
   fallback?: Timetable;
 }) {
   const t = useTranslation();
-  const { value, minute, error, stationId, sessionId, writable, refresh, applyRecord } =
-    useTrainWorkspace();
+  const {
+    value,
+    minute,
+    error,
+    stationId,
+    sessionId,
+    writable,
+    canManageCancellations,
+    refresh,
+    applyRecord,
+  } = useTrainWorkspace();
   const { value: network } = useDisResource<NetworkSnapshot | null>(
     value.placeId
       ? '/api/dis/railway-network?' + new URLSearchParams({ placeId: value.placeId })
@@ -165,6 +188,7 @@ function TrainOverview({
     60000,
   );
   const [cancelling, setCancelling] = useState(false);
+  const cancellationLock = useRef(false);
   const [cancelFrom, setCancelFrom] = useState('');
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState('');
@@ -176,11 +200,18 @@ function TrainOverview({
   const last = lastReportedStop(progress);
   const overview = train ? trainOverviewPoints(train, network?.network) : [];
   const own = progress.find((stop) => stop.station === stationId)?.record;
+  const cancellationRecord = value.records.find(
+    (record) =>
+      (record.timetableId === train?.$id ||
+        (!record.timetableId && record.trainNumber === train?.trainNumber)) &&
+      record.cancellation,
+  );
+  const canCancel = canManageCancellations || (writable && !!own);
   const ownIndex = progress.findIndex((stop) => stop.station === stationId);
   const cancellation = train ? trainCancellation(train, value.records) : null;
   const cancellationOptions = progress.filter(
     (stop) =>
-      stop.index >= ownIndex &&
+      stop.index >= (canManageCancellations ? 0 : ownIndex) &&
       stop.index < progress.length - 1 &&
       !progress.some(
         (later) =>
@@ -192,29 +223,47 @@ function TrainOverview({
     ? cancelFrom
     : cancellationOptions[0]?.station || '';
   async function cancelTrain(restore = false) {
-    if (!own || cancelling) return;
+    if (!train || !canCancel || cancellationLock.current) return;
+    cancellationLock.current = true;
     setCancelling(true);
     setCancelError('');
     try {
-      const result = await disFetch<{ record: EddEntry }>('/api/dis/edd', {
-        method: 'POST',
-        body: JSON.stringify({
-          command: 'edit',
-          sessionId,
-          stationId,
-          id: own.$id,
-          expectedRevision: own.revision,
-          action: restore ? 'restore-route' : 'cancel-route',
-          cancellationFrom: selectedCancellationPoint,
-          reason: cancelReason,
-        }),
-      });
+      const result = await disFetch<{ record: EddEntry }>(
+        canManageCancellations ? '/api/dis/train-cancellation' : '/api/dis/edd',
+        {
+          method: 'POST',
+          body: JSON.stringify(
+            canManageCancellations
+              ? {
+                  sessionId,
+                  timetableId: train.$id,
+                  fromStation: restore ? cancellation!.fromStation : selectedCancellationPoint,
+                  reason: cancelReason,
+                  restore,
+                  expectedRevision: cancellationRecord?.revision,
+                }
+              : {
+                  command: 'edit',
+                  sessionId,
+                  stationId,
+                  id: own!.$id,
+                  expectedRevision: own!.revision,
+                  action: restore ? 'restore-route' : 'cancel-route',
+                  cancellationFrom: selectedCancellationPoint,
+                  reason: cancelReason,
+                },
+          ),
+        },
+      );
       applyRecord(result.record);
-      void refresh();
+      void refresh().catch((error) =>
+        setCancelError(error instanceof Error ? error.message : String(error)),
+      );
       setCancelReason('');
     } catch (error) {
       setCancelError(error instanceof Error ? error.message : String(error));
     } finally {
+      cancellationLock.current = false;
       setCancelling(false);
     }
   }
@@ -419,7 +468,7 @@ function TrainOverview({
                 {cancellation.reason}
               </p>
             )}
-            {writable && own && ownIndex >= 0 && (
+            {canCancel && (
               <details className="train-cancellation">
                 <summary>{t('Zrušenie vlaku v relácii')}</summary>
                 <p>
@@ -430,7 +479,7 @@ function TrainOverview({
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void cancelTrain(!!own.cancellation);
+                    void cancelTrain(!!cancellation);
                   }}
                 >
                   {!cancellation && (
@@ -461,10 +510,13 @@ function TrainOverview({
                   <button
                     className="aero-btn"
                     disabled={
-                      cancelling || !cancelReason.trim() || (!!cancellation && !own.cancellation)
+                      cancelling ||
+                      (!cancellation && !selectedCancellationPoint) ||
+                      !cancelReason.trim() ||
+                      (!!cancellation && !canManageCancellations && !own?.cancellation)
                     }
                   >
-                    {t(own.cancellation ? 'Obnoviť vlak' : 'Zrušiť vlak')}
+                    {t(cancellation ? 'Obnoviť vlak' : 'Zrušiť vlak')}
                   </button>
                 </form>
                 <ActionFeedback message={t(cancelError)} error />
