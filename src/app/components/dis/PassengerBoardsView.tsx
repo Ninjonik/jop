@@ -16,7 +16,6 @@ import { useId, useRef, useState } from 'react';
 import { AeroIcon } from '../ui/AeroIcon';
 import { ActionFeedback } from '../ui/DispatcherFeedback';
 import { WorkspacePage } from '../ui/WorkspacePage';
-import { DisClock } from './DisClock';
 import { GvdDialog } from './GvdDialog';
 
 type FieldChange = BoardFieldOverride & {
@@ -79,7 +78,6 @@ export function PassengerBoardsView({
       title={t('Informovanie cestujúcich')}
       icon="table"
       scroll={false}
-      toolbar={<DisClock sessionId={sessionId} />}
     >
       <PassengerBoardsPanel
         view={resource.value}

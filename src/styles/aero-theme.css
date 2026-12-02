@@ -64,7 +64,7 @@
 .passenger-control-grid tbody tr:nth-child(even) td {
   background: var(--grid-row-alt);
 }
-.passenger-control-grid tr[data-selected] td {
+.passenger-control-grid tbody tr[data-selected] td {
   background: linear-gradient(var(--grid-row-selected-top), var(--grid-row-selected-bottom));
   color: var(--grid-row-selected-text);
 }
