@@ -9,22 +9,49 @@ import { GvdDialog } from './GvdDialog';
 
 export function DisClock({
   sessionId = '',
+}: {
+  sessionId?: string;
+}) {
+  const t = useTranslation();
+  const locale = useLocaleTag();
+  const { clock, now, error } = useSessionClock(sessionId);
+  const offset = clock?.offsetMinutes || 0;
+  const shown = operatingClockParts(offset, now);
+  const unavailable = !!sessionId && !clock;
+  const date = new Date(shown.date + 'T12:00:00Z').toLocaleDateString(locale, { timeZone: 'UTC' });
+
+  return (
+    <div
+      className="dis-operating-clock"
+      title={t(error || (sessionId ? 'Prevádzkový čas relácie' : 'Reálny čas – Bratislava'))}
+    >
+      <time dateTime={unavailable ? undefined : shown.date + 'T' + shown.time}>
+        {unavailable ? '—:—:—' : shown.time}
+      </time>
+      <small>
+        {unavailable ? '—' : date}
+        {offset ? ` · ${offset > 0 ? '+' : ''}${offset / 60} h` : ''}
+      </small>
+      <ActionFeedback message={error ? t('Čas sa nepodarilo overiť.') : null} error />
+    </div>
+  );
+}
+
+export function DisClockOffsetButton({
+  sessionId = '',
   canManage = false,
 }: {
   sessionId?: string;
   canManage?: boolean;
 }) {
   const t = useTranslation();
-  const locale = useLocaleTag();
-  const { clock, now, error, refresh } = useSessionClock(sessionId);
+  const { clock, refresh } = useSessionClock(sessionId);
   const [open, setOpen] = useState(false);
   const [hours, setHours] = useState(0);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const offset = clock?.offsetMinutes || 0;
-  const shown = operatingClockParts(offset, now);
   const unavailable = !!sessionId && !clock;
-  const date = new Date(shown.date + 'T12:00:00Z').toLocaleDateString(locale, { timeZone: 'UTC' });
   async function save(value: number) {
     if (busy) return;
     setFailure('');
@@ -42,34 +69,20 @@ export function DisClock({
       setBusy(false);
     }
   }
+  if (!sessionId || !canManage) return null;
   return (
     <>
-      <div
-        className="dis-operating-clock"
-        title={t(error || (sessionId ? 'Prevádzkový čas relácie' : 'Reálny čas – Bratislava'))}
+      <button
+        className="aero-btn"
+        disabled={unavailable}
+        onClick={() => {
+          setHours(offset / 60);
+          setFailure('');
+          setOpen(true);
+        }}
       >
-        <time dateTime={unavailable ? undefined : shown.date + 'T' + shown.time}>
-          {unavailable ? '—:—:—' : shown.time}
-        </time>
-        <small>
-          {unavailable ? '—' : date}
-          {offset ? ` · ${offset > 0 ? '+' : ''}${offset / 60} h` : ''}
-        </small>
-        {sessionId && canManage && (
-          <button
-            className="aero-btn"
-            disabled={unavailable}
-            onClick={() => {
-              setHours(offset / 60);
-              setFailure('');
-              setOpen(true);
-            }}
-          >
-            {t('Posun času')}
-          </button>
-        )}
-        <ActionFeedback message={error ? t('Čas sa nepodarilo overiť.') : null} error />
-      </div>
+        {t('Posun času')}
+      </button>
       {open && (
         <GvdDialog
           title={t('Prevádzkový čas relácie')}

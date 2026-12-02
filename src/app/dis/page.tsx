@@ -2,7 +2,7 @@
 import { AccountSettingsSync } from '@/app/components/dis/AccountSettingsSync';
 import { AudioPermissions } from '@/app/components/dis/AudioPermissions';
 import { DesktopDownloads } from '@/app/components/dis/DesktopDownloads';
-import { DisClock } from '@/app/components/dis/DisClock';
+import { DisClock, DisClockOffsetButton } from '@/app/components/dis/DisClock';
 import { EddMessageComposer } from '@/app/components/dis/EddMessageComposer';
 import { SettingsView } from '@/app/components/dis/SettingsView';
 import { StationSelectionView } from '@/app/components/dis/StationSelectionView';
@@ -34,6 +34,7 @@ import { JopEmbeddedView } from '@/app/components/dis/JopEmbeddedView';
 import { ModuleArrowNavigation } from '@/app/components/dis/ModuleArrowNavigation';
 import { NetworkPreparationView } from '@/app/components/dis/NetworkPreparationView';
 import { PassengerBoardsView } from '@/app/components/dis/PassengerBoardsView';
+import { DisModuleButtons, isGeneralDisModule } from '@/app/components/dis/DisModuleButtons';
 import { RecoveryView } from '@/app/components/dis/RecoveryView';
 import { SessionChatView } from '@/app/components/dis/SessionChatView';
 import { SessionControlView } from '@/app/components/dis/SessionControlView';
@@ -434,12 +435,7 @@ function DisPortalShell() {
             )
             .sort(
               (a, b) =>
-                Number(
-                  ['settings', 'shifts', 'staff', 'docs', 'gvd', 'preparation'].includes(a.id),
-                ) -
-                Number(
-                  ['settings', 'shifts', 'staff', 'docs', 'gvd', 'preparation'].includes(b.id),
-                ),
+                Number(isGeneralDisModule(a.id)) - Number(isGeneralDisModule(b.id)),
             )
             .map((item) => item.id)}
           active={activeTab}
@@ -454,7 +450,7 @@ function DisPortalShell() {
           <span className="ml-auto">
             {profile.name} ({profile.callsign})
           </span>
-          <DisClock sessionId={current.sessionId} canManage={canManageStaff} />
+          <DisClock sessionId={current.sessionId} />
         </div>
         <nav hidden={!workingMode} className="menubar flex-wrap" aria-label={t('Moduly DIS')}>
           <button className="menu-btn" onClick={() => setWorkingMode(null)}>
@@ -462,38 +458,9 @@ function DisPortalShell() {
             {t('Zmeniť pracovnú pozíciu')}
           </button>
           <span className="menu-group-label">{t('Relácia')}</span>
-          {tabs
-            .filter((item) => item.visible !== false)
-            .filter((item) =>
-              ['sessions', 'driver', 'runtime', 'edd', 'tpv', 'mock', 'recovery'].includes(item.id),
-            )
-            .map((item) => (
-              <button
-                key={item.id}
-                className={`menu-btn ${activeTab === item.id && !tool ? 'font-bold underline' : ''}`}
-                disabled={!selectedPlace}
-                onClick={() => openTab(item.id)}
-              >
-                <AeroIcon name={tabIcons[item.id]} /> {t(item.title)}
-              </button>
-            ))}
+          <DisModuleButtons tabs={tabs.map(item => ({...item, icon: tabIcons[item.id]}))} general={false} activeTab={activeTab} hasPlace={!!selectedPlace} toolOpen={!!tool} onSelect={openTab} />
           <span className="menu-group-label">{t('Všeobecné')}</span>
-          {tabs
-            .filter(
-              (item) =>
-                item.visible !== false &&
-                ['settings', 'shifts', 'staff', 'docs', 'gvd', 'preparation'].includes(item.id),
-            )
-            .map((item) => (
-              <button
-                key={item.id}
-                className={`menu-btn ${activeTab === item.id && !tool ? 'font-bold underline' : ''}`}
-                disabled={!['preparation', 'settings'].includes(item.id) && !selectedPlace}
-                onClick={() => openTab(item.id)}
-              >
-                <AeroIcon name={tabIcons[item.id]} /> {t(item.title)}
-              </button>
-            ))}
+          <DisModuleButtons tabs={tabs.map(item => ({...item, icon: tabIcons[item.id]}))} general activeTab={activeTab} hasPlace={!!selectedPlace} toolOpen={!!tool} onSelect={openTab} />
           <div className="ml-auto flex gap-2">
             <LanguageSelector />
             <DesktopDownloads />
@@ -507,6 +474,10 @@ function DisPortalShell() {
               <AeroIcon name={dark ? 'sun' : 'moon'} />
               {dark ? t('Svetlý motív') : t('Tmavý motív')}
             </button>
+            <DisClockOffsetButton
+              sessionId={current.sessionId}
+              canManage={canManageStaff && workingMode === 'admin'}
+            />
             <button className="aero-btn" onClick={logout}>
               <AeroIcon name="logout" /> {t('Odhlásiť')}{' '}
             </button>
