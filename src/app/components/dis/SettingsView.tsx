@@ -8,6 +8,7 @@ import {
 } from '@/lib/dis/browser-settings';
 import { useTranslation } from '@/lib/i18n/client';
 import { useEffect, useRef, useState } from 'react';
+import { approachSoundPath, playApproachAudio } from './approach-audio';
 import { VoiceLevelMeter } from './VoiceLevelMeter';
 
 export function SettingsView() {
@@ -149,6 +150,24 @@ export function SettingsView() {
           />
           {Math.round(settings.approachVolume * 100)} %
         </label>
+        <button
+          className="aero-btn"
+          disabled={settings.approachVolume <= 0}
+          onClick={() => {
+            sound.current?.pause();
+            const test = new Audio(approachSoundPath);
+            sound.current = test;
+            void playApproachAudio(test)
+              .then(() => setNotice('Skúšobná predhláška sa prehráva.'))
+              .catch(() =>
+                setNotice(
+                  'Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť, výstup a povolenie zvuku.',
+                ),
+              );
+          }}
+        >
+          {t('Vyskúšať predhlášku')}
+        </button>
         {(['microphone', 'speaker'] as const).map((kind) => (
           <label key={kind} className="flex flex-wrap items-center gap-2">
             {t(kind === 'microphone' ? 'Mikrofón' : 'Reproduktory')}

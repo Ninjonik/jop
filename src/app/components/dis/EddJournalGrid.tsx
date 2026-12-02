@@ -488,11 +488,22 @@ export function EddJournalGrid({
                                 ? t('Potvrdené')
                                 : field === 'stationTrack' && !value && record.track
                                   ? t('Plánovaná koľaj') + ': ' + record.track
-                                  : field === 'movement'
-                                    ? t('Plán') + ': ' + eddClock(plan)
-                                    : t(
-                                        'Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie.',
+                                  : field === 'acceptedAt' &&
+                                      record.blockWorking?.[side] &&
+                                      record.blockWorking[side] !== 'telephone'
+                                    ? t(
+                                        'Prijatie sa nevytvára z traťového súhlasu. Odhlášku zaznamená potvrdené uvoľnenie TZZ.',
                                       )
+                                    : field === 'clearanceAt' &&
+                                        record.journal?.[side]?.clearanceAt?.source.startsWith(
+                                          'block:',
+                                        )
+                                      ? t('Odhláška zo zabezpečovacieho zariadenia')
+                                      : field === 'movement'
+                                        ? t('Plán') + ': ' + eddClock(plan)
+                                        : t(
+                                            'Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie.',
+                                          )
                             }
                             onClick={() => begin(record, side, field)}
                             onKeyDown={(e) => keyDown(e, record, side, field)}

@@ -515,6 +515,61 @@ async function main() {
     assert.equal(unknown[0].journalStandalone, true);
     assert.equal(unknown[0].schedArrival, '');
     assert.equal(unknown[0].actualDeparture, '');
+    // A linked TZZ must not be bypassed by an unmarked chat acceptance/clearance.
+    await mongo.collection('sessions').updateOne({ _id: sessionId } as never, {
+      $set: {
+        'topology.lineblockLinks.qa': {
+          id: 'qa',
+          sessionId,
+          a: { stationId, pieceId: 'unmapped' },
+          b: { stationId: 'vesele', pieceId: 'unmapped' },
+          defaultFlow: 'neutral',
+          createdAt: new Date().toISOString(),
+        },
+      },
+    });
+    await assert.rejects(sendDiaryMessage({ ...offer, requestId: randomUUID() }, a), /TZZ/);
+    await assert.rejects(
+      sendDiaryMessage({ ...offer, requestId: randomUUID(), telephoneWorking: true, text: '' }, a),
+      /dôvod/,
+    );
+    const telephone = (
+      await sendDiaryMessage(
+        {
+          ...offer,
+          requestId: randomUUID(),
+          telephoneWorking: true,
+          text: 'Skúška telefonického dorozumievania',
+        },
+        a,
+      )
+    ).message;
+    const accepted = (
+      await sendDiaryMessage(
+        {
+          ...offer,
+          requestId: randomUUID(),
+          stationId: 'vesele',
+          toStation: stationId,
+          kind: 'accept',
+          replyToId: telephone.id,
+        },
+        b,
+      )
+    ).message;
+    assert.equal(accepted.telephoneWorking, true);
+    const [phoneSeed] = await projectDiary([
+      { ...legacy, $id: 'telephone-fixture', trainNumber: offer.trainNumber },
+    ]);
+    const phone = await projectJournalAnnouncements(
+      [{ ...phoneSeed, blockWorking: { departure: 'unknown' } }],
+      [accepted],
+      sessionId,
+      stationId,
+    );
+    assert.equal(phone[0].journal?.departure?.acceptedAt?.value, accepted.sentOperatingTime);
+    assert.equal(phone[0].journal?.departure?.acceptedAt?.date, accepted.sentOperatingDate);
+    assert.match(phone[0].journal?.departure?.acceptedAt?.source || '', /^telephone:/);
     console.log(
       'PASS: isolated EDD persistence, concurrent edits, midnight, corrections, offset preservation, idempotent messages, ownership, receipt vs acknowledgment, reply race and odhlaska prerequisites.',
     );

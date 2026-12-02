@@ -2182,7 +2182,7 @@ export function firstDepartureSection(station: StationDocument, route: ActiveTra
   );
   if (signal < 0) return null;
   const boundary = route.path.findLastIndex((step) =>
-    ['entrySignal', 'entrySignalNoOcp'].includes(station.layout.pieces[step.pieceId]?.type),
+    ['entrySignal', 'entrySignalNoOcp', 'premainSignal', 'premainSignalNoOcp'].includes(station.layout.pieces[step.pieceId]?.type),
   );
   return (
     route.path

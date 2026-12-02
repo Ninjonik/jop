@@ -41,9 +41,11 @@ export function SessionChatView({
   onRetryPreset,
   onConfirmPreset,
   onSendPreset,
+  operatingMessages,
 }: {
   sessionId: string;
   stationId: string;
+  operatingMessages?: import('react').ReactNode;
   driverTrain?: DriverTrain | null;
   contactToOpen?: { stationId: string; request: number };
   onEddReply?: (reply: EddReply) => void;
@@ -665,6 +667,7 @@ export function SessionChatView({
               ))
             )}
           </div>
+          {operatingMessages}
           <form className="flex gap-2 flex-wrap" onSubmit={send}>
             {profile && canPublishAnnouncements(profile.role) && recipient?.kind === 'session' && (
               <select

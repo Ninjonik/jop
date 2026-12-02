@@ -6,6 +6,7 @@ import { getPremainAspect } from '@/lib/station/signal-aspects';
 import { randomUUID } from 'crypto';
 import { sessionClockSnapshot } from '../dis/session-clock';
 import { loadSessionStationIds } from '../dis/session-stations';
+import { gsmRRepository } from '../repositories/gsm-r-repository';
 import { refreshPhysicalTrainLabels } from '../roblox/physical-trains';
 
 import { stateGroups, tiles } from '@/app/data/tiles';
@@ -546,6 +547,7 @@ function ensureStationRuntimeState(station: StationDocument) {
     activeTrainRoutes: existingRuntime.activeTrainRoutes ?? {},
     switchAlignments: existingRuntime.switchAlignments ?? {},
     physicalTrainLabels: existingRuntime.physicalTrainLabels ?? {},
+    approachBellTokens: existingRuntime.approachBellTokens ?? {},
   };
 
   Object.entries(station.runtime.switchAlignments).forEach(([pieceId, alignment]) => {
@@ -2347,6 +2349,70 @@ function getLinkedLineblock(station: StationDocument, session: SessionDocument, 
   };
 }
 
+/** Persist the equipment's completed release, never an EDD arrival or direction consent. */
+async function recordBlockClearance(
+  session: SessionDocument,
+  linkId: string,
+  method: 'rpb' | 'ah',
+  mockTrain?: MockTrain,
+) {
+  const transit = mockTrain?.lineblockTransit;
+  const pending =
+    session.runtime.blockTrains?.[linkId] ||
+    (mockTrain && transit
+      ? {
+          trainNumber: mockTrain.number,
+          fromStation: transit.fromStationId,
+          toStation: transit.toStationId,
+          enteredAt: mockTrain.updatedAt,
+        }
+      : undefined);
+  if (!pending) return; // A block without train identity cannot safely populate a particular diary row.
+  if (session.interpreter.kind === 'roblox') {
+    pending.releaseMethod = method;
+    const link = session.topology.lineblockLinks[linkId];
+    if (!link) return;
+    const boards = await Promise.all(
+      [link.a, link.b].map((e) =>
+        stationRepository.findBySessionAndStationId(session._id, e.stationId),
+      ),
+    );
+    if (
+      boards.some(
+        (board, i) =>
+          !board ||
+          isLineblockAdjacentSectionOccupied(
+            board,
+            session,
+            i === 0 ? link.a.pieceId : link.b.pieceId,
+          ) !== false,
+      )
+    )
+      return;
+    const receiving = boards.find((b) => b?.stationId === pending.toStation);
+    const endpoint = link.a.stationId === pending.toStation ? link.a : link.b;
+    const premain =
+      receiving?.runtime.lineblockPremainLinks[endpoint.pieceId]?.premainSignalPieceId;
+    const entry = receiving && premain ? getEntrySignalPieceIdForPremain(receiving, premain) : null;
+    const observed = Object.values(session.runtime.physicalOccupations).filter(
+      (o) => o.stationId === pending.toStation && o.pieceId === entry,
+    );
+    if (!entry || !observed.length || observed.some((o) => o.occupied)) return;
+  }
+  const clock = await sessionClockSnapshot(session._id);
+  const event = {
+    ...pending,
+    id: randomUUID(),
+    linkId,
+    method,
+    at: nowIso(),
+    date: clock.date,
+    time: clock.time.slice(0, 5),
+  };
+  session.runtime.blockClearances = [...(session.runtime.blockClearances || []), event].slice(-512);
+  if (session.runtime.blockTrains) delete session.runtime.blockTrains[linkId];
+}
+
 function validateLineblockActionStates(
   actionType: LineblockActionType,
   localState: string,
@@ -3396,7 +3462,7 @@ function applyRouteProgressFromMockSensors(
   });
 }
 
-function updateLineblockArrivalEligibility(
+async function updateLineblockArrivalEligibility(
   session: SessionDocument,
   train: MockTrain,
   stations: Map<string, StationDocument>,
@@ -3457,6 +3523,7 @@ function updateLineblockArrivalEligibility(
       remoteEndpoint &&
       remoteStation
     ) {
+      await recordBlockClearance(session, transit.linkId, 'ah', train);
       setLineblockVisualState(receivingStation, transit.receivingLineblockPieceId, 'receivingFree');
       setLineblockVisualState(remoteStation, remoteEndpoint.pieceId, 'sendingFree');
       train.lineblockTransit = null;
@@ -3744,7 +3811,7 @@ async function advanceTrainMovement(sessionId: string, trainId: string) {
     }
 
     movement.nextStepIndex += 1;
-    updateLineblockArrivalEligibility(session, train, stations);
+    await updateLineblockArrivalEligibility(session, train, stations);
     train.updatedAt = nowIso();
     if (movement.nextStepIndex >= movement.steps.length) {
       train.status = 'idle';
@@ -4146,6 +4213,25 @@ export const stationService = {
           )
             continue;
           ensureStationRuntimeState(remote);
+          const sensorIds = new Set((input.vehicles || []).map((v) => v.sensorId));
+          const bindings = (await gsmRRepository.list(sessionId))
+            .filter((v) => sensorIds.has(v.sensorId) && v.binding)
+            .map((v) => v.binding!);
+          const identities = new Map(
+            bindings.map((b) => [b.trainNumber + ':' + (b.timetableId || ''), b]),
+          );
+          session.runtime.blockTrains ??= {};
+          delete session.runtime.blockTrains[linked.link.id];
+          if (identities.size === 1) {
+            const identity = [...identities.values()][0];
+            session.runtime.blockTrains[linked.link.id] = {
+              trainNumber: identity.trainNumber,
+              timetableId: identity.timetableId,
+              fromStation: stationId,
+              toStation: remote.stationId,
+              enteredAt: nowIso(),
+            };
+          }
           remote.runtime.approachBellTokens = {
             ...remote.runtime.approachBellTokens,
             [linked.remote.pieceId]: input.eventId,
@@ -4179,6 +4265,7 @@ export const stationService = {
           continue;
         }
         ensureStationRuntimeState(remoteStation);
+        await recordBlockClearance(session, arrivalLink.link.id, 'ah');
         setLineblockVisualState(station, arrivalLink.localPieceId, 'receivingFree');
         setLineblockVisualState(remoteStation, arrivalLink.remote.pieceId, 'sendingFree');
         session.runtime.lineblocks[arrivalLink.link.id] = {
@@ -4204,6 +4291,12 @@ export const stationService = {
         );
       }
 
+      if (!input.occupied) {
+        for (const [linkId, pending] of Object.entries(session.runtime.blockTrains || {})) {
+          if (pending.releaseMethod && [pending.fromStation, pending.toStation].includes(stationId))
+            await recordBlockClearance(session, linkId, pending.releaseMethod);
+        }
+      }
       applyRuntimeStateWithTrainOccupations(station, session);
       bumpRevision(station);
       await sessionRepository.save(session);
@@ -5390,6 +5483,18 @@ export const stationService = {
       applySessionTrainOccupations(localStation, session);
       applySessionTrainOccupations(remoteStation, session);
       if (command.type === 'lineblock:mark-arrived') {
+        if (
+          getLineblockVisualState(localStation, command.payload.pieceId) === 'receivingFree' &&
+          getLineblockVisualState(remoteStation, linked.remote.pieceId) === 'sendingFree'
+        ) {
+          const mock = session.runtime.lineblocks[linked.link.id]?.trainId;
+          await recordBlockClearance(
+            session,
+            linked.link.id,
+            'rpb',
+            mock ? session.runtime.trains[mock] : undefined,
+          );
+        }
         const trainId = session.runtime.lineblocks[linked.link.id]?.trainId;
         if (trainId && session.runtime.trains[trainId]) {
           session.runtime.trains[trainId].lineblockTransit = null;

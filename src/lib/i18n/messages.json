@@ -3715,5 +3715,18 @@
 "Legenda TPV": ["Legenda TPV","TPV legend"],
 "Plná čiara: potvrdený pohyb. Tečkovaná: odhad. Červená: zrušená časť trasy. Odhad nie je údaj snímača ani povolenie na jazdu.": ["Plná čiara: potvrdený pohyb. Tečkovaná: odhad. Červená: zrušená časť trasy. Odhad nie je údaj snímača ani povolenie na jazdu.","Solid: confirmed movement. Dotted: estimate. Red: cancelled route section. An estimate is neither a sensor position nor permission to move."],
 "Zrušený vlak": ["Zrušený vlak","Cancelled train"],
-  "Medzi zvolenými bodmi neexistuje spojenie.": ["Medzi zvolenými bodmi neexistuje spojenie.","There is no connection between the selected points."]
+  "Medzi zvolenými bodmi neexistuje spojenie.": ["Medzi zvolenými bodmi neexistuje spojenie.","There is no connection between the selected points."],
+  "Zvuk je stíšený alebo zablokovaný.": ["Zvuk je stíšený alebo zablokovaný.","Sound is muted or blocked."],
+  "Prehrať zvuk": ["Prehrať zvuk","Play sound"],
+  "Vyskúšať predhlášku": ["Vyskúšať predhlášku","Test approach bell"],
+  "Predhláška je stíšená v nastaveniach.": ["Predhláška je stíšená v nastaveniach.","The approach bell is muted in Settings."],
+  "Skúšobná predhláška sa prehráva.": ["Skúšobná predhláška sa prehráva.","The approach bell test is playing."],
+  "Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť, výstup a povolenie zvuku.": ["Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť, výstup a povolenie zvuku.","Sound could not play. Check volume, output device and browser sound permission."],
+  "Prijatie sa nevytvára z traťového súhlasu. Odhlášku zaznamená potvrdené uvoľnenie TZZ.": ["Prijatie sa nevytvára z traťového súhlasu. Odhlášku zaznamená potvrdené uvoľnenie TZZ.","Directional block consent is not acceptance of an individual train. Confirmed block release records clearance."],
+  "Odhláška zo zabezpečovacieho zariadenia": ["Odhláška zo zabezpečovacieho zariadenia","Clearance from the block equipment"],
+  "Telefonické dorozumievanie (mimoriadny postup)": ["Telefonické dorozumievanie (mimoriadny postup)","Telephone working (exceptional procedure)"],
+  "Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.": ["Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.","Use the block equipment in normal working. Explicitly identify a telephone exchange."],
+  "Uveďte dôvod telefonického dorozumievania.": ["Uveďte dôvod telefonického dorozumievania.","Enter the reason for telephone working."],
+  "Prijatie je čas výslovného prijatia pri telefonickej výmene. Traťový súhlas nie je prijatím konkrétneho vlaku. Pri normálnom TZZ sa prijatie automaticky nevymýšľa.": ["Prijatie je čas výslovného prijatia pri telefonickej výmene. Traťový súhlas nie je prijatím konkrétneho vlaku. Pri normálnom TZZ sa prijatie automaticky nevymýšľa.","Acceptance records an explicit acceptance during a telephone exchange. Directional block consent does not accept an individual train. Normal block working does not invent an acceptance."],
+  "RPB: po vykonanom uvoľnení zariadenia na pulte. AH: po automatickom uvoľnení. Telefonicky: výslovná správa s potvrdením úplného uvoľnenia oddielu. Samotný príchod vlaku nestačí.": ["RPB: po vykonanom uvoľnení zariadenia na pulte. AH: po automatickom uvoľnení. Telefonicky: výslovná správa s potvrdením úplného uvoľnenia oddielu. Samotný príchod vlaku nestačí.","RPB: after the completed block-release action on the panel. AH: after automatic release. Telephone working: an explicit report confirming that the whole train has cleared the section. Arrival alone is insufficient."]
 }

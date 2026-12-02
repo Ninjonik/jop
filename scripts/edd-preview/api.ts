@@ -15,6 +15,7 @@ import {
   type EddEntry,
   type EddMessage,
 } from '@/lib/dis/edd';
+import type { BlockMethod } from '@/lib/dis/edd-block';
 import { canEditJournalColumn, journalMessageUpdates } from '@/lib/dis/edd-journal';
 import { seedRailwayNetwork } from '@/lib/dis/railway-network';
 import { invalidateDisReads } from '@/lib/dis/read-cache';
@@ -180,6 +181,7 @@ export function simulateFailure() {
 }
 const sampleStart = operatingClockParts();
 let gameClock: GameClockSettings = { ...defaultGameClock };
+let blockMode: BlockMethod = 'rpb';
 let offsetMinutes =
   15 * 60 +
   15 -
@@ -254,7 +256,9 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     return structuredClone({
       canWrite: true,
       operator: stationId === 'kolarovo' ? 'Novák' : 'Kováč',
-      records: rows.filter((r) => r.stationId === stationId),
+      records: rows
+        .filter((r) => r.stationId === stationId)
+        .map((r) => ({ ...r, blockWorking: { arrival: blockMode, departure: blockMode } })),
       messages: messages
         .filter((m) => m.fromStation === stationId || m.toStation === stationId)
         .slice()
@@ -264,6 +268,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
           stationId: stationId === 'kolarovo' ? 'vesele' : 'kolarovo',
           name: stationId === 'kolarovo' ? 'Veselé' : 'Kolárovo',
           neighbour: true,
+          blockMethod: blockMode,
         },
       ],
     } satisfies EddSnapshot) as T;
@@ -391,6 +396,18 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     });
     r.revision++;
   } else if (c.command === 'send') {
+    const source = messages.find((m) => m.id === c.replyToId);
+    if (
+      blockMode !== 'telephone' &&
+      ['offer', 'accept', 'wait', 'cancel', 'odhlaska'].includes(c.kind) &&
+      !c.telephoneWorking &&
+      !source?.telephoneWorking
+    )
+      throw new Error(
+        'Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.',
+      );
+    if (c.telephoneWorking && ['offer', 'odhlaska'].includes(c.kind) && !c.text?.trim())
+      throw new Error('Uveďte dôvod telefonického dorozumievania.');
     if (requests.has(c.requestId)) return { message: requests.get(c.requestId) } as T;
     if (c.kind === 'odhlaska' && !c.wholeTrainConfirmed)
       throw new Error('Potvrďte, že celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.');
@@ -401,6 +418,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     const forms = stationForms(stationId === 'kolarovo' ? 'Kolárovo' : 'Veselé');
     const m: EddMessage = {
       ...c,
+      telephoneWorking: c.telephoneWorking || source?.telephoneWorking,
       id: crypto.randomUUID(),
       fromStation: stationId,
       createdAt: new Date().toISOString(),
@@ -420,6 +438,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     };
     requests.set(c.requestId, m);
     messages.push(m);
+    m.sentOperatingDate = clock().date;
     m.sentOperatingTime = clock().minuteTime;
     for (const r of rows.filter((r) => r.trainNumber === m.trainNumber)) {
       for (const f of journalMessageUpdates(m, r.stationId)) {
@@ -490,4 +509,28 @@ export function previewWaiting() {
   const real = operatingClockParts(0).minuteTime;
   offsetMinutes = 15 * 60 + 35 - Number(real.slice(0, 2)) * 60 - Number(real.slice(3));
   invalidateDisReads(['/api/dis/traffic', '/api/dis/session-clock', '/api/dis/edd']);
+}
+
+export function previewBlockWorking(mode: BlockMethod) {
+  blockMode = mode;
+  for (const r of rows) r.blockWorking = { arrival: mode, departure: mode };
+  invalidateDisReads(['/api/dis/edd']);
+}
+export function previewEquipmentClearance() {
+  for (const r of rows.filter((r) => r.trainNumber === '5849')) {
+    const side = r.stationId === 'kolarovo' ? 'departure' : 'arrival';
+    r.journal = {
+      ...r.journal,
+      [side]: {
+        ...r.journal?.[side],
+        clearanceAt: {
+          value: clock().minuteTime,
+          date: clock().date,
+          source: 'block:preview',
+          at: new Date().toISOString(),
+        },
+      },
+    };
+  }
+  invalidateDisReads(['/api/dis/edd']);
 }

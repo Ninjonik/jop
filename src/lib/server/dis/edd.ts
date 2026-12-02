@@ -1,5 +1,6 @@
 import type { UserProfile } from '@/lib/dis/appwrite-client';
 import { inferMovement, type EddMovement } from '@/lib/dis/edd';
+import { blockMethod } from '@/lib/dis/edd-block';
 import type { EddRecord } from '@/lib/dis/records';
 import { clockSchema, stationKey, type Timetable } from '@/lib/dis/timetable';
 import { trainCategorySchema } from '@/lib/dis/train-categories';
@@ -103,6 +104,7 @@ export async function listEdd(scope: DisScope) {
         })
         .toArray()
     : [];
+  const board = await stationRepository.findBySessionAndStationId(scope.sessionId, scope.stationId);
   return [
     ...(await projectDiary(imported ? await listStoredEdd(scope) : records, hints)),
     ...standalone,
@@ -116,6 +118,30 @@ export async function listEdd(scope: DisScope) {
     return {
       ...record,
       ...onward.get(record.$id),
+      neighbourStations: {
+        arrival: predecessors.get(record.$id),
+        departure: controlledAreas.find(
+          (a) => getStationDisplayName(a.stationId) === onward.get(record.$id)?.nextControlledArea,
+        )?.stationId,
+      },
+      blockWorking:
+        session && board
+          ? {
+              arrival: predecessors.has(record.$id)
+                ? blockMethod(session, [board], scope.stationId, predecessors.get(record.$id)!)
+                : undefined,
+              departure: (() => {
+                const next = controlledAreas.find(
+                  (a) =>
+                    getStationDisplayName(a.stationId) ===
+                    onward.get(record.$id)?.nextControlledArea,
+                );
+                return next
+                  ? blockMethod(session, [board], scope.stationId, next.stationId)
+                  : undefined;
+              })(),
+            }
+          : {},
       ...((previous?.actualDeparture || previous?.journal?.departure?.expectedDeparture) && {
         journal: {
           ...record.journal,

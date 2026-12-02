@@ -26,6 +26,8 @@ export type EddAudit = {
 };
 export type EddEntry = EddRecord & {
   journal?: import('./edd-journal').JournalCells;
+  neighbourStations?: Partial<Record<'arrival' | 'departure', string>>;
+  blockWorking?: Partial<Record<'arrival' | 'departure', import('./edd-block').BlockMethod>>;
   journalStartedAt?: string;
   journalStandalone?: boolean;
   disruption?: { category: string; minutes: number; explanation: string };
@@ -132,6 +134,8 @@ export type EddMessage = {
   deliveredAt?: string;
   acknowledgedAt?: string;
   acknowledgedBy?: string;
+  telephoneWorking?: boolean;
+  sentOperatingDate?: string;
   sentOperatingTime?: string;
   deliveredOperatingTime?: string;
   acknowledgedOperatingTime?: string;
@@ -252,6 +256,7 @@ export type EddSendCommand = {
   date?: string;
   text: string;
   replyToId?: string;
+  telephoneWorking?: boolean;
   wholeTrainConfirmed: boolean;
   stationLocative: string;
   stationGenitive: string;
