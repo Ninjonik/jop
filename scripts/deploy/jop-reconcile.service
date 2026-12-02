@@ -1,0 +1,19 @@
+[Unit]
+Description=Recover missed JOP deployment notifications
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=jop
+Group=jop
+WorkingDirectory=/var/lib/jop
+Environment=HOME=/var/lib/jop
+ExecStart=/usr/local/sbin/deploy-jop master
+TimeoutStartSec=3h
+KillMode=control-group
+NoNewPrivileges=false
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/services/jop /var/lib/jop /run/lock /srv/jop-releases
+

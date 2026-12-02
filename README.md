@@ -140,6 +140,32 @@ action so an update does not silently interrupt dispatching or unsaved editing.
 Build/deploy output appears in `journalctl -u jop-webhook.service`; the first
 bootstrap deployment uses `jop-bootstrap-deploy.service`.
 
+GitHub delivers pushes to `https://jop.igportals.eu/github-webhook`. Nginx buffers
+and bounds requests before forwarding to the loopback-only, signature-verified
+receiver on port 3040. A lost notification is repaired by `jop-reconcile.timer`:
+five minutes after the last recovery check finishes, it fetches `master` and
+deploys only if the remote revision differs from `.deployment-revision`.
+The existing deployment lock serializes recovery and webhook builds. This is a
+deployment recovery check, independent of application or Roblox board updates.
+Recovery output is in `journalctl -u jop-reconcile.service`.
+
+`https://jop.igportals.eu/deployment-status` exposes only the deployment state,
+revision, phase, exit code and timestamp. A failed/unknown deployment returns 503;
+running/success return 200. The webhook's local `/health` remains a separate
+liveness check. Failed builds preserve the running version, remove only their
+own inactive staging directory, and retain a failed status until a later retry.
+
+The restricted root builder recreates a missing/outdated Docker image using the
+root-owned `/usr/local/lib/jop/Dockerfile.desktop`, checking its recipe hash.
+It never builds a privileged image from the unprivileged repository checkout.
+After reviewing infrastructure edits, run `scripts/deploy/configure-host.mjs`
+as root from a directory containing those reviewed deployment files. It installs
+the helpers, recipe, nginx snippet and systemd units. Validate with `nginx -t`,
+reload nginx/systemd, restart `jop-webhook`, and enable `jop-reconcile.timer`.
+Keep the GitHub hook URL aligned with the HTTPS route; its HMAC secret stays in
+the existing server environment. Test with:
+`python3 -m unittest scripts/deploy/test_webhook.py scripts/deploy/test_deploy.py`.
+
 The train icon master is `public/brand/dis-icon.svg`; Tauri's `icon` command
 generates the platform sizes in `apps/spa/src-tauri/icons`. The official ZSSK
 artwork is bundled locally in `public/brand/zssk.svg`, with its source recorded

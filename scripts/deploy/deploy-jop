@@ -3,6 +3,28 @@ set -Eeuo pipefail
 umask 027
 exec 9>/run/lock/jop-deploy.lock
 flock 9
+revision=unknown
+phase=checkout
+stage=
+write_status() {
+  python3 -c 'import json,sys,datetime; json.dump({"state":sys.argv[1],"revision":sys.argv[2],"phase":sys.argv[3],"exitCode":int(sys.argv[4]),"updatedAt":datetime.datetime.now(datetime.timezone.utc).isoformat()},sys.stdout)' \
+    "$1" "$revision" "$phase" "$2" > /var/lib/jop/deployment-status.json.next
+  mv -f /var/lib/jop/deployment-status.json.next /var/lib/jop/deployment-status.json
+}
+finish() {
+  result=$?
+  trap - EXIT
+  if [[ "$result" -ne 0 ]]; then
+    write_status failed "$result" || true
+    echo "Deployment failed: revision=$revision phase=$phase exit=$result" >&2
+    # Only discard our newly-created failed build, never the active/rollback build.
+    if [[ -n "$stage" && "$(dirname -- "$stage")" == /var/lib/jop/builds && "$(basename -- "$stage")" == build.* && "$stage" != "$(readlink -f /var/lib/jop/current || true)" ]]; then
+      rm -rf -- "$stage"
+    fi
+  fi
+  exit "$result"
+}
+trap finish EXIT
 export HOME=/var/lib/jop
 export CARGO_HOME=/var/lib/jop/.cargo
 export RUSTUP_HOME=/var/lib/jop/.rustup
@@ -13,10 +35,12 @@ export NEXT_PUBLIC_API_ORIGIN=https://jop.igportals.eu
 export SPA_ORIGIN=https://jop.igportals.eu
 export APPIMAGE_EXTRACT_AND_RUN=1
 export XWIN_ACCEPT_LICENSE=1
+export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3'
 set -a
 source /etc/jop.env
 set +a
 stage=$(mktemp -d /var/lib/jop/builds/build.XXXXXX)
+write_status running 0
 if [[ "${1:-}" == --snapshot ]]; then
   [[ "${2:-}" == /var/lib/jop/bootstrap ]] || exit 2
   cp -a /var/lib/jop/bootstrap/. "$stage/"
@@ -29,6 +53,8 @@ else
   if [[ -f /var/lib/jop/current/.deployment-revision && "$(cat /var/lib/jop/current/.deployment-revision)" == "$revision" ]]; then
     echo "Revision already deployed: $revision"
     rmdir "$stage"
+    phase=complete
+    write_status success 0
     exit 0
   fi
   git -C /home/services/jop archive "$revision" | tar -x -C "$stage"
@@ -40,7 +66,11 @@ for envfile in .env .env.local .env.production .env.production.local; do
 done
 cd "$stage"
 [[ -f apps/api/server.ts ]] || { echo 'Push the API/SPA migration before deploying this revision.'; exit 1; }
+phase=dependencies
+write_status running 0
 npm ci --include=dev --no-audit --no-fund
+phase=desktop
+write_status running 0
 node --import tsx scripts/configure-desktop-platform.ts
 counter=$(cat /var/lib/jop/release-counter 2>/dev/null || echo 0)
 counter=$((counter + 1))
@@ -58,12 +88,24 @@ sudo /usr/local/sbin/jop-desktop-build "$stage"
 export XDG_CACHE_HOME=/var/lib/jop/build-cache
 npm run tauri -w @jop/spa -- bundle --target x86_64-pc-windows-msvc --bundles nsis --config "$stage/desktop-release.json"
 # Both desktop targets are complete before building or activating the web/API.
+phase=web-build
+write_status running 0
 npm run build
 node scripts/deploy/check-public-build.mjs
 previous=$(readlink -f /var/lib/jop/current || true)
+phase=activation
+write_status running 0
 ln -s "$stage" /var/lib/jop/current.next
 mv -Tf /var/lib/jop/current.next /var/lib/jop/current
-sudo /usr/bin/systemctl restart jop.service
+if ! sudo /usr/bin/systemctl restart jop.service; then
+  if [[ -n "$previous" ]]; then
+    ln -s "$previous" /var/lib/jop/current.next
+    mv -Tf /var/lib/jop/current.next /var/lib/jop/current
+    sudo /usr/bin/systemctl restart jop.service || true
+  fi
+  echo 'New API could not start; restored the previous build.' >&2
+  exit 1
+fi
 healthy=false
 for attempt in {1..30}; do
   if curl --silent --fail --max-time 2 http://127.0.0.1:3039/ >/dev/null; then
@@ -82,6 +124,10 @@ if [[ "$healthy" != true ]]; then
   exit 1
 fi
 echo "SPA and API deployed: $revision"
+phase=publish
+write_status running 0
 node scripts/deploy/publish-release.mjs
 printf '%s\n' "$revision" > "$stage/.deployment-revision"
+phase=complete
+write_status success 0
 echo "Published signed Linux and Windows release $version"

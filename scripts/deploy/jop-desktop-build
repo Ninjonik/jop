@@ -8,6 +8,16 @@ while [[ -n "$(/usr/bin/docker ps -q --filter ancestor=jop-desktop-builder:22.04
 [[ $# -eq 1 ]] || exit 2
 stage=$(readlink -f -- "$1")
 [[ "$(dirname -- "$stage")" == /var/lib/jop/builds && "$(basename -- "$stage")" == build.* && -f "$stage/desktop-release.json" ]] || exit 2
+# The recipe is root-owned; never build a privileged image from the repository
+# supplied by the unprivileged deployment user. Recreate it after image pruning.
+recipe=/usr/local/lib/jop/Dockerfile.desktop
+expected=$(sha256sum "$recipe" | cut -d ' ' -f 1)
+actual=$(/usr/bin/timeout 20 /usr/bin/docker image inspect jop-desktop-builder:22.04 --format '{{ index .Config.Labels "org.jop.builder.recipe" }}' 2>/dev/null || true)
+if [[ "$actual" != "$expected" ]]; then
+  /usr/bin/timeout 3600 /usr/bin/docker build \
+    --label "org.jop.builder.recipe=$expected" --tag jop-desktop-builder:22.04 \
+    --file "$recipe" /usr/local/lib/jop
+fi
 exec /usr/bin/docker run --rm --pull never --cpus=4 --memory=12g \
   --user "$(id -u jop):$(id -g jop)" --cap-drop ALL --security-opt no-new-privileges \
   --mount "type=bind,src=$stage,dst=/work" \

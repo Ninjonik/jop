@@ -1,0 +1,12 @@
+[Unit]
+Description=Check for a missed JOP push every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+RandomizedDelaySec=30s
+Persistent=true
+Unit=jop-reconcile.service
+
+[Install]
+WantedBy=timers.target

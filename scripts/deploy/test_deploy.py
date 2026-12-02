@@ -15,7 +15,7 @@ class DeploymentTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix='jop-deploy-qa-')
         self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
+        self.root = Path(self.temporary.name).resolve()
         for name in ['builds', 'bootstrap/apps/api', 'repo', 'locks', 'old', 'cargo/bin']:
             (self.root / name).mkdir(parents=True, exist_ok=True)
         (self.root / 'bootstrap/apps/api/server.ts').write_text('// fixture')
@@ -31,6 +31,13 @@ class DeploymentTests(unittest.TestCase):
 set -e
 ln -s "$TEST_ROOT/old" "$TEST_ROOT/current" 2>/dev/null || true
 flock() { :; }
+mv() {
+  if [[ "$1" == -Tf ]]; then
+    python3 -c 'import os,sys; os.replace(sys.argv[1],sys.argv[2])' "$2" "$3"
+  else
+    command mv "$@"
+  fi
+}
 git() {
   case "$3" in
     fetch) : ;;
@@ -55,6 +62,7 @@ sudo() {
     [[ "${TEST_FAIL:-}" != desktop ]]
   elif [[ "$1" == /usr/bin/systemctl && "$2" == restart && "$3" == jop.service ]]; then
     echo restart >> "$TEST_ROOT/events"
+    if [[ "${TEST_FAIL:-}" == start && ! -f "$TEST_ROOT/start-failed" ]]; then touch "$TEST_ROOT/start-failed"; return 1; fi
   else
     return 9
   fi
@@ -88,6 +96,8 @@ sleep() { :; }
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('already deployed', result.stdout)
         self.assertEqual(self.events(), events)
+        import json
+        self.assertEqual(json.loads((self.root / 'deployment-status.json').read_text())['state'], 'success')
 
     def test_build_failures_keep_old_service_running(self):
         for failure in ['desktop', 'web']:
@@ -96,6 +106,10 @@ sleep() { :; }
                 self.assertNotEqual(result.returncode, 0)
                 self.assertNotIn('restart', self.events())
                 self.assertFalse((self.root / 'old/.deployment-revision').exists())
+                import json
+                status = json.loads((self.root / 'deployment-status.json').read_text())
+                self.assertEqual(status['state'], 'failed')
+                self.assertEqual(status['phase'], 'desktop' if failure == 'desktop' else 'web-build')
 
     def test_failed_health_check_restores_previous_build(self):
         result = self.run_deploy('health')
@@ -103,6 +117,15 @@ sleep() { :; }
         self.assertEqual(self.events().count('restart'), 2)
         self.assertIn('restored the previous build', result.stderr)
         self.assertEqual((self.root / 'current').resolve(), self.root / 'old')
+
+    def test_failed_start_rolls_back_and_same_revision_can_recover(self):
+        result = self.run_deploy('start')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.root / 'current').resolve(), self.root / 'old')
+        self.assertEqual(self.events().count('restart'), 2)
+        result = self.run_deploy()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / 'current/.deployment-revision').read_text().strip(), 'test-revision')
 
 
 if __name__ == '__main__':

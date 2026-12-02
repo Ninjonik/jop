@@ -60,6 +60,28 @@ class WebhookTests(unittest.TestCase):
     def test_another_repository_is_rejected(self):
         self.assertEqual(self.send("refs/heads/main", repository={"full_name": "other/repo"})[0], 403)
 
+    def test_worker_spawn_failure_releases_worker_flag(self):
+        self.module.pending_branch = 'master'
+        self.module.deployment_worker_running = True
+        with patch.object(self.module.subprocess, 'run', side_effect=OSError('fixture')):
+            self.module.deploy_pending_revisions()
+        self.assertFalse(self.module.deployment_worker_running)
+
+    def test_status_reports_deployment_failure_without_breaking_liveness(self):
+        with patch.object(self.module, 'deployment_status', return_value={'state': 'failed', 'phase': 'desktop', 'exitCode': 1}):
+            connection = HTTPConnection('127.0.0.1', self.server.server_port)
+            connection.request('GET', '/status')
+            response = connection.getresponse()
+            self.assertEqual(response.status, 503)
+            self.assertEqual(json.loads(response.read())['phase'], 'desktop')
+            connection.close()
+        connection = HTTPConnection('127.0.0.1', self.server.server_port)
+        connection.request('GET', '/health')
+        response = connection.getresponse()
+        self.assertEqual(response.status, 200)
+        response.read()
+        connection.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,20 @@ REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "Ninjonik/jop")
 deployment_lock = threading.Lock()
 pending_branch = None
 deployment_worker_running = False
+STATUS_PATH = os.environ.get("DEPLOYMENT_STATUS_PATH", "/var/lib/jop/deployment-status.json")
+
+
+def deployment_status():
+    try:
+        with open(STATUS_PATH, encoding="utf-8") as source:
+            return json.load(source)
+    except (OSError, ValueError):
+        return {"state": "unknown"}
+
+
+class WebhookServer(ThreadingHTTPServer):
+    request_queue_size = 128
+    daemon_threads = True
 
 
 def deploy_pending_revisions():
@@ -22,8 +36,12 @@ def deploy_pending_revisions():
         with deployment_lock:
             branch = pending_branch
             pending_branch = None
-        result = subprocess.run(["/usr/local/sbin/deploy-jop", branch], check=False)
-        print(f"Deployment finished: {result.returncode}", flush=True)
+        try:
+            result = subprocess.run(["/usr/local/sbin/deploy-jop", branch], check=False)
+            print(f"Deployment finished: {result.returncode}", flush=True)
+        except Exception as error:
+            # A failed spawn must not permanently leave the worker marked running.
+            print(f"Deployment could not start: {type(error).__name__}", flush=True)
         with deployment_lock:
             if pending_branch is None:
                 deployment_worker_running = False
@@ -41,6 +59,10 @@ def request_deployment(branch):
     threading.Thread(target=deploy_pending_revisions, daemon=True).start()
 
 class WebhookHandler(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(15)
+
     def respond(self, status, payload):
         body = json.dumps(payload).encode()
         self.send_response(status)
@@ -50,6 +72,9 @@ class WebhookHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path == "/status":
+            status = deployment_status()
+            return self.respond(503 if status.get("state") in ("failed", "unknown") else 200, status)
         self.respond(200 if self.path == "/health" else 404, {"ok": self.path == "/health"})
 
     def do_POST(self):
@@ -82,4 +107,4 @@ class WebhookHandler(BaseHTTPRequestHandler):
         self.respond(202, {"ok": True, "deployed": True})
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("WEBHOOK_PORT", "3040"))), WebhookHandler).serve_forever()
+    WebhookServer((os.environ.get("WEBHOOK_HOST", "127.0.0.1"), int(os.environ.get("WEBHOOK_PORT", "3040"))), WebhookHandler).serve_forever()
