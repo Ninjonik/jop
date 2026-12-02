@@ -45,7 +45,7 @@ export function DisClockOffsetButton({
   canManage?: boolean;
 }) {
   const t = useTranslation();
-  const { clock, refresh } = useSessionClock(sessionId);
+  const { clock, now, refresh } = useSessionClock(sessionId);
   const [open, setOpen] = useState(false);
   const [hours, setHours] = useState(0);
   const [busy, setBusy] = useState(false);
