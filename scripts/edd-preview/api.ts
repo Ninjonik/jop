@@ -301,7 +301,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     if (action === 'start') r.journalStartedAt ||= new Date().toISOString();
     else if (action === 'journal') {
       const { side, column, value } = c.journalEdit;
-      if (!canEditJournalColumn(side, column))
+      if (!canEditJournalColumn(side, column, c.telephoneWorking))
         throw new Error('Tento údaj preberá denník zo susednej stanice.');
       r.journal = {
         ...r.journal,

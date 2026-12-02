@@ -12,6 +12,7 @@ import {
 import { blockMethod, projectBlockClearances } from '@/lib/dis/edd-block';
 import {
   canEditJournalColumn,
+  isTelephoneJournalColumn,
   journalEditSchema,
   journalMessageUpdates,
 } from '@/lib/dis/edd-journal';
@@ -161,6 +162,7 @@ export const editDiarySchema = scope.extend({
   ]),
   cancellationFrom: identity.optional(),
   journalEdit: journalEditSchema.optional(),
+  telephoneWorking: z.boolean().optional(),
   disruption: z
     .object({
       category: z.string().trim().min(1).max(64),
@@ -239,13 +241,15 @@ export async function editDiary(input: unknown, profile: UserProfile) {
   } else if (c.action === 'journal') {
     if (!c.journalEdit) throw new DisError(400, 'Vyberte bunku denníka.');
     const { side, column, value } = c.journalEdit;
-    if (!canEditJournalColumn(side, column))
+    if (!canEditJournalColumn(side, column, c.telephoneWorking))
       throw new DisError(403, 'Tento údaj preberá denník zo susednej stanice.');
     if (
       (side === 'arrival' && entry.movement === 'origin') ||
       (side === 'departure' && entry.movement === 'terminus')
     )
       throw new DisError(400, 'Tento druh pohybu nepatrí vlaku.');
+    if (isTelephoneJournalColumn(column) && !c.reason?.trim())
+      throw new DisError(400, 'Uveďte dôvod telefonického dorozumievania.');
     const previous = entry.journal?.[side]?.[column];
     if (previous && previous.value !== value && !c.reason)
       throw new DisError(400, 'Uveďte dôvod opravy.');
@@ -258,7 +262,7 @@ export async function editDiary(input: unknown, profile: UserProfile) {
             ? value
             : eddTimeSchema.parse(value),
           date: c.date || clock.date,
-          source: 'manual',
+          source: isTelephoneJournalColumn(column) ? 'telephone:manual' : 'manual',
           at: new Date().toISOString(),
         },
       },
@@ -538,7 +542,7 @@ export async function projectJournalAnnouncements(
     for (const fact of facts) {
       const previous = journal[fact.side]?.[fact.column];
       if (
-        (previous?.source === 'manual' && canEditJournalColumn(fact.side, fact.column)) ||
+        (previous?.source === 'manual' && canEditJournalColumn(fact.side, fact.column, false)) ||
         (previous?.source !== 'manual' && previous && previous.at >= message.createdAt)
       )
         continue;

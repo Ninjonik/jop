@@ -7,7 +7,7 @@ import type { DriverTrain } from '@/lib/dis/driver-train';
 import type { EddEntry } from '@/lib/dis/edd';
 import { pointKind, type NetworkSnapshot } from '@/lib/dis/railway-network';
 import type { Timetable } from '@/lib/dis/timetable';
-import { clockMinutes, formatMinute } from '@/lib/dis/timetable';
+import { clockMinutes, formatMinute, stationKey } from '@/lib/dis/timetable';
 import {
   lastReportedStop,
   trainCancellation,
@@ -203,7 +203,17 @@ function TrainOverview({
   const progress = train ? trainProgress(train, value.records, minute) : [];
   const last = lastReportedStop(progress);
   const overview = train ? trainOverviewPoints(train, network?.network) : [];
-  const own = progress.find((stop) => stop.station === stationId)?.record;
+  const localRecord = value.records.find(
+    (r) =>
+      r.stationId === stationId &&
+      (r.timetableId ? r.timetableId === train?.$id : r.trainNumber === number),
+  );
+  const own =
+    progress.find(
+      (stop) =>
+        stationKey(getStationDisplayName(stop.station)) ===
+        stationKey(getStationDisplayName(stationId)),
+    )?.record || localRecord;
   const cancellationRecord = value.records.find(
     (record) =>
       (record.timetableId === train?.$id ||
@@ -211,7 +221,11 @@ function TrainOverview({
       record.cancellation,
   );
   const canCancel = canManageCancellations || (writable && !!own);
-  const ownIndex = progress.findIndex((stop) => stop.station === stationId);
+  const ownIndex = progress.findIndex(
+    (stop) =>
+      stationKey(getStationDisplayName(stop.station)) ===
+      stationKey(getStationDisplayName(stationId)),
+  );
   const cancellation = train ? trainCancellation(train, value.records) : null;
   const cancellationOptions = progress.filter(
     (stop) =>
@@ -500,6 +514,9 @@ function TrainOverview({
                         value={selectedCancellationPoint}
                         onChange={(e) => setCancelFrom(e.target.value)}
                       >
+                        {!cancellationOptions.length && (
+                          <option value="">{t('Žiadny ďalší dopravný bod')}</option>
+                        )}
                         {cancellationOptions.map((stop) => (
                           <option key={stop.station} value={stop.station}>
                             {getStationDisplayName(stop.station)}

@@ -4,6 +4,7 @@ import { eddClock, type EddEntry } from '@/lib/dis/edd';
 import {
   canEditJournalColumn,
   isJournalEntry,
+  isTelephoneJournalColumn,
   journalDeviation,
   journalRows,
   parseJournalTime,
@@ -153,7 +154,7 @@ export function EddJournalGrid({
   }
   const parkedDrafts = useRef(new Map<string, Draft>());
   function begin(record: EddEntry, side: JournalSide, field: Field, initial?: string) {
-    if (field !== 'movement' && !canEditJournalColumn(side, field)) return;
+    if (field !== 'movement' && !canEditJournalColumn(side, field, true)) return;
     if (busy || !writable || isCancelled(record) || record.status === 'cancelled') return;
     if (field === 'movement' && record.lockedEvents?.[side]) return;
     const key = (d: Pick<Draft, 'record' | 'side' | 'field'>) =>
@@ -207,6 +208,16 @@ export function EddJournalGrid({
           );
       if (d.original && d.original !== parsed.time && !d.reason.trim())
         throw new Error('Uveďte dôvod opravy.');
+      const telephoneWorking = isTelephoneJournalColumn(d.field);
+      if (telephoneWorking && !d.reason.trim()) {
+        setError(t('Uveďte dôvod telefonického dorozumievania.'));
+        return;
+      }
+      if (
+        d.field === 'clearanceAt' &&
+        !window.confirm(t('Celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.'))
+      )
+        return;
       let payload: object;
       if (d.field === 'movement') {
         const event =
@@ -222,6 +233,7 @@ export function EddJournalGrid({
       } else
         payload = {
           action: 'journal',
+          telephoneWorking,
           date: parsed.date,
           journalEdit: { side: d.side, column: d.field, value: parsed.time },
         };
@@ -481,7 +493,7 @@ export function EddJournalGrid({
                               !writable ||
                               cancelled ||
                               locked ||
-                              (field !== 'movement' && !canEditJournalColumn(side, field))
+                              (field !== 'movement' && !canEditJournalColumn(side, field, true))
                             }
                             title={
                               locked
@@ -606,11 +618,19 @@ export function EddJournalGrid({
               onChange={(e) => setDraft({ ...draft, date: e.target.value })}
             />
           </label>
-          {!!draft.original && (
+          {(!!draft.original || isTelephoneJournalColumn(draft.field)) && (
             <input
               className="aero-input"
-              aria-label={t('Dôvod opravy')}
-              placeholder={t('Dôvod opravy')}
+              aria-label={t(
+                isTelephoneJournalColumn(draft.field)
+                  ? 'Uveďte dôvod telefonického dorozumievania.'
+                  : 'Dôvod opravy',
+              )}
+              placeholder={t(
+                isTelephoneJournalColumn(draft.field)
+                  ? 'Uveďte dôvod telefonického dorozumievania.'
+                  : 'Dôvod opravy',
+              )}
               value={draft.reason}
               disabled={busy}
               maxLength={500}
