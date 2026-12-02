@@ -86,8 +86,15 @@ export function journalMessageUpdates(message: EddMessage, stationId: string) {
 }
 
 /** Remote reports are authoritative; only our outgoing expectation is locally editable. */
-export function canEditJournalColumn(side: JournalSide, column: JournalColumn) {
+export const isTelephoneJournalColumn = (column: string) =>
+  column === 'acceptedAt' || column === 'clearanceAt';
+export function canEditJournalColumn(
+  side: JournalSide,
+  column: JournalColumn,
+  telephoneWorking = false,
+) {
   return (
+    (telephoneWorking && isTelephoneJournalColumn(column)) ||
     column === 'lineTrack' ||
     column === 'stationTrack' ||
     (column === 'expectedDeparture' && side === 'departure')

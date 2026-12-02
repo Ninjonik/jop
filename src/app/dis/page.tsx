@@ -26,6 +26,7 @@ import { useLeaseClock } from '@/lib/dis/use-lease-clock';
 import { useUserPreference } from '@/lib/dis/use-user-preference';
 import { LanguageSelector, useLocaleTag, useTranslation } from '@/lib/i18n/client';
 
+import { DisModuleButtons, isGeneralDisModule } from '@/app/components/dis/DisModuleButtons';
 import { DocumentCenterView } from '@/app/components/dis/DocumentCenterView';
 import { DriverDashboardView } from '@/app/components/dis/DriverDashboardView';
 import { EddTableView } from '@/app/components/dis/EddTableView';
@@ -34,7 +35,6 @@ import { JopEmbeddedView } from '@/app/components/dis/JopEmbeddedView';
 import { ModuleArrowNavigation } from '@/app/components/dis/ModuleArrowNavigation';
 import { NetworkPreparationView } from '@/app/components/dis/NetworkPreparationView';
 import { PassengerBoardsView } from '@/app/components/dis/PassengerBoardsView';
-import { DisModuleButtons, isGeneralDisModule } from '@/app/components/dis/DisModuleButtons';
 import { RecoveryView } from '@/app/components/dis/RecoveryView';
 import { SessionChatView } from '@/app/components/dis/SessionChatView';
 import { SessionControlView } from '@/app/components/dis/SessionControlView';
@@ -433,10 +433,7 @@ function DisPortalShell() {
                 item.visible !== false &&
                 (selectedPlace || ['settings', 'preparation'].includes(item.id)),
             )
-            .sort(
-              (a, b) =>
-                Number(isGeneralDisModule(a.id)) - Number(isGeneralDisModule(b.id)),
-            )
+            .sort((a, b) => Number(isGeneralDisModule(a.id)) - Number(isGeneralDisModule(b.id)))
             .map((item) => item.id)}
           active={activeTab}
           onSelect={openTab}
@@ -458,9 +455,23 @@ function DisPortalShell() {
             {t('Zmeniť pracovnú pozíciu')}
           </button>
           <span className="menu-group-label">{t('Relácia')}</span>
-          <DisModuleButtons tabs={tabs.map(item => ({...item, icon: tabIcons[item.id]}))} general={false} activeTab={activeTab} hasPlace={!!selectedPlace} toolOpen={!!tool} onSelect={openTab} />
+          <DisModuleButtons
+            tabs={tabs.map((item) => ({ ...item, icon: tabIcons[item.id] }))}
+            general={false}
+            activeTab={activeTab}
+            hasPlace={!!selectedPlace}
+            toolOpen={!!tool}
+            onSelect={openTab}
+          />
           <span className="menu-group-label">{t('Všeobecné')}</span>
-          <DisModuleButtons tabs={tabs.map(item => ({...item, icon: tabIcons[item.id]}))} general activeTab={activeTab} hasPlace={!!selectedPlace} toolOpen={!!tool} onSelect={openTab} />
+          <DisModuleButtons
+            tabs={tabs.map((item) => ({ ...item, icon: tabIcons[item.id] }))}
+            general
+            activeTab={activeTab}
+            hasPlace={!!selectedPlace}
+            toolOpen={!!tool}
+            onSelect={openTab}
+          />
           <div className="ml-auto flex gap-2">
             <LanguageSelector />
             <DesktopDownloads />
@@ -921,28 +932,6 @@ function DisPortalShell() {
                 </>
               )}
             </main>
-            {hasSession && workingMode === 'dispatcher' && ownsStation && (
-              <ResizablePanel
-                id="operating-messages"
-                title={t('Dopravné správy')}
-                edge="bottom"
-                defaultSize={190}
-              >
-                <EddMessageComposer
-                  key={scopeKey}
-                  {...current}
-                  onSend={presetOutbox.send}
-                  reply={eddReply?.stationId === current.stationId ? eddReply : undefined}
-                  selected={
-                    composerEntry?.sessionId === current.sessionId &&
-                    composerEntry.stationId === current.stationId
-                      ? composerEntry
-                      : undefined
-                  }
-                  onOpenChat={(stationId) => setChatToOpen({ stationId, request: Date.now() })}
-                />
-              </ResizablePanel>
-            )}
           </div>
           {hasSession && workingMode && (
             <ResizablePanel
@@ -957,6 +946,23 @@ function DisPortalShell() {
                 sessionId={current.sessionId}
                 stationId={workingMode === 'dispatcher' && ownsStation ? current.stationId : ''}
                 contactToOpen={chatToOpen}
+                operatingMessages={
+                  workingMode === 'dispatcher' && ownsStation ? (
+                    <EddMessageComposer
+                      key={scopeKey}
+                      {...current}
+                      onSend={presetOutbox.send}
+                      reply={eddReply?.stationId === current.stationId ? eddReply : undefined}
+                      selected={
+                        composerEntry?.sessionId === current.sessionId &&
+                        composerEntry.stationId === current.stationId
+                          ? composerEntry
+                          : undefined
+                      }
+                      onOpenChat={(stationId) => setChatToOpen({ stationId, request: Date.now() })}
+                    />
+                  ) : undefined
+                }
                 presetMessages={presetOutbox.messages}
                 onRetryPreset={presetOutbox.retry}
                 onSendPreset={presetOutbox.send}

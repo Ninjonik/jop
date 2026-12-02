@@ -1,3 +1,4 @@
+import { buildRouteFromSelection, firstDepartureSection } from '../src/lib/station/routes';
 /** Isolated Mongo regression for front passage and paired odhlaska states. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -128,6 +129,56 @@ async function main() {
       }),
     );
     await db.collection<StationDocument>('stations').insertMany(endpoints.map((e) => e.station));
+    await db
+      .collection<StationDocument>('stations')
+      .updateOne(
+        { sessionId, stationId: a.stationId },
+        { $set: { 'runtime.approachBellTokens': { test: 'persisted-alert' } } },
+      );
+    const button = Object.keys(b.station.layout.pieces).find(
+      (id) => b.station.layout.pieces[id].type === 'departureButton',
+    )!;
+    const departure = {
+      ...buildRouteFromSelection(b.station, button, b.premain, tiles, 'normal', false),
+      id: 'qa-departure',
+      passedSignalPieceIds: [],
+      createdAt: now,
+    };
+    assert.equal(firstDepartureSection(b.station, departure), b.approach);
+    await db
+      .collection<StationDocument>('stations')
+      .updateOne(
+        { sessionId, stationId: b.stationId },
+        { $set: { 'runtime.activeTrainRoutes.qa-departure': departure } },
+      );
+    await occupy(b, b.approach, true);
+    const token = (await read(a))?.runtime.approachBellTokens?.[a.lineblock];
+    assert.ok(token, 'first departure section notifies receiving station');
+    await occupy(b, b.approach, true);
+    assert.equal(
+      (await read(a))?.runtime.approachBellTokens?.[a.lineblock],
+      token,
+      'duplicate occupancy does not ring again',
+    );
+    assert.equal(
+      (await read(b))?.runtime.approachBellTokens?.[b.lineblock],
+      undefined,
+      'sending station does not ring',
+    );
+    await occupy(b, b.approach, false);
+    await db
+      .collection('sessions')
+      .updateOne({ _id: sessionId } as never, {
+        $set: {
+          'runtime.blockTrains.link': {
+            trainNumber: '3150',
+            timetableId: 'fixture',
+            fromStation: b.stationId,
+            toStation: a.stationId,
+            enteredAt: now,
+          },
+        },
+      });
     await assert.rejects(acknowledge(), /Arrival acknowledgement/);
     // Interior occupancy alone is not evidence of a new arrival.
     await occupy(a, a.platform, true);
@@ -159,7 +210,23 @@ async function main() {
     await occupy(a, a.entry, true);
     await acknowledge();
     await assertPair('receivingFree', 'sendingFree');
+    assert.equal(
+      (await db.collection('sessions').findOne({ _id: sessionId } as never))!.runtime
+        .blockClearances?.length || 0,
+      0,
+      'front passage must not invent whole-train clearance',
+    );
+    assert.equal(
+      (await read(a))?.runtime.approachBellTokens?.test,
+      'persisted-alert',
+      'bell token survives physical events, normalization and block commands',
+    );
     await occupy(a, a.entry, false);
+    const clearance = (await db.collection('sessions').findOne({ _id: sessionId } as never))!
+      .runtime.blockClearances;
+    assert.equal(clearance.length, 1);
+    assert.equal(clearance[0].method, 'rpb');
+    assert.match(clearance[0].time, /^\d{2}:\d{2}$/);
     await occupy(a, a.entry, true);
     await assertPair('receivingFree', 'sendingFree');
     await assert.rejects(acknowledge(), /Arrival acknowledgement/);
@@ -256,6 +323,7 @@ async function main() {
       'roblox_runtime_updates',
       'session_activity',
       'station_actions',
+      'session_clocks',
     ]) {
       await db.collection(collection).deleteMany({ sessionId });
     }

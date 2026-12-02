@@ -9,8 +9,10 @@ import {
   type EddMessage,
   type EddMovement,
 } from '@/lib/dis/edd';
+import { blockMethod, projectBlockClearances } from '@/lib/dis/edd-block';
 import {
   canEditJournalColumn,
+  isTelephoneJournalColumn,
   journalEditSchema,
   journalMessageUpdates,
 } from '@/lib/dis/edd-journal';
@@ -23,6 +25,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { getMongoDb } from '../mongo';
 import { sessionRepository } from '../repositories/session-repository';
+import { stationRepository } from '../repositories/station-repository';
 import { DisError } from './appwrite';
 import { chatMessagesCollection, sendChat } from './chat';
 import { requireLiveSession, requireStationClaim } from './claims';
@@ -159,6 +162,7 @@ export const editDiarySchema = scope.extend({
   ]),
   cancellationFrom: identity.optional(),
   journalEdit: journalEditSchema.optional(),
+  telephoneWorking: z.boolean().optional(),
   disruption: z
     .object({
       category: z.string().trim().min(1).max(64),
@@ -237,13 +241,15 @@ export async function editDiary(input: unknown, profile: UserProfile) {
   } else if (c.action === 'journal') {
     if (!c.journalEdit) throw new DisError(400, 'Vyberte bunku denníka.');
     const { side, column, value } = c.journalEdit;
-    if (!canEditJournalColumn(side, column))
+    if (!canEditJournalColumn(side, column, c.telephoneWorking))
       throw new DisError(403, 'Tento údaj preberá denník zo susednej stanice.');
     if (
       (side === 'arrival' && entry.movement === 'origin') ||
       (side === 'departure' && entry.movement === 'terminus')
     )
       throw new DisError(400, 'Tento druh pohybu nepatrí vlaku.');
+    if (isTelephoneJournalColumn(column) && !c.reason?.trim())
+      throw new DisError(400, 'Uveďte dôvod telefonického dorozumievania.');
     const previous = entry.journal?.[side]?.[column];
     if (previous && previous.value !== value && !c.reason)
       throw new DisError(400, 'Uveďte dôvod opravy.');
@@ -256,7 +262,7 @@ export async function editDiary(input: unknown, profile: UserProfile) {
             ? value
             : eddTimeSchema.parse(value),
           date: c.date || clock.date,
-          source: 'manual',
+          source: isTelephoneJournalColumn(column) ? 'telephone:manual' : 'manual',
           at: new Date().toISOString(),
         },
       },
@@ -348,7 +354,10 @@ export async function editDiary(input: unknown, profile: UserProfile) {
       eventDates: next.eventDates,
       status: next.status,
       delayMinutes: next.delayMinutes,
-      dwell: c.dwell ?? false,
+      dwell:
+        next.movement !== 'terminus' &&
+        !next.actualDeparture &&
+        (!!next.actualArrival || !!c.dwell),
       ...((c.dwell || entry.dwellStartedTime) && {
         dwellStartedTime: entry.dwellStartedTime || clock.time.slice(0, 5),
       }),
@@ -377,7 +386,7 @@ export async function editDiary(input: unknown, profile: UserProfile) {
       ...entry.eventDates,
       [c.event === 'passage' ? 'departure' : c.event]: actualDate,
     };
-    if (c.event !== 'arrival') patch.dwell = false;
+    patch.dwell = c.event === 'arrival' && entry.movement !== 'terminus';
     const arrivalStamp =
       patch.actualArrival &&
       `${patch.eventDates.arrival || actualDate}T${patch.actualArrival.padEnd(8, ':00')}`;
@@ -439,9 +448,10 @@ export async function editDiary(input: unknown, profile: UserProfile) {
 }
 
 export async function diaryContacts(sessionId: string, stationId: string) {
-  const [stations, session] = await Promise.all([
+  const [stations, session, board] = await Promise.all([
     loadSessionStationIds(sessionId),
     sessionRepository.findById(sessionId),
+    stationRepository.findBySessionAndStationId(sessionId, stationId),
   ]);
   const neighbours = new Set<string>();
   for (const link of Object.values(session?.topology.lineblockLinks || {})) {
@@ -454,6 +464,8 @@ export async function diaryContacts(sessionId: string, stationId: string) {
       stationId: s.stationId,
       name: getStationDisplayName(s.stationId),
       neighbour: neighbours.has(s.stationId),
+      blockMethod:
+        session && board ? blockMethod(session, [board], stationId, s.stationId) : 'unknown',
     }))
     .sort(
       (a, b) => Number(b.neighbour) - Number(a.neighbour) || a.name.localeCompare(b.name, 'sk'),
@@ -470,10 +482,24 @@ export async function projectJournalAnnouncements(
   stationId: string,
 ) {
   const collection = await diaryEntries();
+  const [session, board, clock] = await Promise.all([
+    sessionRepository.findById(sessionId),
+    stationRepository.findBySessionAndStationId(sessionId, stationId),
+    sessionClockSnapshot(sessionId),
+  ]);
   const result = [...records];
   for (const message of [...history].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     if (!['expected', 'accept', 'departure', 'odhlaska'].includes(message.kind)) continue;
-    const facts = journalMessageUpdates(message, stationId);
+    const method =
+      session && board
+        ? blockMethod(session, [board], message.fromStation, message.toStation)
+        : 'unknown';
+    const facts = journalMessageUpdates(message, stationId).filter(
+      (f) =>
+        !['acceptedAt', 'clearanceAt'].includes(f.column) ||
+        method === 'telephone' ||
+        message.telephoneWorking,
+    );
     if (!facts.length) continue;
     let entry = result.find((r) => r.trainNumber === message.trainNumber);
     if (!entry) {
@@ -516,7 +542,7 @@ export async function projectJournalAnnouncements(
     for (const fact of facts) {
       const previous = journal[fact.side]?.[fact.column];
       if (
-        (previous?.source === 'manual' && canEditJournalColumn(fact.side, fact.column)) ||
+        (previous?.source === 'manual' && canEditJournalColumn(fact.side, fact.column, false)) ||
         (previous?.source !== 'manual' && previous && previous.at >= message.createdAt)
       )
         continue;
@@ -524,8 +550,10 @@ export async function projectJournalAnnouncements(
         ...journal[fact.side],
         [fact.column]: {
           value: fact.value.slice(0, 5),
-          date: message.date,
-          source: message.id,
+          date: ['acceptedAt', 'clearanceAt'].includes(fact.column)
+            ? message.sentOperatingDate || message.date
+            : message.date,
+          source: message.telephoneWorking ? 'telephone:' + message.id : message.id,
           at: message.createdAt,
         },
       };
@@ -544,7 +572,23 @@ export async function projectJournalAnnouncements(
     const fresh = updated || (await collection.findOne({ _id: entryKey(entry) }));
     if (fresh) result[result.findIndex((r) => r.$id === entry!.$id)] = { ...entry, ...fresh };
   }
-  return result;
+  return projectBlockClearances(
+    result.map((record) => {
+      const journal = structuredClone(record.journal || {});
+      for (const side of ['arrival', 'departure'] as const) {
+        const method = record.blockWorking?.[side];
+        if (!method || method === 'telephone') continue;
+        for (const column of ['acceptedAt', 'clearanceAt'] as const) {
+          const source = journal[side]?.[column]?.source || '';
+          if (source && !source.startsWith('telephone:') && !source.startsWith('block:'))
+            delete journal[side]?.[column];
+        }
+      }
+      return { ...record, journal };
+    }),
+    session?.runtime.blockClearances || [],
+    clock.date,
+  );
 }
 export async function listDiaryMessages(sessionId: string, stationId: string) {
   const history = await (
@@ -575,6 +619,7 @@ export const sendDiarySchema = scope.extend({
   stationLocative: z.string().trim().min(1).max(128).optional(),
   stationGenitive: z.string().trim().min(1).max(128).optional(),
   wholeTrainConfirmed: z.boolean().optional(),
+  telephoneWorking: z.boolean().optional(),
 });
 export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
   const c = sendDiarySchema.parse(input);
@@ -630,6 +675,26 @@ export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
       throw new DisError(409, 'Ponuka bola zrušená. Vyžiadajte novú ponuku.');
   } else if (['accept', 'wait', 'cancel', 'correction'].includes(c.kind))
     throw new DisError(400, 'Vyberte pôvodnú správu.');
+  const [equipmentSession, equipmentBoard] = await Promise.all([
+    sessionRepository.findById(c.sessionId),
+    stationRepository.findBySessionAndStationId(c.sessionId, c.stationId),
+  ]);
+  const method =
+    equipmentSession && equipmentBoard
+      ? blockMethod(equipmentSession, [equipmentBoard], c.stationId, c.toStation)
+      : 'unknown';
+  const telephoneWorking = c.telephoneWorking || original?.telephoneWorking || false;
+  if (
+    ['offer', 'accept', 'wait', 'cancel', 'odhlaska'].includes(c.kind) &&
+    method !== 'telephone' &&
+    !telephoneWorking
+  )
+    throw new DisError(
+      400,
+      'Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.',
+    );
+  if (telephoneWorking && ['offer', 'odhlaska'].includes(c.kind) && !c.text.trim())
+    throw new DisError(400, 'Uveďte dôvod telefonického dorozumievania.');
   const clock = await sessionClockSnapshot(c.sessionId);
   const name = getStationDisplayName(c.stationId),
     forms = stationForms(name);
@@ -650,6 +715,8 @@ export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
     time: acceptedOffer?.time.slice(0, 5) || c.time || clock.time.slice(0, 5),
     date: acceptedOffer?.date || c.date || clock.date,
     createdAt: new Date().toISOString(),
+    telephoneWorking,
+    sentOperatingDate: clock.date,
     sentOperatingTime: clock.time.slice(0, 5),
     operator: profile.name,
     userId: profile.userId,

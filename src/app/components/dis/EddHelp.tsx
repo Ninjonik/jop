@@ -76,7 +76,17 @@ export function EddHelp({ onClose }: { onClose: () => void }) {
             <dt>{t('Predv. odchod')}</dt>
             <dd>{t('Ohlásený predvídaný odchod. Nie je to plánovaný čas z grafikonu.')}</dd>
             <dt>{t('Prijatie')}</dt>
-            <dd>{t('Čas prijatia vlaku susednou dopravňou; nie čas príchodu vlaku.')}</dd>
+            <dd>
+              {t(
+                'Prijatie je čas výslovného prijatia pri telefonickej výmene. Traťový súhlas nie je prijatím konkrétneho vlaku. Pri normálnom TZZ sa prijatie automaticky nevymýšľa.',
+              )}
+            </dd>
+            <dt>{t('Odhláška')}</dt>
+            <dd>
+              {t(
+                'RPB: po vykonanom uvoľnení zariadenia na pulte. AH: po automatickom uvoľnení. Telefonicky: výslovná správa s potvrdením úplného uvoľnenia oddielu. Samotný príchod vlaku nestačí.',
+              )}
+            </dd>
             <dt>{t('Odchod sus. stanice')}</dt>
             <dd>{t('Hlásený skutočný odchod z predchádzajúcej stanice.')}</dd>
             <dt>
@@ -101,7 +111,7 @@ export function EddHelp({ onClose }: { onClose: () => void }) {
           <h3>{t('Pobyt, posun a opravy')}</h3>
           <p>
             {t(
-              'Pobyt ponechá vlak v stanici bez zápisu odchodu. Odhad a meškanie sa môžu ďalej meniť; skutočný odchod zapíšte pri odchode vlaku. Na začatie pobytu treba príchod alebo východiskový vlak.',
+              'Pobyt sa začne automaticky po zápise príchodu a skončí zápisom odchodu. Odhad odchodu a meškanie sa menia s časom; skutočný odchod zostáva prázdny. Východiskový vlak bez potvrdenej prítomnosti nemá vymyslený príchod.',
             )}
           </p>
           <p>

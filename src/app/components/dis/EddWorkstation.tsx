@@ -14,6 +14,7 @@ import { useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
 import { useRef, useState } from 'react';
 import { EddJournalGrid } from './EddJournalGrid';
+import { GvdDialog } from './GvdDialog';
 import { TrainCategoryOptions } from './TrainCategoryOptions';
 import { useTrainWorkspace } from './TrainWorkspace';
 import './edd.css';
@@ -32,7 +33,12 @@ export type EddSnapshot = {
   operator?: string | null;
   records: EddEntry[];
   messages: EddMessage[];
-  contacts: { stationId: string; name: string; neighbour: boolean }[];
+  contacts: {
+    stationId: string;
+    name: string;
+    neighbour: boolean;
+    blockMethod?: import('@/lib/dis/edd-block').BlockMethod;
+  }[];
 };
 const movementNames: Record<EddMovement, string> = {
   stop: 'Zastavujúci',
@@ -138,7 +144,7 @@ export function EddWorkstation({
     }
   }
   function choose(record: EddEntry, prepareCommunication = false) {
-    setSelectedId(record.$id);
+    if (!prepareCommunication) setSelectedId(record.$id);
     setEditRevision(record.revision);
     setDetails({ track: record.track, notes: record.notes || '', movement: record.movement });
     if (prepareCommunication) onSelectEntry?.(record);
@@ -287,139 +293,147 @@ export function EddWorkstation({
             }}
           />
           {selected && (
-            <section className="edd-detail">
-              <div className="edd-toolbar">
-                <strong>
-                  {selected.trainType} {selected.trainNumber}
-                </strong>
-                <span>{t(movementNames[selected.movement])}</span>
-                <button className="aero-btn" onClick={() => setSelectedId('')}>
-                  {t('Zavrieť')}
-                </button>
-              </div>
-              {writable && (
-                <>
-                  <form
-                    className="edd-toolbar"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void command({
-                        command: 'edit',
-                        action: 'details',
-                        id: selected.$id,
-                        expectedRevision: editRevision,
-                        ...details,
-                      });
-                    }}
-                  >
-                    <label>
-                      {t('Koľaj')}{' '}
-                      <input
-                        className="aero-input edd-track"
-                        maxLength={16}
-                        value={details.track}
-                        onChange={(e) => setDetails({ ...details, track: e.target.value })}
-                      />
-                    </label>
-                    <select
-                      className="aero-select"
-                      aria-label={t('Druh pohybu')}
-                      disabled={!!selected.actualArrival || !!selected.actualDeparture}
-                      value={details.movement}
-                      onChange={(e) =>
-                        setDetails({ ...details, movement: e.target.value as EddMovement })
-                      }
+            <GvdDialog
+              title={t('Údaje vlaku') + ' · ' + selected.trainNumber}
+              compact
+              onClose={() => {
+                if (!busy) setSelectedId('');
+              }}
+            >
+              <section className="edd-detail">
+                <div className="edd-toolbar">
+                  <strong>
+                    {selected.trainType} {selected.trainNumber}
+                  </strong>
+                  <span>{t(movementNames[selected.movement])}</span>
+                  <button className="aero-btn" onClick={() => setSelectedId('')}>
+                    {t('Zavrieť')}
+                  </button>
+                </div>
+                {writable && (
+                  <>
+                    <form
+                      className="edd-toolbar"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void command({
+                          command: 'edit',
+                          action: 'details',
+                          id: selected.$id,
+                          expectedRevision: editRevision,
+                          ...details,
+                        });
+                      }}
                     >
-                      {Object.entries(movementNames).map(([key, label]) => (
-                        <option key={key} value={key}>
-                          {t(label)}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      className="aero-input edd-note-input"
-                      aria-label={t('Poznámka')}
-                      placeholder={t('Poznámka')}
-                      maxLength={500}
-                      value={details.notes}
-                      onChange={(e) => setDetails({ ...details, notes: e.target.value })}
-                    />
-                    <button className="aero-btn" disabled={busy}>
-                      {t('Uložiť údaje')}
-                    </button>
-                  </form>
-                  <div className="edd-toolbar">
-                    <button
-                      className="aero-btn"
-                      onClick={() => traffic.openTrain(selected.trainNumber)}
-                    >
-                      {t('Zrušenie vlaku v relácii')}
-                    </button>
-                  </div>
-                  {selected.status === 'cancelled' && (
-                    <div className="edd-toolbar">
-                      <input
-                        className="aero-input edd-note-input"
-                        aria-label={t('Dôvod opravy alebo zrušenia')}
-                        placeholder={t('Dôvod opravy alebo zrušenia')}
-                        value={reason}
-                        maxLength={500}
-                        onChange={(e) => setReason(e.target.value)}
-                      />
-                      <button
-                        className="aero-btn"
-                        disabled={busy || !reason.trim()}
-                        onClick={() =>
-                          void command({
-                            command: 'edit',
-                            action: selected.status === 'cancelled' ? 'restore' : 'cancel',
-                            id: selected.$id,
-                            expectedRevision: editRevision,
-                            reason,
-                          })
+                      <label>
+                        {t('Koľaj')}{' '}
+                        <input
+                          className="aero-input edd-track"
+                          maxLength={16}
+                          value={details.track}
+                          onChange={(e) => setDetails({ ...details, track: e.target.value })}
+                        />
+                      </label>
+                      <select
+                        className="aero-select"
+                        aria-label={t('Druh pohybu')}
+                        disabled={!!selected.actualArrival || !!selected.actualDeparture}
+                        value={details.movement}
+                        onChange={(e) =>
+                          setDetails({ ...details, movement: e.target.value as EddMovement })
                         }
                       >
-                        {t(selected.status === 'cancelled' ? 'Obnoviť vlak' : 'Zrušiť vlak')}
+                        {Object.entries(movementNames).map(([key, label]) => (
+                          <option key={key} value={key}>
+                            {t(label)}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        className="aero-input edd-note-input"
+                        aria-label={t('Poznámka')}
+                        placeholder={t('Poznámka')}
+                        maxLength={500}
+                        value={details.notes}
+                        onChange={(e) => setDetails({ ...details, notes: e.target.value })}
+                      />
+                      <button className="aero-btn" disabled={busy}>
+                        {t('Uložiť údaje')}
+                      </button>
+                    </form>
+                    <div className="edd-toolbar">
+                      <button
+                        className="aero-btn"
+                        onClick={() => traffic.openTrain(selected.trainNumber)}
+                      >
+                        {t('Zrušenie vlaku v relácii')}
                       </button>
                     </div>
-                  )}
-                </>
-              )}
-              <details>
-                <summary>
-                  {t('História zápisov')} ({selected.history.length})
-                </summary>
-                <ul className="edd-history">
-                  {selected.history.map((h, i) => (
-                    <li key={i}>
-                      <strong>
-                        {h.operatingDate} {eddClock(h.operatingTime)} · {h.operator}
-                      </strong>{' '}
-                      ·{' '}
-                      {t(
-                        (
-                          {
-                            record: 'Zápis pohybu',
-                            correct: 'Oprava',
-                            details: 'Úprava údajov',
-                            cancel: 'Zrušenie',
-                            restore: 'Obnovenie vlaku',
-                          } as Record<string, string>
-                        )[h.action.split(':')[0]] || h.action,
-                      )}
-                      {h.action.includes(':')
-                        ? ` / ${t(h.action.split(':')[1] === 'arrival' ? 'Príchod' : 'Odchod')}`
-                        : ''}
-                      {h.reason ? ` — ${h.reason}` : ''}
-                      <details>
-                        <summary>{t('Pred zmenou / po zmene')}</summary>
-                        <HistoryValues before={h.before} after={h.after} />
-                      </details>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </section>
+                    {selected.status === 'cancelled' && (
+                      <div className="edd-toolbar">
+                        <input
+                          className="aero-input edd-note-input"
+                          aria-label={t('Dôvod opravy alebo zrušenia')}
+                          placeholder={t('Dôvod opravy alebo zrušenia')}
+                          value={reason}
+                          maxLength={500}
+                          onChange={(e) => setReason(e.target.value)}
+                        />
+                        <button
+                          className="aero-btn"
+                          disabled={busy || !reason.trim()}
+                          onClick={() =>
+                            void command({
+                              command: 'edit',
+                              action: selected.status === 'cancelled' ? 'restore' : 'cancel',
+                              id: selected.$id,
+                              expectedRevision: editRevision,
+                              reason,
+                            })
+                          }
+                        >
+                          {t(selected.status === 'cancelled' ? 'Obnoviť vlak' : 'Zrušiť vlak')}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+                <details>
+                  <summary>
+                    {t('História zápisov')} ({selected.history.length})
+                  </summary>
+                  <ul className="edd-history">
+                    {selected.history.map((h, i) => (
+                      <li key={i}>
+                        <strong>
+                          {h.operatingDate} {eddClock(h.operatingTime)} · {h.operator}
+                        </strong>{' '}
+                        ·{' '}
+                        {t(
+                          (
+                            {
+                              record: 'Zápis pohybu',
+                              correct: 'Oprava',
+                              details: 'Úprava údajov',
+                              cancel: 'Zrušenie',
+                              restore: 'Obnovenie vlaku',
+                            } as Record<string, string>
+                          )[h.action.split(':')[0]] || h.action,
+                        )}
+                        {h.action.includes(':')
+                          ? ` / ${t(h.action.split(':')[1] === 'arrival' ? 'Príchod' : 'Odchod')}`
+                          : ''}
+                        {h.reason ? ` — ${h.reason}` : ''}
+                        <details>
+                          <summary>{t('Pred zmenou / po zmene')}</summary>
+                          <HistoryValues before={h.before} after={h.after} />
+                        </details>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </section>
+            </GvdDialog>
           )}
         </main>
       </div>

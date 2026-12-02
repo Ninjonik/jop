@@ -1,8 +1,12 @@
+import { ApproachBell } from '@/app/components/dis/ApproachBell';
 import type { DisplayMessage } from '@/app/components/dis/ChatMessageView';
 import { ChatMessageView } from '@/app/components/dis/ChatMessageView';
+import { DisClockOffsetButton } from '@/app/components/dis/DisClock';
 import { EddMessageComposer } from '@/app/components/dis/EddMessageComposer';
 import { EddTableView } from '@/app/components/dis/EddTableView';
+import { GvdDialog } from '@/app/components/dis/GvdDialog';
 import { ModuleArrowNavigation } from '@/app/components/dis/ModuleArrowNavigation';
+import { SettingsView } from '@/app/components/dis/SettingsView';
 import { TpvFullView } from '@/app/components/dis/TpvFullView';
 import { TrainWorkspace } from '@/app/components/dis/TrainWorkspace';
 import { ResizablePanel } from '@/app/components/ui/ResizablePanel';
@@ -12,15 +16,20 @@ import { mergeChatMessages, type ChatMessage } from '@/lib/dis/chat';
 import type { EddEntry, EddReply } from '@/lib/dis/edd';
 import { useEddOutbox } from '@/lib/dis/use-edd-outbox';
 import { I18nProvider, setLocale, useTranslation } from '@/lib/i18n/client';
+import type { StationDocument } from '@/lib/station/domain';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import {
   advancePreviewClock,
   disFetch,
+  previewBlockWorking,
   previewChatHistory,
+  previewEarlyArrival,
+  previewEquipmentClearance,
   previewOverlap,
   previewPlainMessage,
+  previewWaiting,
   simulateFailure,
 } from './api';
 import { setStation } from './auth';
@@ -29,6 +38,9 @@ function Preview() {
   const { profile } = useDisAuth();
   const outbox = useEddOutbox(profile);
   const [selectedEntry, setSelectedEntry] = useState<EddEntry>();
+  const [bellToken, setBellToken] = useState('');
+  const [soundSettings, setSoundSettings] = useState(false);
+  const [admin, setAdmin] = useState(true);
   const [view, setView] = useState<'edd' | 'tpv'>('edd');
   const [stationId, select] = useState('kolarovo');
   const [multiple, setMultiple] = useState(true);
@@ -44,8 +56,51 @@ function Preview() {
             style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}
           >
             <div className="edd-toolbar">
+              <ApproachBell
+                enabled
+                station={
+                  {
+                    sessionId: 'edd-preview',
+                    stationId,
+                    runtime: { approachBellTokens: bellToken ? { link: bellToken } : {} },
+                  } as unknown as StationDocument
+                }
+              />
+              {soundSettings && (
+                <GvdDialog title="Nastavenia zvuku" onClose={() => setSoundSettings(false)}>
+                  <SettingsView />
+                </GvdDialog>
+              )}
+              <button className="aero-btn" onClick={() => setBellToken(crypto.randomUUID())}>
+                Test: predhláška
+              </button>
+              <button className="aero-btn" onClick={() => setSoundSettings(true)}>
+                Nastavenia zvuku
+              </button>
+              <select
+                aria-label="Test: zabezpečenie"
+                className="aero-select"
+                defaultValue="rpb"
+                onChange={(e) => previewBlockWorking(e.target.value as 'rpb' | 'ah' | 'telephone')}
+              >
+                <option value="rpb">Test: RPB</option>
+                <option value="ah">Test: AH</option>
+                <option value="telephone">Test: telefón</option>
+              </select>
+              <button className="aero-btn" onClick={previewEquipmentClearance}>
+                Test: odhláška TZZ
+              </button>
               <strong>EDD · UKÁŽKOVÉ ÚDAJE / SAMPLE DATA</strong>
               <span>Bez pripojenia k hre / No game connection</span>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={admin}
+                  onChange={(e) => setAdmin(e.target.checked)}
+                />
+                Administrator
+              </label>
+              <DisClockOffsetButton sessionId="edd-preview" canManage={admin} />
               <button className="aero-btn" onClick={() => setView('edd')}>
                 EDD
               </button>
@@ -100,6 +155,12 @@ function Preview() {
               <button className="aero-btn" onClick={advancePreviewClock}>
                 Test: +1 min
               </button>
+              <button className="aero-btn" onClick={previewEarlyArrival}>
+                Test: skorý príchod
+              </button>
+              <button className="aero-btn" onClick={previewWaiting}>
+                Test: automatický pobyt
+              </button>
               <button className="aero-btn" onClick={simulateFailure}>
                 Test: ďalšie uloženie zlyhá
               </button>
@@ -129,22 +190,6 @@ function Preview() {
                     active={view === 'tpv'}
                   />
                 </div>
-                <ResizablePanel
-                  id="preview-operating-messages"
-                  title="Dopravné správy"
-                  edge="bottom"
-                  defaultSize={190}
-                >
-                  <EddMessageComposer
-                    key={stationId}
-                    sessionId="edd-preview"
-                    stationId={stationId}
-                    reply={reply}
-                    onSend={outbox.send}
-                    selected={selectedEntry?.stationId === stationId ? selectedEntry : undefined}
-                    onOpenChat={setTarget}
-                  />
-                </ResizablePanel>
               </div>
               <ResizablePanel
                 id="edd-preview-communication"
@@ -160,6 +205,17 @@ function Preview() {
                   outgoing={outbox.messages}
                   onRetry={outbox.retry}
                   onConfirm={outbox.confirm}
+                  operatingMessages={
+                    <EddMessageComposer
+                      key={stationId}
+                      sessionId="edd-preview"
+                      stationId={stationId}
+                      reply={reply}
+                      onSend={outbox.send}
+                      selected={selectedEntry?.stationId === stationId ? selectedEntry : undefined}
+                      onOpenChat={setTarget}
+                    />
+                  }
                   onReply={setReply}
                 />
               </ResizablePanel>
@@ -177,7 +233,9 @@ function PreviewChat({
   outgoing,
   onRetry,
   onConfirm,
+  operatingMessages,
 }: {
+  operatingMessages?: import('react').ReactNode;
   stationId: string;
   target: string;
   onReply: (reply: EddReply) => void;
@@ -239,6 +297,7 @@ function PreviewChat({
           />
         ))}
       </div>
+      {operatingMessages}
       <form
         className="edd-toolbar"
         onSubmit={(e) => {

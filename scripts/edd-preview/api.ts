@@ -1,6 +1,11 @@
 import type { EddSnapshot } from '@/app/components/dis/EddWorkstation';
 import type { ChatMessage } from '@/lib/dis/chat';
-import { operatingClockParts } from '@/lib/dis/clock';
+import {
+  defaultGameClock,
+  gameClockSecond,
+  operatingClockParts,
+  type GameClockSettings,
+} from '@/lib/dis/clock';
 import {
   canRecord,
   eddTimeSchema,
@@ -10,8 +15,10 @@ import {
   type EddEntry,
   type EddMessage,
 } from '@/lib/dis/edd';
+import type { BlockMethod } from '@/lib/dis/edd-block';
 import { canEditJournalColumn, journalMessageUpdates } from '@/lib/dis/edd-journal';
 import { seedRailwayNetwork } from '@/lib/dis/railway-network';
+import { invalidateDisReads } from '@/lib/dis/read-cache';
 import type { Timetable } from '@/lib/dis/timetable';
 const sessionId = 'edd-preview';
 const rows: EddEntry[] = [];
@@ -173,6 +180,8 @@ export function simulateFailure() {
   failNext = true;
 }
 const sampleStart = operatingClockParts();
+let gameClock: GameClockSettings = { ...defaultGameClock };
+let blockMode: BlockMethod = 'rpb';
 let offsetMinutes =
   15 * 60 +
   15 -
@@ -181,6 +190,8 @@ function clock() {
   return {
     sessionId,
     offsetMinutes,
+    gameClock,
+    gameSecondOfDay: gameClockSecond(gameClock, offsetMinutes),
     configured: false,
     serverUnixMs: Date.now(),
     ...operatingClockParts(offsetMinutes),
@@ -228,7 +239,13 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
         },
       ],
     } as T;
-  if (path === '/api/dis/session-clock') return { clock: clock() } as T;
+  if (path === '/api/dis/session-clock') {
+    if (c) {
+      offsetMinutes = c.offsetMinutes;
+      gameClock = c.gameClock || gameClock;
+    }
+    return { clock: clock() } as T;
+  }
   if (path === '/api/dis/preferences') {
     if (c) preferences.set(c.key, c.value);
     return { value: preferences.get(c?.key || parsed.searchParams.get('key')!) || null } as T;
@@ -239,7 +256,9 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     return structuredClone({
       canWrite: true,
       operator: stationId === 'kolarovo' ? 'Novák' : 'Kováč',
-      records: rows.filter((r) => r.stationId === stationId),
+      records: rows
+        .filter((r) => r.stationId === stationId)
+        .map((r) => ({ ...r, blockWorking: { arrival: blockMode, departure: blockMode } })),
       messages: messages
         .filter((m) => m.fromStation === stationId || m.toStation === stationId)
         .slice()
@@ -249,6 +268,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
           stationId: stationId === 'kolarovo' ? 'vesele' : 'kolarovo',
           name: stationId === 'kolarovo' ? 'Veselé' : 'Kolárovo',
           neighbour: true,
+          blockMethod: blockMode,
         },
       ],
     } satisfies EddSnapshot) as T;
@@ -281,7 +301,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     if (action === 'start') r.journalStartedAt ||= new Date().toISOString();
     else if (action === 'journal') {
       const { side, column, value } = c.journalEdit;
-      if (!canEditJournalColumn(side, column))
+      if (!canEditJournalColumn(side, column, c.telephoneWorking))
         throw new Error('Tento údaj preberá denník zo susednej stanice.');
       r.journal = {
         ...r.journal,
@@ -376,6 +396,18 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     });
     r.revision++;
   } else if (c.command === 'send') {
+    const source = messages.find((m) => m.id === c.replyToId);
+    if (
+      blockMode !== 'telephone' &&
+      ['offer', 'accept', 'wait', 'cancel', 'odhlaska'].includes(c.kind) &&
+      !c.telephoneWorking &&
+      !source?.telephoneWorking
+    )
+      throw new Error(
+        'Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.',
+      );
+    if (c.telephoneWorking && ['offer', 'odhlaska'].includes(c.kind) && !c.text?.trim())
+      throw new Error('Uveďte dôvod telefonického dorozumievania.');
     if (requests.has(c.requestId)) return { message: requests.get(c.requestId) } as T;
     if (c.kind === 'odhlaska' && !c.wholeTrainConfirmed)
       throw new Error('Potvrďte, že celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.');
@@ -386,6 +418,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     const forms = stationForms(stationId === 'kolarovo' ? 'Kolárovo' : 'Veselé');
     const m: EddMessage = {
       ...c,
+      telephoneWorking: c.telephoneWorking || source?.telephoneWorking,
       id: crypto.randomUUID(),
       fromStation: stationId,
       createdAt: new Date().toISOString(),
@@ -405,6 +438,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     };
     requests.set(c.requestId, m);
     messages.push(m);
+    m.sentOperatingDate = clock().date;
     m.sentOperatingTime = clock().minuteTime;
     for (const r of rows.filter((r) => r.trainNumber === m.trainNumber)) {
       for (const f of journalMessageUpdates(m, r.stationId)) {
@@ -447,6 +481,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
 
 export function advancePreviewClock() {
   offsetMinutes += 1;
+  invalidateDisReads(['/api/dis/traffic', '/api/dis/session-clock', '/api/dis/edd']);
 }
 
 export function previewOverlap() {
@@ -459,4 +494,43 @@ export function previewOverlap() {
     timetableId: 'preview-overlap',
     trainNumber: '3190',
   });
+}
+
+export function previewEarlyArrival() {
+  const departure = rows.find((r) => r.trainNumber === '3150' && r.stationId === 'vesele')!;
+  const arrival = rows.find((r) => r.trainNumber === '3150' && r.stationId === 'kolarovo')!;
+  Object.assign(departure, { actualDeparture: '15:00', revision: departure.revision + 1 });
+  Object.assign(arrival, { actualArrival: '15:09', revision: arrival.revision + 1 });
+  invalidateDisReads(['/api/dis/traffic', '/api/dis/edd']);
+}
+export function previewWaiting() {
+  const row = rows.find((r) => r.trainNumber === '90001' && r.stationId === 'kolarovo')!;
+  Object.assign(row, { actualArrival: '15:29', actualDeparture: '', revision: row.revision + 1 });
+  const real = operatingClockParts(0).minuteTime;
+  offsetMinutes = 15 * 60 + 35 - Number(real.slice(0, 2)) * 60 - Number(real.slice(3));
+  invalidateDisReads(['/api/dis/traffic', '/api/dis/session-clock', '/api/dis/edd']);
+}
+
+export function previewBlockWorking(mode: BlockMethod) {
+  blockMode = mode;
+  for (const r of rows) r.blockWorking = { arrival: mode, departure: mode };
+  invalidateDisReads(['/api/dis/edd']);
+}
+export function previewEquipmentClearance() {
+  for (const r of rows.filter((r) => r.trainNumber === '5849')) {
+    const side = r.stationId === 'kolarovo' ? 'departure' : 'arrival';
+    r.journal = {
+      ...r.journal,
+      [side]: {
+        ...r.journal?.[side],
+        clearanceAt: {
+          value: clock().minuteTime,
+          date: clock().date,
+          source: 'block:preview',
+          at: new Date().toISOString(),
+        },
+      },
+    };
+  }
+  invalidateDisReads(['/api/dis/edd']);
 }

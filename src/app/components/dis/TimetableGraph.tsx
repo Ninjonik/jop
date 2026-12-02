@@ -19,7 +19,12 @@ import {
   type Timetable,
   type TimetableInput,
 } from '@/lib/dis/timetable';
-import { followTimeScroll, placeTrainNumber } from '@/lib/dis/tpv-graph-layout';
+import {
+  chronologicalPath,
+  followTimeScroll,
+  placeTrainNumber,
+  trainStroke,
+} from '@/lib/dis/tpv-graph-layout';
 import {
   graphTrainStops,
   isFreightTrain,
@@ -76,6 +81,10 @@ export function TimetableGraph({
     order: string[];
     highlights: string[];
     followTime: boolean;
+    labelMode: string;
+    numberSize: number;
+    lineScale: number;
+    freightFilter: string;
   }>(
     `ncp:${preferenceScope}:${preferenceHash(
       incomingStations
@@ -93,6 +102,10 @@ export function TimetableGraph({
       order: incomingStations.map((s) => s.stationId),
       highlights: [],
       followTime: false,
+      labelMode: 'deviation',
+      numberSize: 17,
+      lineScale: 1,
+      freightFilter: 'all',
     },
   );
   const orderedIds = followStationOrder
@@ -134,6 +147,30 @@ export function TimetableGraph({
   const snapMinutes = Math.max(0.5, Math.min(30, preferences.snapMinutes));
   const setSnapMinutes = (snapMinutes: number) => setPreferences({ snapMinutes });
   const scroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = scroll.current;
+    if (!node) return;
+    const wheel = (event: WheelEvent) => {
+      if ((event.target as HTMLElement)?.closest?.('input,select,textarea')) return;
+      if (event.ctrlKey) {
+        event.preventDefault();
+        const next = Math.max(0.2, Math.min(20, timeScale * (event.deltaY < 0 ? 1.15 : 1 / 1.15)));
+        const at = event.clientX - node.getBoundingClientRect().left;
+        const minute = (node.scrollLeft + at - 180) / timeScale;
+        setPreferences({ timeScale: next });
+        requestAnimationFrame(() => {
+          node.scrollLeft = Math.max(0, minute * next + 180 - at);
+        });
+        setFollowPaused(true);
+      } else if (event.shiftKey) {
+        event.preventDefault();
+        node.scrollLeft += event.deltaY || event.deltaX;
+        setFollowPaused(true);
+      }
+    };
+    node.addEventListener('wheel', wheel, { passive: false });
+    return () => node.removeEventListener('wheel', wheel);
+  }, [timeScale, setPreferences]);
   const svg = useRef<SVGSVGElement>(null);
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const highlightedStations = preferences.highlights;
@@ -203,6 +240,16 @@ export function TimetableGraph({
           .toLocaleLowerCase()
           .includes(search.toLocaleLowerCase())) &&
       (!category || train.trainType === category) &&
+      (!live ||
+        !isFreightTrain(train.trainType) ||
+        ((preferences.freightFilter || 'all') !== 'hide' &&
+          ((preferences.freightFilter || 'all') !== 'started' ||
+            records.some(
+              (r) =>
+                r.trainNumber === train.trainNumber &&
+                (!('timetableId' in r) || !r.timetableId || r.timetableId === train.$id) &&
+                !!r.actualDeparture,
+            )))) &&
       (!onlySelected || train.$id === activeId) &&
       (!direction ||
         (stationIndex(train.stops.at(-1)!.station) >= stationIndex(train.stops[0].station)
@@ -249,7 +296,12 @@ export function TimetableGraph({
           (height - 100)
       : 60 + stations.findIndex((s) => stationKey(s.stationId) === stationKey(id)) * stationScale;
   const visible = (id: string) => stations.some((s) => stationKey(s.stationId) === stationKey(id));
-  const actual = (train: Timetable) => records.filter((r) => r.trainNumber === train.trainNumber);
+  const actual = (train: Timetable) =>
+    records.filter(
+      (r) =>
+        r.trainNumber === train.trainNumber &&
+        (!('timetableId' in r) || !r.timetableId || r.timetableId === train.$id),
+    );
   const cursorMinute = live ? currentMinute : (referenceMinute ?? currentMinute);
   const current =
     cursorMinute !== undefined && cursorMinute < minimum && maximum >= 1440
@@ -629,6 +681,63 @@ export function TimetableGraph({
           />
           {t('Iba vybraný vlak')}
         </label>
+        {live && (
+          <>
+            <label>
+              {t('Popisy')}
+              <select
+                className="aero-select"
+                value={preferences.labelMode || 'deviation'}
+                onChange={(e) => setPreferences({ labelMode: e.target.value })}
+              >
+                <option value="deviation">{t('Odchýlky')}</option>
+                <option value="times">{t('Časy')}</option>
+                <option value="none">{t('Bez popisov')}</option>
+              </select>
+            </label>
+            <label>
+              {t('Nákladné vlaky')}
+              <select
+                className="aero-select"
+                value={preferences.freightFilter || 'all'}
+                onChange={(e) => setPreferences({ freightFilter: e.target.value })}
+              >
+                <option value="all">{t('Všetky')}</option>
+                <option value="started">{t('Iba vypravené')}</option>
+                <option value="hide">{t('Skryť')}</option>
+              </select>
+            </label>
+            <label>
+              {t('Písmo')}
+              <input
+                className="aero-input"
+                style={{ width: 55 }}
+                type="number"
+                min={12}
+                max={24}
+                value={preferences.numberSize || 17}
+                onChange={(e) =>
+                  setPreferences({ numberSize: Math.max(12, Math.min(24, Number(e.target.value))) })
+                }
+              />
+            </label>
+            <label>
+              {t('Hrúbka čiar')}
+              <input
+                className="aero-input"
+                style={{ width: 55 }}
+                type="number"
+                min={0.75}
+                max={2}
+                step={0.25}
+                value={preferences.lineScale || 1}
+                onChange={(e) =>
+                  setPreferences({ lineScale: Math.max(0.75, Math.min(2, Number(e.target.value))) })
+                }
+              />
+            </label>
+          </>
+        )}
         {onEdit && (
           <label>
             <input
@@ -713,6 +822,14 @@ export function TimetableGraph({
           {t(fullDay ? 'Rozsah vlakov' : 'Celý deň')}
         </button>
       </div>
+      {live &&
+        validSchedules.some(({ stops }) =>
+          stops.some((stop) => 'timeInconsistent' in stop && stop.timeInconsistent),
+        ) && (
+          <p className="edd-error" role="alert">
+            {t('Zápisy pohybov si časovo odporujú. Opravte skutočné časy v EDD.')}
+          </p>
+        )}
       {!!graphIssues.length && (
         <details className="gvd-graph-conflicts">
           <summary>
@@ -723,6 +840,16 @@ export function TimetableGraph({
               <li key={i}>{t(issue.message)}</li>
             ))}
           </ul>
+        </details>
+      )}
+      {live && (
+        <details className="gvd-graph-conflicts">
+          <summary>{t('Legenda TPV')}</summary>
+          <p>
+            {t(
+              'Plná čiara: potvrdený pohyb. Tečkovaná: odhad. Červená: zrušená časť trasy. Odhad nie je údaj snímača ani povolenie na jazdu.',
+            )}
+          </p>
         </details>
       )}
       <div className="gvd-graph-body">
@@ -865,7 +992,7 @@ export function TimetableGraph({
                       y2={height - 20}
                       stroke="var(--tpv-grid-line)"
                       strokeWidth={minute % 60 === 0 ? 2 : minute % 30 === 0 ? 1.3 : 0.6}
-                      strokeDasharray={minute % 30 === 0 ? '6 4' : undefined}
+                      strokeDasharray={minute % 60 !== 0 && minute % 30 === 0 ? '6 4' : undefined}
                     />
                     <text x={x(minute) - 15} y={25} fill="var(--aero-text)" fontSize={11}>
                       {formatMinute(minute)}
@@ -873,6 +1000,14 @@ export function TimetableGraph({
                     </text>
                   </g>
                 ))}
+                {timeScale >= 5 &&
+                  Array.from({ length: Math.ceil(maximum - minimum) + 1 }, (_, i) => minimum + i)
+                    .filter((minute) => minute % 5 !== 0)
+                    .map((minute) => (
+                      <g key={'minute-' + minute} stroke="var(--tpv-grid-line)" strokeWidth={0.6}>
+                        <line x1={x(minute)} x2={x(minute)} y1={38} y2={43} />
+                      </g>
+                    ))}
                 {stations.map((station) => (
                   <g
                     key={station.stationId}
@@ -896,7 +1031,20 @@ export function TimetableGraph({
                       stroke={
                         highlightedStations.includes(station.stationId) ? '#3386c0' : '#ffbf80'
                       }
-                      strokeWidth={highlightedStations.includes(station.stationId) ? 2 : 1}
+                      strokeWidth={
+                        highlightedStations.includes(station.stationId)
+                          ? 2.5
+                          : ['Stanica', 'Výhybňa'].includes(pointKind(station.name))
+                            ? 1.5
+                            : 0.7
+                      }
+                      strokeDasharray={
+                        pointKind(station.name) === 'Zastávka'
+                          ? '1 3'
+                          : pointKind(station.name) === 'Odbočka'
+                            ? '7 3 1 3'
+                            : undefined
+                      }
                     />
                     <circle
                       cx={8}
@@ -912,7 +1060,7 @@ export function TimetableGraph({
                       x={18}
                       y={y(station.stationId) - 5}
                       fontSize={12}
-                      fontWeight={600}
+                      fontWeight={pointKind(station.name) === 'Zastávka' ? 400 : 600}
                       fill="var(--aero-text)"
                     >
                       {getStationDisplayName(station.name)}
@@ -920,7 +1068,13 @@ export function TimetableGraph({
                   </g>
                 ))}
                 {schedules.map(({ train, stops }) => {
-                  const color = colour(train);
+                  const color = ['Pom', 'Služ'].includes(train.trainType)
+                    ? '#9b6835'
+                    : colour(train);
+                  const lineWidth =
+                    trainStroke(train.trainType) *
+                    (preferences.lineScale || 1) *
+                    (train.$id === activeId ? 1.45 : 1);
                   const cancellation = live
                     ? trainCancellation(train, records as EddEntry[])
                     : undefined;
@@ -1011,8 +1165,8 @@ export function TimetableGraph({
                   return (
                     <g key={train.$id}>
                       {drag?.trainId === train.$id && dragDelta !== 0 && (
-                        <polyline
-                          points={points.join(' ')}
+                        <path
+                          d={chronologicalPath(points)}
                           transform={
                             drag.stop === undefined
                               ? `translate(${dragDelta * timeScale} 0)`
@@ -1064,28 +1218,24 @@ export function TimetableGraph({
                           cursor: dragEnabled && train.$id === editableId ? 'ew-resize' : 'pointer',
                         }}
                       >
-                        <polyline
-                          points={basePoints.join(' ')}
+                        <path
+                          d={chronologicalPath(basePoints)}
                           fill="none"
                           stroke={color}
-                          strokeWidth={
-                            live
-                              ? train.$id === activeId
-                                ? 4.4
-                                : 2.8
-                              : train.$id === activeId
-                                ? 3.6
-                                : 2
-                          }
+                          strokeWidth={live ? lineWidth : train.$id === activeId ? 3.6 : 2}
                           markerEnd={leaves ? `url(#${markerId})` : undefined}
                           markerStart={enters ? `url(#${markerId})` : undefined}
                           strokeDasharray={
-                            live ? (train.$id === activeId ? '4.4 5.6' : '2.8 4.2') : undefined
+                            live
+                              ? train.trainType === 'Lv'
+                                ? '9 5'
+                                : lineWidth + ' ' + lineWidth * 1.6
+                              : undefined
                           }
                           strokeLinecap="butt"
                         />
-                        <polyline
-                          points={points.join(' ')}
+                        <path
+                          d={chronologicalPath(points)}
                           fill="none"
                           stroke="transparent"
                           strokeWidth={12}
@@ -1104,7 +1254,7 @@ export function TimetableGraph({
                             paintOrder="stroke"
                             strokeLinejoin="round"
                             fill={color}
-                            fontSize={live ? 17 : 15}
+                            fontSize={live ? preferences.numberSize || 17 : 15}
                             fontWeight={train.$id === activeId ? 700 : 400}
                           >
                             {train.trainNumber}
@@ -1159,7 +1309,7 @@ export function TimetableGraph({
                                   points={segment.map((point) => point.x + ',' + point.y).join(' ')}
                                   fill="none"
                                   stroke={color}
-                                  strokeWidth={train.$id === activeId ? 4.4 : 2.8}
+                                  strokeWidth={lineWidth}
                                   pointerEvents="none"
                                 />
                               ),
@@ -1174,7 +1324,8 @@ export function TimetableGraph({
                           pointerEvents="none"
                         />
                       )}
-                      {train.$id === activeId &&
+                      {(!live || preferences.labelMode !== 'none') &&
+                        (train.$id === activeId || live) &&
                         timeScale >= 5 &&
                         stops
                           .filter((stop) => visible(stop.station))
@@ -1187,9 +1338,17 @@ export function TimetableGraph({
                               fontSize={10}
                               pointerEvents="none"
                             >
-                              {stop.arrival === stop.departure
-                                ? stop.arrival
-                                : stop.arrival + '–' + stop.departure}
+                              {preferences.labelMode === 'times'
+                                ? stop.arrival === stop.departure
+                                  ? stop.arrival
+                                  : stop.arrival + '–' + stop.departure
+                                : (() => {
+                                    const planned = unfoldStops(train.stops)[stops.indexOf(stop)];
+                                    const deviation = Math.round(
+                                      stop.departureMinute - planned.departureMinute,
+                                    );
+                                    return deviation ? (deviation > 0 ? '+' : '') + deviation : '';
+                                  })()}
                             </text>
                           ))}
                       {events

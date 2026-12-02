@@ -7,7 +7,7 @@ import type { DriverTrain } from '@/lib/dis/driver-train';
 import type { EddEntry } from '@/lib/dis/edd';
 import { pointKind, type NetworkSnapshot } from '@/lib/dis/railway-network';
 import type { Timetable } from '@/lib/dis/timetable';
-import { clockMinutes, formatMinute } from '@/lib/dis/timetable';
+import { clockMinutes, formatMinute, stationKey } from '@/lib/dis/timetable';
 import {
   lastReportedStop,
   trainCancellation,
@@ -49,6 +49,7 @@ const Context = createContext<{
   sessionId: string;
   stationId: string;
   writable: boolean;
+  updatedAt: number;
   canManageCancellations: boolean;
 }>({
   value: initial,
@@ -61,6 +62,7 @@ const Context = createContext<{
   sessionId: '',
   stationId: '',
   writable: false,
+  updatedAt: 0,
   canManageCancellations: false,
 });
 export const useTrainWorkspace = () => useContext(Context);
@@ -86,7 +88,7 @@ export function TrainWorkspace({
     [],
   );
   const enabled = !!sessionId && (active || !!number);
-  const { value, error, refresh, applyConfirmed } = useDisResource<TrafficSnapshot>(
+  const { value, error, refresh, applyConfirmed, receivedAt } = useDisResource<TrafficSnapshot>(
     enabled ? '/api/dis/traffic?' + new URLSearchParams({ sessionId, liveOnly: 'true' }) : null,
     initial,
     10000,
@@ -125,6 +127,7 @@ export function TrainWorkspace({
       applyRecord,
       error: error || catalogueError,
       available: !!sessionId,
+      updatedAt: receivedAt,
       sessionId,
       stationId,
       writable,
@@ -138,6 +141,7 @@ export function TrainWorkspace({
       applyRecord,
       error,
       catalogueError,
+      receivedAt,
       sessionId,
       stationId,
       writable,
@@ -199,7 +203,17 @@ function TrainOverview({
   const progress = train ? trainProgress(train, value.records, minute) : [];
   const last = lastReportedStop(progress);
   const overview = train ? trainOverviewPoints(train, network?.network) : [];
-  const own = progress.find((stop) => stop.station === stationId)?.record;
+  const localRecord = value.records.find(
+    (r) =>
+      r.stationId === stationId &&
+      (r.timetableId ? r.timetableId === train?.$id : r.trainNumber === number),
+  );
+  const own =
+    progress.find(
+      (stop) =>
+        stationKey(getStationDisplayName(stop.station)) ===
+        stationKey(getStationDisplayName(stationId)),
+    )?.record || localRecord;
   const cancellationRecord = value.records.find(
     (record) =>
       (record.timetableId === train?.$id ||
@@ -207,7 +221,11 @@ function TrainOverview({
       record.cancellation,
   );
   const canCancel = canManageCancellations || (writable && !!own);
-  const ownIndex = progress.findIndex((stop) => stop.station === stationId);
+  const ownIndex = progress.findIndex(
+    (stop) =>
+      stationKey(getStationDisplayName(stop.station)) ===
+      stationKey(getStationDisplayName(stationId)),
+  );
   const cancellation = train ? trainCancellation(train, value.records) : null;
   const cancellationOptions = progress.filter(
     (stop) =>
@@ -418,8 +436,14 @@ function TrainOverview({
                               <>
                                 <strong>{formatMinute(actual).slice(0, 5)}</strong>
                                 <small>
-                                  {t(recorded ? 'Zapísané' : 'Odhad')} · {t('Plán')}:{' '}
-                                  {formatMinute(planned).slice(0, 5)}
+                                  {t(
+                                    recorded
+                                      ? 'Zapísané'
+                                      : stop.reconstructed
+                                        ? 'Spätne odhadnuté'
+                                        : 'Odhad',
+                                  )}{' '}
+                                  · {t('Plán')}: {formatMinute(planned).slice(0, 5)}
                                 </small>
                                 {stop.dwell && event === 'departure' && <small>{t('Pobyt')}</small>}
                               </>
@@ -490,6 +514,9 @@ function TrainOverview({
                         value={selectedCancellationPoint}
                         onChange={(e) => setCancelFrom(e.target.value)}
                       >
+                        {!cancellationOptions.length && (
+                          <option value="">{t('Žiadny ďalší dopravný bod')}</option>
+                        )}
                         {cancellationOptions.map((stop) => (
                           <option key={stop.station} value={stop.station}>
                             {getStationDisplayName(stop.station)}

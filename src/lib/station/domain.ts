@@ -36,6 +36,8 @@ export type SessionDocument = {
     trains: Record<string, MockTrain>;
     lineblocks: Record<string, SessionLineblockRuntimeState>;
     physicalOccupations: Record<string, PhysicalOccupation>;
+    blockTrains?: Record<string, import('../dis/edd-block').BlockTrain>;
+    blockClearances?: import('../dis/edd-block').BlockClearance[];
     levelCrossingDirectionLocks?: Record<string, LevelCrossingDirectionLock>;
   };
 };
@@ -741,6 +743,36 @@ export const sessionDocumentSchema = z.object({
         updatedAt: z.string(),
       }),
     ),
+    blockTrains: z
+      .record(
+        z.string(),
+        z.object({
+          trainNumber: z.string(),
+          timetableId: z.string().nullable().optional(),
+          fromStation: z.string(),
+          toStation: z.string(),
+          enteredAt: z.string(),
+          releaseMethod: z.enum(['rpb', 'ah']).optional(),
+        }),
+      )
+      .default({}),
+    blockClearances: z
+      .array(
+        z.object({
+          id: z.string(),
+          linkId: z.string(),
+          trainNumber: z.string(),
+          timetableId: z.string().nullable().optional(),
+          fromStation: z.string(),
+          toStation: z.string(),
+          enteredAt: z.string(),
+          at: z.string(),
+          date: z.string(),
+          time: z.string(),
+          method: z.enum(['rpb', 'ah']),
+        }),
+      )
+      .default([]),
     physicalOccupations: z
       .record(
         z.string(),

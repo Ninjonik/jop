@@ -2663,3 +2663,9 @@ button:disabled > .aero-icon {
   font-size: 11px;
   color: var(--aero-text-muted);
 }
+.dis-clock-settings { display: grid; gap: 12px; max-width: 720px; }
+.dis-clock-settings fieldset { border: 1px solid var(--aero-panel-border); padding: 10px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.dis-clock-settings legend { color:var(--aero-text); font-weight:600; padding:0 5px; }
+.dis-clock-settings label { display:flex; align-items:center; gap:6px; }
+.dis-clock-settings input[type=number] { width:95px; }
+.dis-clock-settings p { margin:0; line-height:1.45; }
