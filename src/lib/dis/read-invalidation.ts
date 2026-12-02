@@ -1,5 +1,11 @@
 const dependencies: Record<string, readonly string[]> = {
+  passenger_board_inventory: ['/api/dis/passenger-boards'],
+  passenger_board_controls: ['/api/dis/passenger-boards'],
+  passenger_board_overrides: ['/api/dis/passenger-boards'],
+  passenger_board_revisions: ['/api/dis/passenger-boards'],
+  passenger_board_catalogue_changes: ['/api/dis/passenger-boards'],
   timetables_gvd: [
+    '/api/dis/passenger-boards',
     '/api/dis/timetables',
     '/api/dis/session-timetables',
     '/api/dis/station-catalogue',
@@ -9,6 +15,7 @@ const dependencies: Record<string, readonly string[]> = {
     '/api/dis/radio',
   ],
   session_timetables: [
+    '/api/dis/passenger-boards',
     '/api/dis/session-timetables',
     '/api/dis/station-catalogue',
     '/api/dis/traffic',
@@ -21,7 +28,7 @@ const dependencies: Record<string, readonly string[]> = {
   shift_bookings: ['/api/dis/shifts'],
   documents: ['/api/dis/documents'],
   edd_records: ['/api/dis/edd', '/api/dis/traffic'],
-  edd_diary_entries: ['/api/dis/edd', '/api/dis/traffic'],
+  edd_diary_entries: ['/api/dis/edd', '/api/dis/traffic', '/api/dis/passenger-boards'],
   radio_messages: ['/api/dis/radio'],
   railway_lines: ['/api/dis/lines', '/api/dis/timetables', '/api/dis/session-timetables'],
   railway_networks: ['/api/dis/railway-network'],
@@ -32,7 +39,7 @@ const dependencies: Record<string, readonly string[]> = {
   station_reminders: ['/api/dis/station-reminders'],
   session_station_claims: ['/api/dis/station-claims', '/api/dis/edd'],
   session_driver_trains: ['/api/dis/driver-train', '/api/dis/traffic'],
-  session_clocks: ['/api/dis/session-clock', '/api/dis/traffic'],
+  session_clocks: ['/api/dis/session-clock', '/api/dis/traffic', '/api/dis/passenger-boards'],
 };
 export const appwriteReadCollections = [
   'profiles',
@@ -64,6 +71,8 @@ export function pathsForWrite(path: string) {
     'railway-network': 'railway_networks',
     'gvd-profiles': 'gvd_stock_profiles',
     'station-reminders': 'station_reminders',
+    'passenger-boards': 'passenger_board_controls',
+    fields: 'passenger_board_overrides',
     'station-claims': 'session_station_claims',
     'driver-train': 'session_driver_trains',
     'session-clock': 'session_clocks',

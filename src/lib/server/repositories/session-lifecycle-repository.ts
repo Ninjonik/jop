@@ -21,6 +21,9 @@ const sessionCollections = [
   'session_clocks',
   'session_activity',
   'passenger_board_revisions',
+  'passenger_board_inventory',
+  'passenger_board_controls',
+  'passenger_board_overrides',
   'session_chat_messages',
   'edd_diary_entries',
 ];

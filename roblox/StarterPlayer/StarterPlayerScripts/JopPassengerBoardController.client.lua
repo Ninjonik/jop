@@ -561,7 +561,8 @@ renderBoard = function(board, state, seconds)
 		if not data then return end
 		local train
 		local track = tostring(board:GetAttribute("JOPTrack") or board.Name)
-		for _, candidate in ipairs(station and station.departures or {}) do
+		local group = station and station.displayGroups and station.displayGroups["platform:" .. track]
+		for _, candidate in ipairs(group or (station and station.departures) or {}) do
 			if candidate.track == track and not candidate.cancelled then train = candidate break end
 		end
 		for _, side in ipairs(data:GetChildren()) do
@@ -596,7 +597,7 @@ renderBoard = function(board, state, seconds)
 		end
 	end
 	local mode = board:GetAttribute("JOPBoardMode") == "arrivals" and "arrivals" or "departures"
-	local rows = station and station[mode] or {}
+	local rows = station and ((station.displayGroups and station.displayGroups[mode]) or station[mode]) or {}
 	local limit = math.clamp(board:GetAttribute("MaxTrains") or 5, 1, 100)
 	-- Stable slots let replacement, reordering and removal fade without inserting extra layout rows.
 	for index = 1, limit do

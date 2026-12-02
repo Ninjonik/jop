@@ -13,6 +13,9 @@ export async function pruneSessionArtifacts(onlySessionId?: string) {
     'session_clocks',
     'session_activity',
     'passenger_board_revisions',
+    'passenger_board_inventory',
+    'passenger_board_controls',
+    'passenger_board_overrides',
   ].map((name) => db.collection(name));
   const sessionIds = onlySessionId
     ? new Set([onlySessionId])

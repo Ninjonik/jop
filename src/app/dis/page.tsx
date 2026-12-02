@@ -33,6 +33,7 @@ import { GvdEditorView } from '@/app/components/dis/GvdEditorView';
 import { JopEmbeddedView } from '@/app/components/dis/JopEmbeddedView';
 import { ModuleArrowNavigation } from '@/app/components/dis/ModuleArrowNavigation';
 import { NetworkPreparationView } from '@/app/components/dis/NetworkPreparationView';
+import { PassengerBoardsView } from '@/app/components/dis/PassengerBoardsView';
 import { RecoveryView } from '@/app/components/dis/RecoveryView';
 import { SessionChatView } from '@/app/components/dis/SessionChatView';
 import { SessionControlView } from '@/app/components/dis/SessionControlView';
@@ -48,6 +49,7 @@ import type { DriverTrain } from '@/lib/dis/driver-train';
 import type { EddReply } from '@/lib/dis/edd';
 import type { JopStationSummary } from '@/lib/dis/jop-bridge';
 import { singlePlaceSessionMode } from '@/lib/dis/operating-mode';
+import type { BoardControlView } from '@/lib/dis/passenger-board-control';
 import { isDisAdministrator } from '@/lib/dis/permissions';
 import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useRouter } from '@/lib/navigation';
@@ -60,6 +62,7 @@ type Tab =
   | 'driver'
   | 'runtime'
   | 'edd'
+  | 'passenger-boards'
   | 'tpv'
   | 'shifts'
   | 'staff'
@@ -75,6 +78,7 @@ const tabIcons: Record<Tab, AeroIconName> = {
   driver: 'train',
   runtime: 'workstation',
   edd: 'table',
+  'passenger-boards': 'table',
   tpv: 'chart',
   shifts: 'calendar',
   staff: 'staff',
@@ -218,6 +222,13 @@ function DisPortalShell() {
       claim.expiresAt > leaseNow,
   );
   const ownsStation = ownClaims.some((claim) => claim.stationId === current.stationId);
+  const { value: passengerBoardInventory } = useDisResource<BoardControlView>(
+    ownsStation && workingMode === 'dispatcher'
+      ? `/api/dis/passenger-boards?${new URLSearchParams({ ...current, inventory: '1' })}`
+      : null,
+    { groups: [], controls: [], automatic: null },
+    60000,
+  );
   async function releaseStation(stationId: string) {
     try {
       await disFetch('/api/dis/station-claims', {
@@ -376,6 +387,12 @@ function DisPortalShell() {
       title: 'Dopravný denník',
     },
     { id: 'tpv', title: 'TPV', visible: hasSession },
+    {
+      id: 'passenger-boards',
+      title: 'Informovanie cestujúcich',
+      visible:
+        ownsStation && workingMode === 'dispatcher' && passengerBoardInventory.groups.length > 0,
+    },
     { id: 'shifts', title: 'Šichty' },
     { id: 'staff', title: 'Personál', visible: canManageStaff && workingMode === 'admin' },
     { id: 'docs', title: 'Dokumenty' },
@@ -851,6 +868,14 @@ function DisPortalShell() {
                           )}
                         </div>
                       )}
+                      {visitedViews['passenger-boards'] &&
+                        ownsStation &&
+                        workingMode === 'dispatcher' &&
+                        passengerBoardInventory.groups.length > 0 && (
+                          <WorkspaceView active={activeTab === 'passenger-boards'}>
+                            <PassengerBoardsView key={scopeKey} {...current} />
+                          </WorkspaceView>
+                        )}
                       {visitedViews.tpv && current.sessionId && (
                         <div
                           className="flex flex-1 flex-col min-h-0 overflow-hidden"

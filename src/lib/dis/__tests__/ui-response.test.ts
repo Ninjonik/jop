@@ -1,4 +1,5 @@
 import { DocumentCenterView } from '@/app/components/dis/DocumentCenterView';
+import { PassengerBoardsPanel } from '@/app/components/dis/PassengerBoardsView';
 import { useRadioTerminal } from '@/app/components/dis/RadioTerminal';
 import { ShiftManagementView } from '@/app/components/dis/ShiftManagementView';
 import { ShiftPlanView } from '@/app/components/dis/ShiftPlanView';
@@ -28,6 +29,7 @@ import { DisAuthProvider } from '../auth-context';
 import type { ChatClientEvents, ChatServerEvents } from '../chat';
 import { mergeChatMessages, type ChatMessage } from '../chat';
 import type { EddMessage, EddSendCommand } from '../edd';
+import type { BoardControlView } from '../passenger-board-control';
 import { emptyRadioTerminal, RADIO_LEASE_MS, type RadioTerminalState } from '../radio';
 import { invalidateDisReads } from '../read-cache';
 import { pathsForCollection } from '../read-invalidation';
@@ -103,6 +105,85 @@ async function mountHook<T>(context: TestContext, hook: () => T, render?: () => 
   };
 }
 const profile = { userId: 'operator', name: 'Operator', role: 'dispatcher' } as UserProfile;
+
+test('passenger workstation selects one train, keeps field drafts on rejection and exposes installed tabs only', async (context) => {
+  const command = deferred<boolean>();
+  const calls: unknown[] = [];
+  const station: BoardControlView = {
+    groups: [{ key: 'departures', mode: 'departures', track: '', capacity: 5 }],
+    controls: [],
+    automatic: {
+      stationId: 'qa',
+      name: 'QA',
+      arrivals: [],
+      departures: [
+        {
+          id: 'train:0:departures',
+          number: '123',
+          category: 'Os',
+          time: '12:00',
+          expectedMinute: 720,
+          destination: 'Žilina',
+          via: [],
+          track: '1',
+          delay: 0,
+          atStation: false,
+          cancelled: false,
+        },
+      ],
+    },
+    overrides: { revision: 0, operatingDate: '2026-12-02', entries: [] },
+  };
+  let busy = false;
+  const view = await mountHook(
+    context,
+    () => null,
+    () =>
+      createElement(PassengerBoardsPanel, {
+        view: station,
+        busy,
+        onRefresh: () => {},
+        onControl: async () => true,
+        onFields: (change) => {
+          calls.push(change);
+          return command.promise;
+        },
+      }),
+  );
+  assert.deepEqual(
+    [...view.container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent),
+    ['Riadenie', 'Odchodová'],
+  );
+  const trackButton = [...view.container.querySelectorAll('button')].find((button) =>
+    button.textContent?.startsWith('Koľaj…'),
+  )!;
+  assert.equal(trackButton.disabled, true);
+  const row = view.container.querySelector('tbody tr')!;
+  await act(async () => row.dispatchEvent(new view.window.MouseEvent('click', { bubbles: true })));
+  await act(async () => trackButton.click());
+  const dialog = view.container.querySelector('[role="dialog"]')!;
+  assert.ok(dialog.textContent?.includes('Os 123'));
+  const checkbox = dialog.querySelector('input[type="checkbox"]')!;
+  await act(async () =>
+    checkbox.dispatchEvent(new view.window.MouseEvent('click', { bubbles: true })),
+  );
+  const form = dialog.querySelector('form')!;
+  await act(async () =>
+    form.dispatchEvent(new view.window.Event('submit', { bubbles: true, cancelable: true })),
+  );
+  assert.equal(calls.length, 1);
+  busy = true;
+  await view.render();
+  assert.equal(dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled, true);
+  await act(async () => command.resolve(false));
+  busy = false;
+  await view.render();
+  assert.ok(
+    view.container.querySelector('[role="dialog"]'),
+    'Rejected writes must retain the dialog',
+  );
+  assert.equal(view.container.querySelector('tbody tr td:nth-child(6)')?.textContent, '1');
+});
 
 test('each station explicitly connects after DIS creates a manual socket manager', async (context) => {
   const reference = io('http://localhost/dis-resources', { autoConnect: false });

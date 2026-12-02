@@ -23,6 +23,7 @@ export type PassengerBoardStation = {
   name: string;
   arrivals: PassengerBoardRow[];
   departures: PassengerBoardRow[];
+  displayGroups?: Record<string, PassengerBoardRow[]>;
 };
 export type PassengerTrainLocation = {
   trainNumber: string;
@@ -108,7 +109,10 @@ export function passengerBoardProjection(
           continue;
         const expected = mode === 'arrivals' ? current.arrival : current.departure;
         const planned = mode === 'arrivals' ? current.plannedArrival : current.plannedDeparture;
-        const alignedNow = nowMinute + Math.round((expected - nowMinute) / 1440) * 1440;
+        let alignedNow = nowMinute + Math.round((expected - nowMinute) / 1440) * 1440;
+        // A same-day uncompleted service must not become tomorrow's candidate
+        // merely because its scheduled event is more than twelve hours behind.
+        if (expected >= 0 && expected < 1440 && nowMinute - expected > 720) alignedNow = nowMinute;
         const expectedToday = expected - Math.floor(alignedNow / 1440) * 1440;
         // Schedule the next entry/exit of the window, including a service currently
         // more than twelve hours away (whose nearest occurrence is yesterday).
@@ -123,8 +127,17 @@ export function passengerBoardProjection(
         const serviceDate = new Date(`${date}T12:00:00Z`);
         serviceDate.setUTCDate(serviceDate.getUTCDate() - Math.floor(alignedNow / 1440));
         if (!operatesOn(train.planning, serviceDate.toISOString().slice(0, 10))) continue;
-        // Bound each display to the next two hours. Keep overdue unconfirmed services visible.
-        if (expected - alignedNow > 120 || expected - alignedNow < -120) continue;
+        // Today's uncompleted services stay visible even when severely overdue.
+        // Older service days require movement/vehicle evidence, avoiding a new
+        // day filled with yesterday's unoperated timetable.
+        const serviceDay = serviceDate.toISOString().slice(0, 10);
+        const liveEvidence =
+          !!location || progress.some((point) => point.arrivalRecorded || point.departureRecorded);
+        if (
+          expected - alignedNow > 120 ||
+          (expected - alignedNow < -120 && serviceDay !== date && !liveEvidence)
+        )
+          continue;
         station[mode].push({
           id: `${train.$id}:${index}:${mode}`,
           number: train.trainNumber,

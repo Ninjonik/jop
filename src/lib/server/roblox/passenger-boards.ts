@@ -1,5 +1,10 @@
 import type { EddEntry } from '@/lib/dis/edd';
 import {
+  applyBoardOverrides,
+  boardRows,
+  dailyBoardControl,
+} from '@/lib/dis/passenger-board-control';
+import {
   passengerBoardProjection,
   type PassengerTrainLocation,
 } from '@/lib/roblox/passenger-boards';
@@ -9,23 +14,30 @@ import type { ChangeStream, Db } from 'mongodb';
 import { createHash } from 'node:crypto';
 import { DisError } from '../dis/appwrite';
 import { diaryEntries } from '../dis/edd-diary';
+import type {
+  BoardControlDocument,
+  BoardInventory,
+  BoardOverrideDocument,
+} from '../dis/passenger-board-control';
 import { sessionClockSnapshot } from '../dis/session-clock';
 import { loadSessionStationIds, loadSessionTrackLabels } from '../dis/session-stations';
 import { loadOperatingTimetables } from '../dis/session-timetables';
+import { getMongoDb } from '../mongo';
 import { gsmRRepository } from '../repositories/gsm-r-repository';
 import { sessionRepository } from '../repositories/session-repository';
 import { isRobloxSessionLive } from '../services/station-service';
 import { robloxRuntimeInterpreter } from './roblox-open-cloud-port';
 
-export async function loadPassengerBoards(sessionId: string) {
+export async function loadPassengerBoards(sessionId: string, automaticOnly = false) {
   const session = await sessionRepository.findPhysicalLocationSnapshot(sessionId);
   if (!session || session.interpreter.kind !== 'roblox' || !isRobloxSessionLive(session))
     throw new DisError(404, 'Aktívna relácia neexistuje.');
-  return buildPassengerBoards(sessionId, session);
+  return buildPassengerBoards(sessionId, session, automaticOnly);
 }
 async function buildPassengerBoards(
   sessionId: string,
   session: NonNullable<Awaited<ReturnType<typeof sessionRepository.findPhysicalLocationSnapshot>>>,
+  automaticOnly = false,
 ) {
   const [timetables, records, stationIds, labels, vehicles, clock] = await Promise.all([
     loadOperatingTimetables(sessionId),
@@ -49,6 +61,46 @@ async function buildPassengerBoards(
     clock.date,
     Math.floor(clock.secondOfDay / 60),
   );
+  if (!automaticOnly) {
+    const db = await getMongoDb();
+    const [inventory, controls, overrides] = await Promise.all([
+      db.collection<BoardInventory>('passenger_board_inventory').findOne({ _id: sessionId }),
+      db
+        .collection<BoardControlDocument>('passenger_board_controls')
+        .find({ sessionId }, { projection: { history: 0 } })
+        .toArray(),
+      db
+        .collection<BoardOverrideDocument>('passenger_board_overrides')
+        .find({ sessionId }, { projection: { history: 0 } })
+        .toArray(),
+    ]);
+    for (const station of stations) {
+      Object.assign(
+        station,
+        applyBoardOverrides(
+          station,
+          overrides.find((value) => value.stationId === station.stationId),
+          clock.date,
+        ),
+      );
+      const groups =
+        inventory?.stations.find((s) => s.stationId === station.stationId)?.groups || [];
+      Object.assign(station, {
+        displayGroups: Object.fromEntries(
+          groups.map((group) => [
+            group.key,
+            boardRows(
+              station,
+              group,
+              controls
+                .filter((c) => c.stationId === station.stationId && c.groupKey === group.key)
+                .map((c) => dailyBoardControl(c, clock.date))[0],
+            ),
+          ]),
+        ),
+      });
+    }
+  }
   const revision = createHash('sha256')
     .update(JSON.stringify({ date: clock.date, offsetMinutes: clock.offsetMinutes, stations }))
     .digest('hex');
@@ -209,6 +261,9 @@ export function startPassengerBoardUpdates(db: Db, onlySessionId?: string) {
                     'gsm_r_vehicles',
                     'session_clocks',
                     'passenger_board_catalogue_changes',
+                    'passenger_board_inventory',
+                    'passenger_board_controls',
+                    'passenger_board_overrides',
                   ],
                 },
               },

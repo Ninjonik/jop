@@ -2,6 +2,131 @@
    WINDOWS 7 AERO & WPF DIS THEME (LIGHT DEFAULT + DARK INDUSTRIAL)
    ========================================================================= */
 
+/* Passenger-information workstation: fixed controls around one scrolling grid. */
+.passenger-control {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  color: var(--aero-text);
+}
+.passenger-control-tabs,
+.passenger-control-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 7px;
+  background: var(--aero-ribbon-bg);
+  border-bottom: 1px solid var(--aero-panel-border);
+}
+.passenger-control-tabs [aria-selected='true'] {
+  background: linear-gradient(var(--grid-row-selected-top), var(--grid-row-selected-bottom));
+  border-color: var(--grid-row-selected-border);
+  color: var(--grid-row-selected-text);
+}
+.passenger-control-station {
+  margin-left: auto;
+  font-weight: 600;
+}
+.passenger-control-grid {
+  flex: 1;
+  min-height: 110px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  background: var(--aero-panel-bg);
+}
+.passenger-control-grid table {
+  width: 100%;
+  font-size: 11.5px;
+  min-width: 720px;
+  table-layout: auto;
+}
+.passenger-control-grid table[role='grid'] {
+  min-width: 1000px;
+}
+.passenger-control-grid th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+  padding: 5px 6px;
+  background: linear-gradient(var(--grid-header-top), var(--grid-header-bottom));
+  border: 1px solid var(--grid-header-border);
+}
+.passenger-control-grid td {
+  padding: 4px 6px;
+  white-space: nowrap;
+  border: 1px solid var(--grid-row-border);
+}
+.passenger-control-grid tbody tr:nth-child(even) td {
+  background: var(--grid-row-alt);
+}
+.passenger-control-grid tr[data-selected] td {
+  background: linear-gradient(var(--grid-row-selected-top), var(--grid-row-selected-bottom));
+  color: var(--grid-row-selected-text);
+}
+.passenger-control-grid tr:focus-visible {
+  outline: 2px solid var(--grid-row-selected-border);
+  outline-offset: -2px;
+}
+.passenger-row-select {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.passenger-row-select:focus-visible {
+  outline: 2px solid var(--grid-row-selected-border);
+}
+.passenger-control-selection {
+  min-height: 27px;
+  padding: 5px 8px;
+  border-top: 1px solid var(--aero-panel-border);
+  background: var(--aero-menubar-bg);
+  font-weight: 600;
+}
+.passenger-control-actions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.passenger-control-actions small {
+  margin-left: 6px;
+  opacity: 0.7;
+}
+.passenger-control-status {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 27px;
+  padding: 5px 8px;
+  background: var(--status-bg);
+  border-top: 1px solid var(--status-border);
+  font-size: 11px;
+}
+.passenger-field-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+.passenger-field-form label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.passenger-field-form p {
+  max-width: 50ch;
+  color: var(--aero-text-muted);
+}
+
 :root {
   /* Aero Glass & Window Base */
   --aero-bg: #cbd7e6;

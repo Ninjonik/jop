@@ -23,6 +23,11 @@ function Preview.Start(PassengerBoards, packageModel)
 	local initial = HttpService:JSONEncode(station)
 	local revision = "initial"
 	local api = {}
+	function api:ReportPassengerBoards(_, stations)
+		-- Keep inventory verification local in the disconnected testing place.
+		packageModel:SetAttribute("PreviewBoardInventory", HttpService:JSONEncode(stations))
+		return {ok = true}
+	end
 	function api:PassengerBoards(_, previous)
 		return { revision = revision, stations = previous ~= revision and {station} or nil,
 			clock = { secondOfDay = (43200 + workspace:GetServerTimeNow() - reference + clockOffset) % 86400,

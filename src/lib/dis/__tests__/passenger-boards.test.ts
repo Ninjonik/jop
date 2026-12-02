@@ -59,6 +59,23 @@ test('cancelled services remain visible from cancellation point and restore clea
   assert.equal(boards([cancelled])[2].arrivals[0].cancelled, true);
   assert.equal(boards()[1].departures[0].cancelled, false);
 });
+test("today's overdue uncompleted services stay visible beyond two hours", () => {
+  const delayed = {
+    ...train,
+    stops: [
+      { station: 'a', arrival: '08:00', departure: '08:00', track: '1' },
+      { station: 'b', arrival: '08:30', departure: '08:35', track: '2' },
+    ],
+  };
+  const result = passengerBoardStations([delayed], [], ['a', 'b'], [], '2026-12-01', 12 * 60);
+  assert.equal(result[0].departures.length, 1);
+  assert.equal(result[1].arrivals.length, 1);
+  assert.equal(
+    passengerBoardStations([delayed], [], ['a', 'b'], [], '2026-12-01', 22 * 60)[0].departures
+      .length,
+    1,
+  );
+});
 test('only passenger public stops display; pass, operational and freight services stay absent', () => {
   assert.equal(boards([], 5, [{ ...train, trainType: 'Sv' }])[1].departures.length, 0);
   assert.equal(

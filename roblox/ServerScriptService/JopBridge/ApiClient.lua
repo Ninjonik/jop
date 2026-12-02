@@ -137,4 +137,8 @@ function ApiClient:PassengerBoards(sessionId, revision)
 		.. "/boards?revision=" .. HttpService:UrlEncode(revision or ""))
 end
 
+function ApiClient:ReportPassengerBoards(sessionId, stations)
+	return self:_request("POST", "/api/roblox/sessions/" .. HttpService:UrlEncode(sessionId) .. "/boards", stations)
+end
+
 return ApiClient

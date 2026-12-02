@@ -1270,6 +1270,25 @@ labels are fixed to ZSSK; audio is excluded. The transferable Kolárovo model in
 boards, templates and runtime scripts, with preview restricted to the testing place.
 See `docs/PASSENGER-BOARDS.md` for installation, tests and display policy.
 
+Station dispatchers have an optional passenger-information tab gated by a live
+station claim and server-reported Roblox board inventory. `passenger_board_inventory`
+stores logical arrival/departure/platform groups discovered from tagged models;
+`passenger_board_controls` stores revision-checked automatic/adjusted/manual
+selection with the latest 50 changes per group. Both are session artifacts.
+The existing projection resolves effective display groups before hashing and
+publishing, so operational data remains authoritative and manual selection adds
+no board polling. All control reads/writes require the station claim, including
+administrators. The UI preview confirms server contents, not Roblox rendering.
+
+The workstation follows the INISS selected-train layout with installed-equipment
+tabs and shared bottom controls. `passenger_board_overrides` contains station-scoped,
+revision-checked passenger track/delay locks for individual arrival/departure rows
+and suppression of both sides of one timetable visit. These never modify EDD or
+signalling. Controls and locks expire by DIS operating date; retained revisions
+still reject concurrent writes. New override writes enter the same projection
+change stream and session cleanup as board controls. Automatic platforms show an
+eligible scheduled train before arrival, while completed movements still remove it.
+
 Operations dispatchers and DIS administrators may cancel/restore a session train
 from its detail dialog without claiming a signalling station. This narrow
 management command reuses the EDD cancellation representation, revision/audit

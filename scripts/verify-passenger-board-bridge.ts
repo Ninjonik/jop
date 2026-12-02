@@ -37,13 +37,16 @@ local function instance(class)
  return setmetatable(self, { __newindex = function(t,k,v) rawset(t,k,v) if k == "Parent" and v then table.insert(v.children,t) end end })
 end
 local replicated = instance("ReplicatedStorage")
-local services = { ReplicatedStorage = replicated, HttpService = { JSONEncode = function(_,value) return value.json or value end } }
+local signal = {Connect = function() return {Disconnect = function() end} end}
+local services = { CollectionService = {GetTagged = function() return {} end, GetInstanceAddedSignal = function() return signal end, GetInstanceRemovedSignal = function() return signal end}, ReplicatedStorage = replicated, HttpService = { JSONEncode = function(_,value) return value.json or value end } }
 local chunk = assert(loadstring(source))
-setfenv(chunk, setmetatable({ game = {GetService = function(_,name) return services[name] end},
+setfenv(chunk, setmetatable({ workspace = {DescendantAdded = signal, DescendantRemoving = signal}, game = {GetService = function(_,name) return services[name] end},
  Instance = {new = instance}, task = taskMock, warn = function() end }, {__index = getfenv()}))
 local module = chunk()
 local count, failures, revision, refresh, reentrant = 0, 0, "one", nil, false
 local api = {}
+local reports = 0
+function api:ReportPassengerBoards(_, stations) reports += 1 assert(#stations == 0) end
 function api:PassengerBoards(_,previous)
  count += 1
  if failures > 0 then failures -= 1 error("temporary HTTP failure") end
@@ -56,6 +59,7 @@ advance(0)
 assert(count == 1, "Startup must fetch exactly once")
 advance(65)
 assert(count == 1, "Idle time polled passenger boards")
+assert(reports == 1, "Idle time polled board inventory")
 refresh("one") assert(count == 1, "Unchanged heartbeat fetched boards")
 revision = "two" refresh("two") assert(count == 2, "Changed heartbeat did not repair missed notification")
 local folder=replicated:FindFirstChild("JopPassengerBoards")

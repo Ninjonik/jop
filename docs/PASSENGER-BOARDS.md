@@ -42,6 +42,51 @@ Rows are reused; clocks and cycling produce no server GUI updates. Streaming and
 tag additions/removals are supported. These instances are presentation only and
 never grant access or control trains.
 
+## Station dispatcher controls
+
+DIS exposes **Informovanie cestujúcich** only to the current station claim holder,
+in dispatcher mode, after the live Roblox bridge reports tagged boards assigned
+to that station. Both reads and writes revalidate the claim; administrators have
+no bypass. Old bridges that do not report inventory leave the tab hidden.
+
+The bridge reports station arrivals/departures and track-specific platform groups
+at startup and after tag, assignment, capacity or Workspace membership changes.
+No inventory polling is added. Multiple physical copies share one group; each
+copy retains its own row limit. Refresh the bridge's ApiClient, PassengerBoards
+and client controller together before using this feature.
+
+Automatic remains the default. Adjusted mode pins selected trains and suppresses
+hidden rows while filling other rows automatically. Manual mode displays only
+the ordered selection (an empty selection clears the group). Returning to automatic
+clears these overrides. Selection never freezes train data: delays, cancellation,
+track eligibility and completed-movement removal still use the automatic projection.
+Automatic platform displays select the first eligible noncancelled train on the
+assigned track before arrival; manual selection can choose another eligible train.
+A train physically at that platform takes precedence over an earlier unconfirmed
+timetable service.
+Arrival, departure and platform tabs are present only for installed equipment.
+The Control tab merges arrival/departure records by timetable visit, with one
+selected train and shared actions beneath the grid. F3/F4 open delay/track dialogs.
+
+`passenger_board_overrides` holds revision-checked, movement-specific public track
+and delay locks, plus station-wide suppression of a train visit. These affect the
+passenger projection only: no EDD actual, vehicle position or signalling state is
+changed. Null releases a field to automation; an empty locked track deliberately
+withholds the public track. Suppression removes both arrival and departure from
+all groups; restoration re-enables normal group rules and never cancels a train.
+The latest 50 station override changes are retained. Locks, suppression and manual
+group selections expire when the DIS operating date changes. Dialog writes retain
+the date and revision at opening so a later day/update rejects stale drafts.
+
+Revision-checked controls and the latest 50 changes per group are stored in
+`passenger_board_controls`; live model assignments are in
+`passenger_board_inventory`. Both are session-scoped and cleaned with the session.
+Control persists through browser disconnect and station handover within its operating day. The server
+applies it to the existing projection and publishes only changed effective output.
+The workspace previews server-confirmed content, not a physical-render receipt.
+Train cancellation and operational corrections remain in the existing authorized
+EDD/train workflows; audio and free-text board messages are not included.
+
 ## Install in the main place
 
 1. Refresh the bridge scripts using the existing protected updater in
@@ -73,8 +118,11 @@ must have their own explicit event/ordering contract.
 
 ## Display decisions
 
-Station lists contain at most 100 upcoming/overdue services in a two-hour window
-on either side of the current operating clock; physical boards use their authored
+Station lists contain at most 100 upcoming/overdue services, with a two-hour
+forward window. Uncompleted services from the current origin service day remain
+when more than two hours overdue. Prior service days require movement/vehicle
+evidence beyond the two-hour overdue window, avoiding yesterday's unoperated
+trains filling a fresh day. Physical boards use their authored
 row limit. Forecast order follows expected event time, including midnight. Via
 stations retain timetable order. Planned clocks remain displayed beside the
 confirmed/forecast delay. Actual arrivals remove arrival rows; actual departures
