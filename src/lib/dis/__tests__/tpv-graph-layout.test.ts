@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { followTimeScroll, placeTrainNumber } from '../tpv-graph-layout';
+import { chronologicalPath, followTimeScroll, placeTrainNumber } from '../tpv-graph-layout';
 test('train number moves along its path away from a crossing line', () => {
   const start = { x: 0, y: 0 },
     end = { x: 200, y: 100 };
@@ -37,4 +37,12 @@ test('following keeps forecast space and clamps at the beginning of the graph', 
   assert(relative > 180 + (1000 - 180) * 0.3);
   assert(relative < 180 + (1000 - 180) * 0.4);
   assert.equal(followTimeScroll(100, 1000), 0);
+});
+
+test('contradictory time breaks the path instead of drawing backwards', () => {
+  assert.equal(
+    chronologicalPath(['10,20', '30,40', '25,60', '50,70']),
+    'M10,20 L30,40 M25,60 L50,70',
+  );
+  assert.equal(chronologicalPath([]), '');
 });

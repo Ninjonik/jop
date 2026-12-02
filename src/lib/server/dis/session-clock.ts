@@ -1,4 +1,10 @@
-import { operatingClockParts, type SessionClockSnapshot } from '@/lib/dis/clock';
+import {
+  defaultGameClock,
+  gameClockSecond,
+  operatingClockParts,
+  type GameClockSettings,
+  type SessionClockSnapshot,
+} from '@/lib/dis/clock';
 import { sessionIdSchema } from '@/lib/station/domain';
 import { z } from 'zod';
 import { getMongoDb } from '../mongo';
@@ -8,7 +14,14 @@ import { getDisUniverseId } from './places';
 
 export const sessionClockCommandSchema = z.object({
   sessionId: sessionIdSchema,
-  offsetMinutes: z.number().int().min(-1440).max(1440),
+  offsetMinutes: z.number().int().min(-2880).max(2880),
+  gameClock: z
+    .object({
+      mode: z.enum(['operating', 'independent', 'fixed', 'unchanged']),
+      offsetMinutes: z.number().int().min(-1440).max(1440),
+      secondOfDay: z.number().int().min(0).max(86399),
+    })
+    .optional(),
 });
 async function collection() {
   return (await getMongoDb()).collection<{
@@ -17,6 +30,7 @@ async function collection() {
     universeId: string;
     offsetMinutes: number;
     updatedAt: string;
+    gameClock?: GameClockSettings;
   }>('session_clocks');
 }
 async function requireSession(sessionId: string) {
@@ -40,6 +54,12 @@ export async function sessionClockSnapshot(sessionId: string): Promise<SessionCl
     sessionId,
     offsetMinutes,
     configured: !!stored,
+    gameClock: stored?.gameClock || defaultGameClock,
+    gameSecondOfDay: gameClockSecond(
+      stored?.gameClock || defaultGameClock,
+      offsetMinutes,
+      serverUnixMs,
+    ),
     serverUnixMs,
     ...operatingClockParts(offsetMinutes, serverUnixMs),
   };

@@ -55,7 +55,13 @@ export function passengerBoardProjection(
       [station.stationId, station.name].map((name) => [stationKey(name), station] as const),
     ),
   );
-  if (records.some((record) => record.dwell && !record.actualDeparture))
+  if (
+    records.some(
+      (record) =>
+        (record.dwell || (record.actualArrival && record.movement !== 'terminus')) &&
+        !record.actualDeparture,
+    )
+  )
     nextChangeMinute = Math.min(nextChangeMinute, Math.floor(nowMinute) + 1);
   for (const train of timetables) {
     if (!passengerCategories.has(train.trainType)) continue;

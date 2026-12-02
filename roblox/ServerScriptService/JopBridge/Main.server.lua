@@ -18,7 +18,12 @@ task.spawn(function()
 	while true do
 		if operatingClock then
 			local elapsed = (DateTime.now().UnixTimestampMillis - operatingClock.serverUnixMs) / 1000
-			Lighting.ClockTime = ((operatingClock.secondOfDay + elapsed) % 86400) / 3600
+			local gameClock = operatingClock.gameClock
+			if not gameClock or gameClock.mode ~= "unchanged" then
+				local gameSecond = operatingClock.gameSecondOfDay or operatingClock.secondOfDay
+				local advance = (gameClock and gameClock.mode == "fixed") and 0 or elapsed
+				Lighting.ClockTime = ((gameSecond + advance) % 86400) / 3600
+			end
 		end
 		task.wait(1)
 	end

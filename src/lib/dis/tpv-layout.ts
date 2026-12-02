@@ -5,6 +5,7 @@ export const tpvLayoutSchema = z.object({
   lineId: z.string().max(64),
   first: z.string().max(128),
   last: z.string().max(128),
+  via: z.string().max(128).default(''),
   order: z.array(z.string().max(128)).max(200).default([]),
   hidden: z.array(z.string().max(128)).max(200),
 });

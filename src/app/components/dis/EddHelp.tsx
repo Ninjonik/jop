@@ -101,7 +101,7 @@ export function EddHelp({ onClose }: { onClose: () => void }) {
           <h3>{t('Pobyt, posun a opravy')}</h3>
           <p>
             {t(
-              'Pobyt ponechá vlak v stanici bez zápisu odchodu. Odhad a meškanie sa môžu ďalej meniť; skutočný odchod zapíšte pri odchode vlaku. Na začatie pobytu treba príchod alebo východiskový vlak.',
+              'Pobyt sa začne automaticky po zápise príchodu a skončí zápisom odchodu. Odhad odchodu a meškanie sa menia s časom; skutočný odchod zostáva prázdny. Východiskový vlak bez potvrdenej prítomnosti nemá vymyslený príchod.',
             )}
           </p>
           <p>

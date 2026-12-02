@@ -69,3 +69,23 @@ export function placeTrainNumber(
 export function followTimeScroll(timeX: number, viewportWidth: number) {
   return Math.max(0, timeX - 180 - Math.max(0, viewportWidth - 180) * 0.35);
 }
+
+/** Never connect contradictory actual movements with a backwards time segment. */
+export function chronologicalPath(points: string[]) {
+  let previous = -Infinity;
+  return points
+    .map((point) => {
+      const x = Number(point.split(',')[0]);
+      const command = x < previous ? 'M' : previous === -Infinity ? 'M' : 'L';
+      previous = x;
+      return command + point;
+    })
+    .join(' ');
+}
+export function trainStroke(type: string) {
+  return ['Ex', 'R', 'Sp', 'Nex', 'Pom'].includes(type)
+    ? 3.4
+    : ['Mn', 'Vleč', 'Lv', 'Sv', 'Služ'].includes(type)
+      ? 1.8
+      : 2.6;
+}

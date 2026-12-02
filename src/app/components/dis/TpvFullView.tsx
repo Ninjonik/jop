@@ -2,6 +2,7 @@
 import { ActionFeedback } from '@/app/components/ui/DispatcherFeedback';
 import { WorkspacePage } from '@/app/components/ui/WorkspacePage';
 import type { RailwayLine } from '@/lib/dis/lines';
+import { networkPath, pointKind, type NetworkSnapshot } from '@/lib/dis/railway-network';
 import { readTpvLayouts, reorderTpvStations, tpvLayoutSchema } from '@/lib/dis/tpv-layout';
 import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useUserPreference } from '@/lib/dis/use-user-preference';
@@ -29,6 +30,12 @@ export function TpvFullView({
     { lines: [] },
     60000,
   );
+  const { value: topology } = useDisResource<NetworkSnapshot | null>(
+    active ? '/api/dis/railway-network?' + new URLSearchParams({ placeId }) : null,
+    null,
+    60000,
+  );
+  const [via, setVia] = useState('');
   const [preferences, setPreferences, prefError] = useUserPreference<{ layouts: string }>(
     'tpv-layouts:' + placeId,
     { layouts: '[]' },
@@ -52,9 +59,19 @@ export function TpvFullView({
   ];
   const a = first ? Math.max(0, allStations.indexOf(first)) : 0,
     b = last ? Math.max(0, allStations.indexOf(last)) : allStations.length - 1;
-  const sectionStations = allStations
-    .slice(Math.min(a, b), Math.max(a, b) + 1)
-    .filter((id) => !hidden.includes(id));
+  const routed = first && last && !!topology?.network;
+  const firstLeg = routed ? networkPath(topology!.network, first, via || last) : [];
+  const secondLeg = routed && via ? networkPath(topology!.network, via, last) : [];
+  const route =
+    routed && via
+      ? firstLeg.length && secondLeg.length
+        ? [...firstLeg.slice(0, -1), ...secondLeg]
+        : []
+      : firstLeg;
+  const routeMissing = routed && !route.length;
+  const sectionStations = (
+    routed ? route : allStations.slice(Math.min(a, b), Math.max(a, b) + 1)
+  ).filter((id) => !hidden.includes(id));
   const orderedIds = [
     ...order.filter((id) => sectionStations.includes(id)),
     ...sectionStations.filter((id) => !order.includes(id)),
@@ -64,6 +81,10 @@ export function TpvFullView({
     name: getStationDisplayName(stationId),
   }));
   function save() {
+    if (routeMissing) {
+      setError('Medzi zvolenými bodmi neexistuje spojenie.');
+      return;
+    }
     try {
       const layout = tpvLayoutSchema.parse({
         id: layoutId || crypto.randomUUID(),
@@ -71,6 +92,7 @@ export function TpvFullView({
         lineId,
         first,
         last,
+        via,
         hidden,
         order: orderedIds,
       });
@@ -124,6 +146,7 @@ export function TpvFullView({
                       setLineId(layout.lineId);
                       setFirst(layout.first);
                       setLast(layout.last);
+                      setVia(layout.via);
                       setHidden(layout.hidden);
                       setOrder(layout.order);
                     } else setName('');
@@ -172,6 +195,7 @@ export function TpvFullView({
                   onChange={(e) => {
                     setLineId(e.target.value);
                     setFirst('');
+                    setVia('');
                     setLast('');
                     setHidden([]);
                     setOrder([]);
@@ -181,6 +205,21 @@ export function TpvFullView({
                   {network.lines.map((line) => (
                     <option key={line.id} value={line.id}>
                       {line.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('Cez dopravný bod')}
+                <select
+                  className="aero-select"
+                  value={via}
+                  onChange={(e) => setVia(e.target.value)}
+                >
+                  <option value="">—</option>
+                  {allStations.map((id) => (
+                    <option key={id} value={id}>
+                      {getStationDisplayName(id)}
                     </option>
                   ))}
                 </select>
@@ -204,6 +243,26 @@ export function TpvFullView({
                   </select>
                 </label>
               ))}
+            </div>
+            <div className="gvd-action-row">
+              <button
+                className="aero-btn"
+                onClick={() =>
+                  setHidden(
+                    allStations.filter(
+                      (id) =>
+                        !['Stanica', 'Odbočka', 'Výhybňa'].includes(
+                          pointKind(getStationDisplayName(id)),
+                        ),
+                    ),
+                  )
+                }
+              >
+                {t('Významné dopravné body')}
+              </button>
+              <button className="aero-btn" onClick={() => setHidden([])}>
+                {t('Všetky dopravné body')}
+              </button>
             </div>
             <div className="tpv-station-checks">
               {allStations.map((id) => (
@@ -272,6 +331,11 @@ export function TpvFullView({
           </div>
         </GvdDialog>
       )}
+      <div className="edd-journal-status" role="status">
+        {traffic.error ? t('Údaje nie sú aktuálne') : t('Pripojené')} · {t('Posledná aktualizácia')}
+        : {traffic.updatedAt ? new Date(traffic.updatedAt).toLocaleTimeString() : '—'} ·{' '}
+        {t('TPV zobrazuje údaje; úpravy sa vykonávajú v EDD alebo Tvorbe GVD.')}
+      </div>
       {active && (
         <TimetableGraph
           trains={traffic.value.timetables}

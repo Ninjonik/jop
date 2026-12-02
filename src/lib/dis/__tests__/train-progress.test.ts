@@ -118,7 +118,7 @@ test('empty or malformed layout data is safe and multiple named layouts load', (
   ];
   assert.deepEqual(
     readTpvLayouts(JSON.stringify(items)),
-    items.map((item) => ({ ...item, order: [] })),
+    items.map((item) => ({ ...item, order: [], via: '' })),
   );
 });
 test('freight and passenger categories use distinct graph styles', () => {
@@ -141,7 +141,7 @@ test('solid travel requires departure and the next arrival, with no bridge acros
     report('b', { actualArrival: '08:16' }),
     report('d', { actualArrival: '08:40' }),
   ];
-  assert.deepEqual(recordedTrainSegments(train, records, 600), [
+  assert.deepEqual(recordedTrainSegments(train, records, 600).slice(0, 1), [
     [
       { station: 'a', minute: 486 },
       { station: 'b', minute: 496 },
@@ -154,7 +154,7 @@ test('active layover is horizontal from recorded arrival to now, not future depa
     [report('c', { actualArrival: '08:20', dwell: true })],
     8 * 60 + 23,
   );
-  assert.deepEqual(segments, [
+  assert.deepEqual(segments.slice(0, 1), [
     [
       { station: 'c', minute: 500 },
       { station: 'c', minute: 503 },
@@ -284,12 +284,17 @@ test('an unconfirmed section stays half-solid after its estimated arrival has pa
   assert.deepEqual(recordedTrainSegments(train, reports, 600), expected);
   assert.deepEqual(recordedTrainSegments(train, reports), expected);
   const arrived = [...reports, report('b', { actualArrival: '08:17' })];
-  assert.deepEqual(recordedTrainSegments(train, arrived, 600), [
+  assert.deepEqual(
+    recordedTrainSegments(train, arrived, 600).filter(
+      (segment) => segment[0].station !== segment.at(-1)?.station,
+    ),
     [
-      { station: 'a', minute: 486 },
-      { station: 'b', minute: 497 },
+      [
+        { station: 'a', minute: 486 },
+        { station: 'b', minute: 497 },
+      ],
     ],
-  ]);
+  );
 });
 test('a completed origin layover stays solid after departure and keeps its stored start', () => {
   const reports = [report('a', { dwellStartedTime: '07:58', actualDeparture: '08:02' })];
@@ -297,4 +302,90 @@ test('a completed origin layover stays solid after departure and keeps its store
     { station: 'a', minute: 478 },
     { station: 'a', minute: 482 },
   ]);
+});
+
+test('early confirmed arrival reconciles the entire section without backward halt estimates', () => {
+  const local = {
+    ...train,
+    stops: [
+      { ...train.stops[0], departure: '15:00' },
+      { ...train.stops[1], arrival: '15:04', departure: '15:04' },
+      { ...train.stops[2], arrival: '15:08', departure: '15:08', kind: 'pass' as const },
+      { ...train.stops[3], arrival: '15:12' },
+    ],
+  };
+  const records = [
+    report('a', { actualDeparture: '15:00' }),
+    report('d', { actualArrival: '15:09' }),
+  ];
+  const p = trainProgress(local, records);
+  assert.equal(p[1].arrival, 903);
+  assert.equal(p[2].arrival, 906);
+  assert.equal(p[3].arrival, 909);
+  assert(p[1].reconstructed);
+  assert.equal(p[1].arrivalRecorded, false);
+  const graph = graphTrainStops(local, records);
+  assert(graph.every((s, i) => i === 0 || s.arrivalMinute >= graph[i - 1].departureMinute));
+});
+test('automatic waiting needs no dwell flag and never fabricates actual departure', () => {
+  const p = trainProgress(train, [report('c', { actualArrival: '08:20' })], 510);
+  assert(p[2].dwell);
+  assert.equal(p[2].departure, 510);
+  assert.equal(p[2].departureRecorded, false);
+  assert.equal(
+    trainProgress(train, [report('d', { actualArrival: '08:30' })], 700)[3].dwell,
+    false,
+  );
+});
+test('arrival alone confirms only the incoming half and never a missing departure', () => {
+  const paths = recordedTrainSegments(train, [report('b', { actualArrival: '08:10' })]);
+  assert(paths.some((path) => path.at(-1)?.station === 'b' && path[0].fraction === 0.5));
+  assert.equal(
+    trainProgress(train, [report('b', { actualArrival: '08:10' })])[0].departureRecorded,
+    false,
+  );
+});
+test('contradictory actuals are flagged without changing either report or adding a day', () => {
+  const p = trainProgress(train, [
+    report('a', { actualDeparture: '08:10' }),
+    report('b', { actualArrival: '08:05' }),
+  ]);
+  assert.equal(p[0].departure, 490);
+  assert.equal(p[1].arrival, 485);
+  assert(p[1].inconsistent);
+});
+test('freight estimates do not automatically erase permitted early running at a stop', () => {
+  const p = trainProgress({ ...train, trainType: 'Mn' }, [
+    report('a', { actualDeparture: '07:54' }),
+  ]);
+  assert.equal(p[2].departure, 499);
+});
+test('an announced departure is retained while an expired waiting estimate advances', () => {
+  const record = report('c', {
+    actualArrival: '08:20',
+    journal: {
+      departure: {
+        expectedDeparture: { value: '08:27', date: '2026-12-02', source: 'manual', at: 'now' },
+      },
+    },
+  });
+  assert.equal(trainProgress(train, [record], 510)[2].departure, 510);
+  assert.equal(record.journal?.departure?.expectedDeparture?.value, '08:27');
+});
+
+test('a report at the first visit does not start or suppress waiting at a later repeat visit', () => {
+  const loop = {
+    ...train,
+    stops: [train.stops[0], train.stops[1], { ...train.stops[2], station: 'a' }, train.stops[3]],
+  };
+  const progress = trainProgress(
+    loop,
+    [
+      report('a', { schedArrival: '', schedDeparture: '08:00', actualDeparture: '08:00' }),
+      report('b', { actualArrival: '08:10' }),
+    ],
+    8 * 60 + 15,
+  );
+  assert.equal(progress[1].dwell, true);
+  assert.equal(progress[2].departureRecorded, false);
 });

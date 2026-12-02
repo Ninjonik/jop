@@ -259,7 +259,7 @@ radio; only registered sensors produce train labels and driver positions.
 ## Shared operating time
 
 Refresh JopBridge with this version when deploying the DIS session-clock API.
-Managers set the session's hour offset using the top-right DIS clock. Once
+Managers in Administrator view set the session's minute offset using the top-right DIS clock. Once
 configured, the bridge uses clock samples from registration, update polling and
 heartbeat to drive Lighting.ClockTime once per second, including midnight.
 An unconfigured session retains its existing lighting behaviour. The zero-offset
@@ -276,3 +276,7 @@ See [passenger board installation and verification](../docs/PASSENGER-BOARDS.md)
 The updater now includes the `PassengerBoards` bridge module and
 `JopPassengerBoardController` client script. Copy the authored template folder
 from the test place separately; script refresh never replaces board artwork.
+
+
+### Independent game lighting
+The session-clock sample now includes gameClock configuration and optional gameSecondOfDay. The bridge follows operating time by default (including old samples), applies an independent real-time offset in independent mode, holds the provided value in fixed mode, and leaves Lighting alone in unchanged mode. DiSClockSecondOfDay remains the operating clock reference, not the game-lighting clock. Refresh the repository version of JopBridge/Main.server.lua before testing these modes in Roblox. This change does not install or publish Roblox scripts automatically.

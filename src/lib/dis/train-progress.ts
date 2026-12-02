@@ -21,6 +21,8 @@ export type TrainStopProgress = {
   arrivalAcknowledged: boolean;
   departureAcknowledged: boolean;
   dwell: boolean;
+  reconstructed?: boolean;
+  inconsistent?: boolean;
   record?: EddEntry;
 };
 /** Forecasts never overwrite actuals. Early stopping trains wait until their planned departure. */
@@ -32,16 +34,26 @@ export function trainProgress(
   const trainRecords = records.filter(
     (r) => r.trainNumber === train.trainNumber && (!r.timetableId || r.timetableId === train.$id),
   );
-  let delay = 0;
-  let previousDeparture = -Infinity;
-  return unfoldStops(train.stops).map((stop, index) => {
+  const unfolded = unfoldStops(train.stops);
+  const matchedRecords = unfolded.map((stop) => {
     const candidates = trainRecords.filter(
       (r) => stationKey(r.stationId) === stationKey(stop.station),
     );
-    const record =
-      candidates.find(
-        (r) => r.schedArrival === stop.arrival && r.schedDeparture === stop.departure,
-      ) || (candidates.length === 1 ? candidates[0] : undefined);
+    const exact = candidates.find(
+      (r) => r.schedArrival === stop.arrival && r.schedDeparture === stop.departure,
+    );
+    const singleVisit =
+      unfolded.filter((s) => stationKey(s.station) === stationKey(stop.station)).length === 1;
+    return exact || (singleVisit && candidates.length === 1 ? candidates[0] : undefined);
+  });
+  const latestReportedIndex = matchedRecords.reduce(
+    (last, record, index) => (record?.actualArrival || record?.actualDeparture ? index : last),
+    -1,
+  );
+  let delay = 0;
+  let previousDeparture = -Infinity;
+  const result: TrainStopProgress[] = unfolded.map((stop, index) => {
+    const record = matchedRecords[index];
     const actualArrival = record?.actualArrival;
     const actualDeparture = record?.actualDeparture;
     let arrival = Math.max(stop.arrivalMinute + delay, previousDeparture);
@@ -52,9 +64,20 @@ export function trainProgress(
     if (index === 0 && actualDeparture)
       arrival = alignClockMinute(actualDeparture, stop.departureMinute);
     let departure = Math.max(arrival, stop.departureMinute + delay);
-    if (index === 0 || stop.kind !== 'pass') departure = Math.max(departure, stop.departureMinute);
-    const dwell = !!record?.dwell && !actualDeparture;
-    if (dwell && nowMinute !== undefined) {
+    if ((index === 0 || stop.kind !== 'pass') && !isFreightTrain(train.trainType))
+      departure = Math.max(departure, stop.departureMinute);
+    const dwell =
+      index >= latestReportedIndex &&
+      index < train.stops.length - 1 &&
+      !actualDeparture &&
+      (!!actualArrival || !!record?.dwell || (index === 0 && !!record?.dwellStartedTime));
+    const announced = record?.journal?.departure?.expectedDeparture;
+    if (announced && !actualDeparture)
+      departure = Math.max(arrival, alignClockMinute(announced.value, stop.departureMinute));
+    if (
+      (dwell || (index === 0 && !!record && !actualDeparture && index >= latestReportedIndex)) &&
+      nowMinute !== undefined
+    ) {
       const now = nowMinute + Math.round((arrival - nowMinute) / 1440) * 1440;
       departure = Math.max(departure, now);
     }
@@ -85,6 +108,69 @@ export function trainProgress(
       record,
     };
   });
+  // Actual movements are fixed anchors. Reconcile all unreported intermediate points,
+  // not just the final station, so a newly reported early arrival cannot bend time backwards.
+  const events = result.flatMap((stop, index) =>
+    (['arrival', 'departure'] as const)
+      .filter(
+        (field) =>
+          !(index === 0 && field === 'arrival') &&
+          !(index === result.length - 1 && field === 'departure'),
+      )
+      .map((field) => ({
+        stop,
+        field,
+        planned: field === 'arrival' ? stop.plannedArrival : stop.plannedDeparture,
+        actual: field === 'arrival' ? stop.arrivalRecorded : stop.departureRecorded,
+      })),
+  );
+  let previousAnchor = -1;
+  events.forEach((event, end) => {
+    if (!event.actual) return;
+    if (previousAnchor < 0) {
+      const shift = event.stop[event.field] - event.planned;
+      for (let i = 0; i < end; i++) {
+        const e = events[i];
+        e.stop[e.field] = e.planned + shift;
+        e.stop.reconstructed = true;
+      }
+    } else {
+      const start = previousAnchor,
+        a = events[start],
+        budget = event.stop[event.field] - a.stop[a.field];
+      if (budget < 0) {
+        event.stop.inconsistent = true;
+      } else {
+        const gaps = events.slice(start + 1, end + 1).map((e, i) => ({
+          duration: Math.max(0, e.planned - events[start + i].planned),
+          dwell: e.stop === events[start + i].stop,
+        }));
+        const dwell = gaps.reduce((sum, g) => sum + (g.dwell ? g.duration : 0), 0),
+          running = gaps.reduce((sum, g) => sum + (!g.dwell ? g.duration : 0), 0);
+        const total = dwell + running;
+        let at = a.stop[a.field];
+        for (let i = start + 1; i < end; i++) {
+          const g = gaps[i - start - 1];
+          at +=
+            budget >= dwell && running > 0
+              ? g.dwell
+                ? g.duration
+                : (g.duration * (budget - dwell)) / running
+              : total > 0
+                ? (g.duration * budget) / total
+                : budget / (end - start);
+          events[i].stop[events[i].field] = at;
+          events[i].stop.reconstructed = true;
+        }
+      }
+    }
+    previousAnchor = end;
+  });
+  if (result.length) {
+    result[0].arrival = Math.min(result[0].arrival, result[0].departure);
+    result[result.length - 1].departure = result[result.length - 1].arrival;
+  }
+  return result;
 }
 export function lastReportedStop(progress: TrainStopProgress[]) {
   return [...progress].reverse().find((stop) => stop.arrivalRecorded || stop.departureRecorded);
@@ -195,7 +281,41 @@ export function recordedTrainSegments(
     }
     if (completed.length > 1) segments.push(completed);
   });
-  return segments;
+  progress.forEach((stop, index) => {
+    if (!stop.arrivalRecorded || index === 0) return;
+    let previous = index - 1;
+    while (
+      previous > 0 &&
+      !progress[previous].record &&
+      !['Stanica', 'Odbočka', 'Výhybňa'].includes(
+        pointKind(getStationDisplayName(progress[previous].station)),
+      )
+    )
+      previous--;
+    if (progress[previous].departureRecorded) return;
+    const middle = (previous + index) / 2,
+      before = Math.floor(middle),
+      from = progress[before],
+      to = progress[Math.min(before + 1, index)];
+    const points: RecordedGraphPoint[] = [
+      middle === before
+        ? { station: from.station, minute: from.departure }
+        : {
+            station: from.station,
+            toward: to.station,
+            fraction: 0.5,
+            minute: (from.departure + to.arrival) / 2,
+          },
+    ];
+    for (let i = before + 1; i <= index; i++) {
+      points.push({ station: progress[i].station, minute: progress[i].arrival });
+      if (i < index) points.push({ station: progress[i].station, minute: progress[i].departure });
+    }
+    if (points.length > 1) segments.push(points);
+  });
+  return segments.filter((segment) =>
+    segment.every((point, i) => !i || point.minute >= segment[i - 1].minute),
+  );
 }
 
 /** Keep service-day coordinates numerical: an early event is not a midnight rollover. */
@@ -205,6 +325,7 @@ export function graphTrainStops(train: Timetable, records: EddEntry[], nowMinute
     ...stop,
     arrival: formatMinute(progress[index].arrival),
     departure: formatMinute(progress[index].departure),
+    timeInconsistent: progress[index].inconsistent,
     arrivalMinute: progress[index].arrival,
     departureMinute: progress[index].departure,
   }));

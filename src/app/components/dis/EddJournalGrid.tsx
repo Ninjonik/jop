@@ -10,7 +10,8 @@ import {
   type JournalColumn,
   type JournalSide,
 } from '@/lib/dis/edd-journal';
-import { stationKey, type Timetable } from '@/lib/dis/timetable';
+import { clockMinutes, formatMinute, stationKey, type Timetable } from '@/lib/dis/timetable';
+import { trainProgress, type TrainStopProgress } from '@/lib/dis/train-progress';
 import { useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -190,7 +191,7 @@ export function EddJournalGrid({
       cells[Math.max(0, Math.min(cells.length - 1, i + offset))]?.focus();
     });
   }
-  async function save(layover = false, offset = 0) {
+  async function save(offset = 0) {
     if (!draft || busy || submitting.current) return;
     submitting.current = true;
     setError('');
@@ -212,14 +213,12 @@ export function EddJournalGrid({
           d.side === 'departure' && d.record.movement === 'pass' && !d.record.actualArrival
             ? 'passage'
             : d.side;
-        payload = layover
-          ? { action: 'train', arrival: parsed.time, arrivalDate: parsed.date, dwell: true }
-          : {
-              action: d.original ? 'correct' : 'record',
-              event,
-              time: parsed.time,
-              date: parsed.date,
-            };
+        payload = {
+          action: d.original ? 'correct' : 'record',
+          event,
+          time: parsed.time,
+          date: parsed.date,
+        };
       } else
         payload = {
           action: 'journal',
@@ -275,6 +274,13 @@ export function EddJournalGrid({
       begin(record, side, field, e.key);
     }
   }
+  const forecasts = useMemo(() => {
+    const result = new Map<string, TrainStopProgress>();
+    for (const train of timetables)
+      for (const stop of trainProgress(train, records, clockMinutes(now)))
+        if (stop.record) result.set(stop.record.$id, stop);
+    return result;
+  }, [timetables, records, now]);
   const selectedRecord = records.find((r) => r.$id === selected);
   return (
     <div ref={workspace} className="edd-journal-workspace">
@@ -322,29 +328,6 @@ export function EddJournalGrid({
             >
               {t('Údaje vlaku')}
             </button>
-            {writable && (
-              <button
-                className="aero-btn"
-                disabled={
-                  busy ||
-                  !!draft ||
-                  !!selectedRecord.actualDeparture ||
-                  selectedRecord.movement === 'terminus' ||
-                  isCancelled(selectedRecord)
-                }
-                onClick={() =>
-                  void onCommand({
-                    command: 'edit',
-                    action: 'train',
-                    id: selectedRecord.$id,
-                    expectedRevision: selectedRecord.revision,
-                    dwell: !selectedRecord.dwell,
-                  })
-                }
-              >
-                {t(selectedRecord.dwell ? 'Ukončiť pobyt' : 'Pobyt')}
-              </button>
-            )}
             {writable && view === 'plan' && (
               <button
                 className="aero-btn"
@@ -422,7 +405,11 @@ export function EddJournalGrid({
                 {rows.map((side) => {
                   const actual = side === 'arrival' ? record.actualArrival : record.actualDeparture;
                   const plan = side === 'arrival' ? record.schedArrival : record.schedDeparture;
-                  const deviation = journalDeviation(actual, plan);
+                  const forecast = forecasts.get(record.$id);
+                  const waiting = side === 'departure' && !actual && !!forecast?.dwell;
+                  const deviation = waiting
+                    ? Math.round(forecast!.departure - forecast!.plannedDeparture)
+                    : journalDeviation(actual, plan);
                   function cell(field: Field) {
                     const key = [record.$id, side, field].join(':');
                     const editing =
@@ -467,7 +454,7 @@ export function EddJournalGrid({
                               }
                               if (e.key === 'Enter' || e.key === 'Tab') {
                                 e.preventDefault();
-                                void save(false, e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : 0);
+                                void save(e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : 0);
                               }
                               if (
                                 e.altKey &&
@@ -510,7 +497,14 @@ export function EddJournalGrid({
                             onClick={() => begin(record, side, field)}
                             onKeyDown={(e) => keyDown(e, record, side, field)}
                           >
-                            {passage ? 'pr' : value || (isTrack(field) ? '—' : '\u00a0')}
+                            {passage
+                              ? 'pr'
+                              : value ||
+                                (field === 'movement' && waiting
+                                  ? '~' + formatMinute(forecast!.departure).slice(0, 5)
+                                  : isTrack(field)
+                                    ? '—'
+                                    : '\u00a0')}
                           </button>
                         )}
                       </td>
@@ -616,13 +610,6 @@ export function EddJournalGrid({
             <AeroIcon name="confirm" />
             {t('Zapísať')}
           </button>
-          {draft.field === 'movement' &&
-            draft.side === 'arrival' &&
-            draft.record.movement !== 'terminus' && (
-              <button className="aero-btn" disabled={busy} onClick={() => void save(true)}>
-                {t('Zapísať s pobytom')}
-              </button>
-            )}
           {!isTrack(draft.field) && (
             <button
               className="aero-btn"
@@ -652,7 +639,7 @@ export function EddJournalGrid({
       )}
       <div className="edd-journal-status" role="status">
         {t('Počet vlakov')}: {shown.length} · {t('Časy sú prevádzkové zápisy, nie plánované časy.')}{' '}
-        {selectedRecord?.dwell && (
+        {selectedRecord && forecasts.get(selectedRecord.$id)?.dwell && (
           <strong>
             {t('Pobyt')} · {now}
           </strong>

@@ -1,6 +1,11 @@
 import type { EddSnapshot } from '@/app/components/dis/EddWorkstation';
 import type { ChatMessage } from '@/lib/dis/chat';
-import { operatingClockParts } from '@/lib/dis/clock';
+import {
+  defaultGameClock,
+  gameClockSecond,
+  operatingClockParts,
+  type GameClockSettings,
+} from '@/lib/dis/clock';
 import {
   canRecord,
   eddTimeSchema,
@@ -12,6 +17,7 @@ import {
 } from '@/lib/dis/edd';
 import { canEditJournalColumn, journalMessageUpdates } from '@/lib/dis/edd-journal';
 import { seedRailwayNetwork } from '@/lib/dis/railway-network';
+import { invalidateDisReads } from '@/lib/dis/read-cache';
 import type { Timetable } from '@/lib/dis/timetable';
 const sessionId = 'edd-preview';
 const rows: EddEntry[] = [];
@@ -173,6 +179,7 @@ export function simulateFailure() {
   failNext = true;
 }
 const sampleStart = operatingClockParts();
+let gameClock: GameClockSettings = { ...defaultGameClock };
 let offsetMinutes =
   15 * 60 +
   15 -
@@ -181,6 +188,8 @@ function clock() {
   return {
     sessionId,
     offsetMinutes,
+    gameClock,
+    gameSecondOfDay: gameClockSecond(gameClock, offsetMinutes),
     configured: false,
     serverUnixMs: Date.now(),
     ...operatingClockParts(offsetMinutes),
@@ -228,7 +237,13 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
         },
       ],
     } as T;
-  if (path === '/api/dis/session-clock') return { clock: clock() } as T;
+  if (path === '/api/dis/session-clock') {
+    if (c) {
+      offsetMinutes = c.offsetMinutes;
+      gameClock = c.gameClock || gameClock;
+    }
+    return { clock: clock() } as T;
+  }
   if (path === '/api/dis/preferences') {
     if (c) preferences.set(c.key, c.value);
     return { value: preferences.get(c?.key || parsed.searchParams.get('key')!) || null } as T;
@@ -447,6 +462,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
 
 export function advancePreviewClock() {
   offsetMinutes += 1;
+  invalidateDisReads(['/api/dis/traffic', '/api/dis/session-clock', '/api/dis/edd']);
 }
 
 export function previewOverlap() {
@@ -459,4 +475,19 @@ export function previewOverlap() {
     timetableId: 'preview-overlap',
     trainNumber: '3190',
   });
+}
+
+export function previewEarlyArrival() {
+  const departure = rows.find((r) => r.trainNumber === '3150' && r.stationId === 'vesele')!;
+  const arrival = rows.find((r) => r.trainNumber === '3150' && r.stationId === 'kolarovo')!;
+  Object.assign(departure, { actualDeparture: '15:00', revision: departure.revision + 1 });
+  Object.assign(arrival, { actualArrival: '15:09', revision: arrival.revision + 1 });
+  invalidateDisReads(['/api/dis/traffic', '/api/dis/edd']);
+}
+export function previewWaiting() {
+  const row = rows.find((r) => r.trainNumber === '90001' && r.stationId === 'kolarovo')!;
+  Object.assign(row, { actualArrival: '15:29', actualDeparture: '', revision: row.revision + 1 });
+  const real = operatingClockParts(0).minuteTime;
+  offsetMinutes = 15 * 60 + 35 - Number(real.slice(0, 2)) * 60 - Number(real.slice(3));
+  invalidateDisReads(['/api/dis/traffic', '/api/dis/session-clock', '/api/dis/edd']);
 }

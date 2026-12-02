@@ -348,7 +348,10 @@ export async function editDiary(input: unknown, profile: UserProfile) {
       eventDates: next.eventDates,
       status: next.status,
       delayMinutes: next.delayMinutes,
-      dwell: c.dwell ?? false,
+      dwell:
+        next.movement !== 'terminus' &&
+        !next.actualDeparture &&
+        (!!next.actualArrival || !!c.dwell),
       ...((c.dwell || entry.dwellStartedTime) && {
         dwellStartedTime: entry.dwellStartedTime || clock.time.slice(0, 5),
       }),
@@ -377,7 +380,7 @@ export async function editDiary(input: unknown, profile: UserProfile) {
       ...entry.eventDates,
       [c.event === 'passage' ? 'departure' : c.event]: actualDate,
     };
-    if (c.event !== 'arrival') patch.dwell = false;
+    patch.dwell = c.event === 'arrival' && entry.movement !== 'terminus';
     const arrivalStamp =
       patch.actualArrival &&
       `${patch.eventDates.arrival || actualDate}T${patch.actualArrival.padEnd(8, ':00')}`;

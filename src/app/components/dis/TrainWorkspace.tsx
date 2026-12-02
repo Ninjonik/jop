@@ -49,6 +49,7 @@ const Context = createContext<{
   sessionId: string;
   stationId: string;
   writable: boolean;
+  updatedAt: number;
   canManageCancellations: boolean;
 }>({
   value: initial,
@@ -61,6 +62,7 @@ const Context = createContext<{
   sessionId: '',
   stationId: '',
   writable: false,
+  updatedAt: 0,
   canManageCancellations: false,
 });
 export const useTrainWorkspace = () => useContext(Context);
@@ -86,7 +88,7 @@ export function TrainWorkspace({
     [],
   );
   const enabled = !!sessionId && (active || !!number);
-  const { value, error, refresh, applyConfirmed } = useDisResource<TrafficSnapshot>(
+  const { value, error, refresh, applyConfirmed, receivedAt } = useDisResource<TrafficSnapshot>(
     enabled ? '/api/dis/traffic?' + new URLSearchParams({ sessionId, liveOnly: 'true' }) : null,
     initial,
     10000,
@@ -125,6 +127,7 @@ export function TrainWorkspace({
       applyRecord,
       error: error || catalogueError,
       available: !!sessionId,
+      updatedAt: receivedAt,
       sessionId,
       stationId,
       writable,
@@ -138,6 +141,7 @@ export function TrainWorkspace({
       applyRecord,
       error,
       catalogueError,
+      receivedAt,
       sessionId,
       stationId,
       writable,
@@ -418,8 +422,14 @@ function TrainOverview({
                               <>
                                 <strong>{formatMinute(actual).slice(0, 5)}</strong>
                                 <small>
-                                  {t(recorded ? 'Zapísané' : 'Odhad')} · {t('Plán')}:{' '}
-                                  {formatMinute(planned).slice(0, 5)}
+                                  {t(
+                                    recorded
+                                      ? 'Zapísané'
+                                      : stop.reconstructed
+                                        ? 'Spätne odhadnuté'
+                                        : 'Odhad',
+                                  )}{' '}
+                                  · {t('Plán')}: {formatMinute(planned).slice(0, 5)}
                                 </small>
                                 {stop.dwell && event === 'departure' && <small>{t('Pobyt')}</small>}
                               </>

@@ -1,5 +1,6 @@
 import type { DisplayMessage } from '@/app/components/dis/ChatMessageView';
 import { ChatMessageView } from '@/app/components/dis/ChatMessageView';
+import { DisClockOffsetButton } from '@/app/components/dis/DisClock';
 import { EddMessageComposer } from '@/app/components/dis/EddMessageComposer';
 import { EddTableView } from '@/app/components/dis/EddTableView';
 import { ModuleArrowNavigation } from '@/app/components/dis/ModuleArrowNavigation';
@@ -19,8 +20,10 @@ import {
   advancePreviewClock,
   disFetch,
   previewChatHistory,
+  previewEarlyArrival,
   previewOverlap,
   previewPlainMessage,
+  previewWaiting,
   simulateFailure,
 } from './api';
 import { setStation } from './auth';
@@ -29,6 +32,7 @@ function Preview() {
   const { profile } = useDisAuth();
   const outbox = useEddOutbox(profile);
   const [selectedEntry, setSelectedEntry] = useState<EddEntry>();
+  const [admin, setAdmin] = useState(true);
   const [view, setView] = useState<'edd' | 'tpv'>('edd');
   const [stationId, select] = useState('kolarovo');
   const [multiple, setMultiple] = useState(true);
@@ -46,6 +50,15 @@ function Preview() {
             <div className="edd-toolbar">
               <strong>EDD · UKÁŽKOVÉ ÚDAJE / SAMPLE DATA</strong>
               <span>Bez pripojenia k hre / No game connection</span>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={admin}
+                  onChange={(e) => setAdmin(e.target.checked)}
+                />
+                Administrator
+              </label>
+              <DisClockOffsetButton sessionId="edd-preview" canManage={admin} />
               <button className="aero-btn" onClick={() => setView('edd')}>
                 EDD
               </button>
@@ -99,6 +112,12 @@ function Preview() {
               </button>
               <button className="aero-btn" onClick={advancePreviewClock}>
                 Test: +1 min
+              </button>
+              <button className="aero-btn" onClick={previewEarlyArrival}>
+                Test: skorý príchod
+              </button>
+              <button className="aero-btn" onClick={previewWaiting}>
+                Test: automatický pobyt
               </button>
               <button className="aero-btn" onClick={simulateFailure}>
                 Test: ďalšie uloženie zlyhá

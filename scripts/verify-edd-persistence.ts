@@ -14,7 +14,7 @@ import {
   receiveDiaryMessage,
   sendDiaryMessage,
 } from '../src/lib/server/dis/edd-diary';
-import { setSessionClock } from '../src/lib/server/dis/session-clock';
+import { getSessionClock, setSessionClock } from '../src/lib/server/dis/session-clock';
 import { getMongoClient, getMongoDb } from '../src/lib/server/mongo';
 import { stationService } from '../src/lib/server/services/station-service';
 
@@ -35,6 +35,20 @@ async function main() {
   const scope = { sessionId, stationId };
   const mongo = await getMongoDb();
   try {
+    await setSessionClock({
+      sessionId,
+      offsetMinutes: -300,
+      gameClock: { mode: 'fixed', offsetMinutes: 0, secondOfDay: 21600 },
+    });
+    const savedClock = (await getSessionClock(sessionId)).clock;
+    assert.equal(savedClock.offsetMinutes, -300);
+    assert.equal(savedClock.gameSecondOfDay, 21600);
+    await setSessionClock({ sessionId, offsetMinutes: 0 });
+    assert.equal(
+      (await getSessionClock(sessionId)).clock.gameClock?.mode,
+      'fixed',
+      'Legacy clock writes preserve game configuration',
+    );
     await stationService.createStation(sessionId, stationId);
     await stationService.createStation(sessionId, 'vesele');
     await stationService.createStation(sessionId, 'other');

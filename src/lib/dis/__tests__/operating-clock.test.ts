@@ -84,3 +84,24 @@ test('clock requests require authentication and ordinary drivers cannot change s
   );
   assert.equal(response.status, 403);
 });
+
+import { defaultGameClock, gameClockSecond, offsetForTarget } from '../clock';
+test('real 20:00 can mean DiS 15:00 and independently moving game 06:00', () => {
+  const now = Date.parse('2026-12-02T19:00:00Z');
+  assert.equal(offsetForTarget('15:00', now), -300);
+  const game = {
+    ...defaultGameClock,
+    mode: 'independent' as const,
+    offsetMinutes: offsetForTarget('06:00', now),
+  };
+  assert.equal(gameClockSecond(game, -300, now), 21600);
+  assert.equal(gameClockSecond(game, -300, now + 60000), 21660);
+  assert.equal(operatingClockParts(-300, now).time, '15:00:00');
+});
+test('fixed, unchanged, legacy-follow and half-hour game clock modes stay distinct', () => {
+  const now = Date.parse('2026-12-02T19:00:00Z');
+  assert.equal(gameClockSecond({ ...defaultGameClock, mode: 'fixed' }, -300, now + 3600000), 21600);
+  assert.equal(gameClockSecond({ ...defaultGameClock, mode: 'unchanged' }, -300, now), undefined);
+  assert.equal(gameClockSecond(defaultGameClock, -330, now), 14 * 3600 + 30 * 60);
+  assert.throws(() => offsetForTarget('25:00', now));
+});

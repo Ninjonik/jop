@@ -39,6 +39,8 @@ export type SessionClockSnapshot = {
   sessionId: string;
   offsetMinutes: number;
   configured: boolean;
+  gameClock?: GameClockSettings;
+  gameSecondOfDay?: number;
   serverUnixMs: number;
   date: string;
   time: string;
@@ -53,4 +55,34 @@ export function parseCompactClock(value: string): string {
   }
   if (/^\d{1,2}:\d{2}$/.test(compact)) return compact.padStart(5, '0');
   return value;
+}
+
+export type GameClockSettings = {
+  mode: 'operating' | 'independent' | 'fixed' | 'unchanged';
+  offsetMinutes: number;
+  secondOfDay: number;
+};
+export const defaultGameClock: GameClockSettings = {
+  mode: 'operating',
+  offsetMinutes: 0,
+  secondOfDay: 21600,
+};
+export function gameClockSecond(
+  settings: GameClockSettings,
+  operatingOffset: number,
+  now = Date.now(),
+) {
+  if (settings.mode === 'unchanged') return undefined;
+  if (settings.mode === 'fixed') return settings.secondOfDay;
+  return operatingClockParts(
+    settings.mode === 'independent' ? settings.offsetMinutes : operatingOffset,
+    now,
+  ).secondOfDay;
+}
+/** Set a desired civil HH:mm for today, without changing any GVD timestamps. */
+export function offsetForTarget(target: string, now = Date.now(), day = 0) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(target)) throw new Error('Čas musí mať formát HH:mm.');
+  const real = operatingClockParts(0, now).minuteTime;
+  const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+  return minutes(target) - minutes(real) + day * 1440;
 }
