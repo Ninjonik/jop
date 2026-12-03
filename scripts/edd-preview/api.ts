@@ -265,6 +265,10 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
         .map((r) => ({
           ...r,
           blockWorking: { arrival: blockMode, departure: blockMode },
+          neighbourStations: {
+            arrival: stationId === 'kolarovo' ? 'vesele' : 'kolarovo',
+            departure: stationId === 'kolarovo' ? 'vesele' : 'kolarovo',
+          },
           suggestedLineTracks: { arrival: '1', departure: '2' },
         })),
       messages: messages
@@ -460,6 +464,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     m.sentOperatingTime = clock().minuteTime;
     for (const r of rows.filter((r) => r.trainNumber === m.trainNumber)) {
       for (const f of journalMessageUpdates(m, r.stationId)) {
+        if (['acceptedAt', 'clearanceAt'].includes(f.column) && !m.telephoneWorking) continue;
         r.journal = {
           ...r.journal,
           [f.side]: {
@@ -532,23 +537,5 @@ export function previewWaiting() {
 export function previewBlockWorking(mode: BlockMethod) {
   blockMode = mode;
   for (const r of rows) r.blockWorking = { arrival: mode, departure: mode };
-  invalidateDisReads(['/api/dis/edd']);
-}
-export function previewEquipmentClearance() {
-  for (const r of rows.filter((r) => r.trainNumber === '5849')) {
-    const side = r.stationId === 'kolarovo' ? 'departure' : 'arrival';
-    r.journal = {
-      ...r.journal,
-      [side]: {
-        ...r.journal?.[side],
-        clearanceAt: {
-          value: clock().minuteTime,
-          date: clock().date,
-          source: 'block:preview',
-          at: new Date().toISOString(),
-        },
-      },
-    };
-  }
   invalidateDisReads(['/api/dis/edd']);
 }

@@ -100,3 +100,18 @@ export function canEditJournalColumn(
     (column === 'expectedDeparture' && side === 'departure')
   );
 }
+
+/** A highlighted clearance cell is an active entry and blocks archival. */
+export function journalClearanceActive(entry: EddEntry, side: JournalSide, telephone: boolean) {
+  if (entry.status === 'cancelled' || !isJournalEntry(entry) || !journalRows(entry).includes(side))
+    return false;
+  const complete =
+    ['departed', 'passed'].includes(entry.status) ||
+    (entry.movement === 'terminus' && !!entry.actualArrival);
+  if (!complete) return true;
+  return (
+    telephone &&
+    !!(side === 'arrival' ? entry.actualArrival : entry.actualDeparture) &&
+    !entry.journal?.[side]?.clearanceAt
+  );
+}

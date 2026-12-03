@@ -9,7 +9,7 @@ import {
   type EddMessage,
   type EddMovement,
 } from '@/lib/dis/edd';
-import { blockMethod, projectBlockClearances } from '@/lib/dis/edd-block';
+import { blockMethod } from '@/lib/dis/edd-block';
 import {
   canEditJournalColumn,
   isTelephoneJournalColumn,
@@ -258,8 +258,8 @@ export async function editDiary(input: unknown, profile: UserProfile) {
         c.stationId,
         c.telephoneNeighbour,
       )) === 'telephone-start';
-    if (isTelephoneJournalColumn(column) && !activeTelephone && !c.reason?.trim())
-      throw new DisError(400, 'Uveďte dôvod telefonického dorozumievania.');
+    if (isTelephoneJournalColumn(column) && !activeTelephone)
+      throw new DisError(403, 'Tento údaj je dostupný iba pri telefonickom dorozumievaní.');
     const previous = entry.journal?.[side]?.[column];
     if (previous && previous.value !== value && !c.reason)
       throw new DisError(400, 'Uveďte dôvod opravy.');
@@ -492,23 +492,11 @@ export async function projectJournalAnnouncements(
   stationId: string,
 ) {
   const collection = await diaryEntries();
-  const [session, board, clock] = await Promise.all([
-    sessionRepository.findById(sessionId),
-    stationRepository.findBySessionAndStationId(sessionId, stationId),
-    sessionClockSnapshot(sessionId),
-  ]);
   const result = [...records];
   for (const message of [...history].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     if (!['expected', 'accept', 'departure', 'odhlaska'].includes(message.kind)) continue;
-    const method =
-      session && board
-        ? blockMethod(session, [board], message.fromStation, message.toStation)
-        : 'unknown';
     const facts = journalMessageUpdates(message, stationId).filter(
-      (f) =>
-        !['acceptedAt', 'clearanceAt'].includes(f.column) ||
-        method === 'telephone' ||
-        message.telephoneWorking,
+      (f) => !['acceptedAt', 'clearanceAt'].includes(f.column) || message.telephoneWorking,
     );
     if (!facts.length) continue;
     let entry = result.find((r) => r.trainNumber === message.trainNumber);
@@ -582,23 +570,17 @@ export async function projectJournalAnnouncements(
     const fresh = updated || (await collection.findOne({ _id: entryKey(entry) }));
     if (fresh) result[result.findIndex((r) => r.$id === entry!.$id)] = { ...entry, ...fresh };
   }
-  return projectBlockClearances(
-    result.map((record) => {
-      const journal = structuredClone(record.journal || {});
-      for (const side of ['arrival', 'departure'] as const) {
-        const method = record.blockWorking?.[side];
-        if (!method || method === 'telephone') continue;
-        for (const column of ['acceptedAt', 'clearanceAt'] as const) {
-          const source = journal[side]?.[column]?.source || '';
-          if (source && !source.startsWith('telephone:') && !source.startsWith('block:'))
-            delete journal[side]?.[column];
-        }
+  return result.map((record) => {
+    if (!record.journal) return record;
+    const journal = structuredClone(record.journal);
+    for (const side of ['arrival', 'departure'] as const) {
+      for (const column of ['acceptedAt', 'clearanceAt'] as const) {
+        const cell = journal[side]?.[column];
+        if (cell && !cell.source.startsWith('telephone:')) delete journal[side]?.[column];
       }
-      return { ...record, journal };
-    }),
-    session?.runtime.blockClearances || [],
-    clock.date,
-  );
+    }
+    return { ...record, journal };
+  });
 }
 export async function listDiaryMessages(sessionId: string, stationId: string) {
   const history = await (
@@ -718,9 +700,8 @@ export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
       ? blockMethod(equipmentSession, [equipmentBoard], c.stationId, c.toStation)
       : 'unknown';
   const telephoneWorking =
-    method !== 'telephone' &&
     (await latestTelephoneMode(collection, c.sessionId, c.stationId, c.toStation)) ===
-      'telephone-start';
+    'telephone-start';
   if (
     ['offer', 'accept', 'wait', 'cancel', 'odhlaska'].includes(c.kind) &&
     original?.kind !== 'expected' &&

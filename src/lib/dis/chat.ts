@@ -20,6 +20,9 @@ export type ChatContact = ChatRecipient & {
   name: string;
   location?: { stationName: string | null; trackLabel: string | null };
   robloxUsername?: string;
+  operatorName?: string;
+  trainNumber?: string;
+  trainsHere?: { name: string; trainNumber: string }[];
   role?: UserRole;
 };
 export const globalChatContact = { kind: 'session', id: 'all', name: 'Celá relácia' } as const;

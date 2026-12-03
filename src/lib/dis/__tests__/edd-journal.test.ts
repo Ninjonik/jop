@@ -6,7 +6,9 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { EddEntry, EddMessage } from '../edd';
 import {
+  canEditJournalColumn,
   isJournalEntry,
+  journalClearanceActive,
   journalDeviation,
   journalEditSchema,
   journalMessageUpdates,
@@ -39,6 +41,36 @@ test('journal does not treat timetable hints as operational records', () => {
   assert.deepEqual(journalRows({ ...entry, movement: 'origin' }), ['departure']);
   assert.deepEqual(journalRows({ ...entry, movement: 'terminus' }), ['arrival']);
   assert.deepEqual(journalRows(entry), ['arrival', 'departure']);
+});
+test('telephone fields and active clearance follow the operating mode', () => {
+  for (const column of ['acceptedAt', 'clearanceAt'] as const) {
+    assert.equal(canEditJournalColumn('departure', column), false);
+    assert.equal(canEditJournalColumn('departure', column, true), true);
+  }
+  assert.equal(journalClearanceActive(entry, 'arrival', false), false);
+  assert.equal(
+    journalClearanceActive({ ...entry, journalStartedAt: '15:00' }, 'arrival', false),
+    true,
+  );
+  const departed: EddEntry = {
+    ...entry,
+    movement: 'origin',
+    status: 'departed',
+    actualDeparture: '15:01',
+  };
+  assert.equal(journalClearanceActive(departed, 'departure', false), false);
+  assert.equal(journalClearanceActive(departed, 'departure', true), true);
+  departed.journal = {
+    departure: {
+      clearanceAt: {
+        value: '15:04',
+        date: '2005-06-01',
+        at: '2005-06-01T15:04:00Z',
+        source: 'telephone:manual',
+      },
+    },
+  };
+  assert.equal(journalClearanceActive(departed, 'departure', true), false);
 });
 test('minute editing accepts compact times and explicit offsets across midnight', () => {
   assert.deepEqual(parseJournalTime('1803', '15:00', '2005-06-01'), {

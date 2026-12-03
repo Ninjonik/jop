@@ -5,6 +5,7 @@ import {
   canEditJournalColumn,
   isJournalEntry,
   isTelephoneJournalColumn,
+  journalClearanceActive,
   journalDeviation,
   journalRows,
   parseJournalTime,
@@ -199,7 +200,11 @@ export function EddJournalGrid({
   }
   const parkedDrafts = useRef(new Map<string, Draft>());
   function begin(record: EddEntry, side: JournalSide, field: Field, initial?: string) {
-    if (field !== 'movement' && !canEditJournalColumn(side, field, true)) return;
+    if (
+      field !== 'movement' &&
+      !canEditJournalColumn(side, field, !!telephoneNeighbour(record, side))
+    )
+      return;
     if (busy || !writable || isCancelled(record) || record.status === 'cancelled') return;
     if (field === 'movement' && record.lockedEvents?.[side]) return;
     const key = (d: Pick<Draft, 'record' | 'side' | 'field'>) =>
@@ -262,8 +267,8 @@ export function EddJournalGrid({
         throw new Error('Uveďte dôvod opravy.');
       const telephoneWorking = isTelephoneJournalColumn(d.field);
       const neighbour = telephoneNeighbour(d.record, d.side);
-      if (telephoneWorking && !neighbour && !d.reason.trim()) {
-        setError(t('Uveďte dôvod telefonického dorozumievania.'));
+      if (telephoneWorking && !neighbour) {
+        setError(t('Tento údaj je dostupný iba pri telefonickom dorozumievaní.'));
         return;
       }
       let payload: object;
@@ -363,8 +368,11 @@ export function EddJournalGrid({
                 records
                   .filter(
                     (r) =>
-                      ['departed', 'passed', 'cancelled'].includes(r.status) ||
-                      (r.movement === 'terminus' && !!r.actualArrival),
+                      (['departed', 'passed', 'cancelled'].includes(r.status) ||
+                        (r.movement === 'terminus' && !!r.actualArrival)) &&
+                      !journalRows(r).some((side) =>
+                        journalClearanceActive(r, side, !!telephoneNeighbour(r, side)),
+                      ),
                   )
                   .map((r) => r.$id),
               ),
@@ -634,7 +642,21 @@ export function EddJournalGrid({
                       ' ' +
                       record.trainNumber;
                     return (
-                      <td key={field} className={editing ? 'edd-cell-editing' : ''}>
+                      <td
+                        key={field}
+                        className={
+                          editing
+                            ? 'edd-cell-editing'
+                            : field === 'clearanceAt' &&
+                                journalClearanceActive(
+                                  record,
+                                  side,
+                                  !!telephoneNeighbour(record, side),
+                                )
+                              ? 'edd-clearance-active'
+                              : ''
+                        }
+                      >
                         {offer && (
                           <span
                             className={'edd-offer-mark ' + offerStatus}
@@ -831,16 +853,8 @@ export function EddJournalGrid({
               !telephoneNeighbour(draft.record, draft.side))) && (
             <input
               className="aero-input"
-              aria-label={t(
-                isTelephoneJournalColumn(draft.field)
-                  ? 'Uveďte dôvod telefonického dorozumievania.'
-                  : 'Dôvod opravy',
-              )}
-              placeholder={t(
-                isTelephoneJournalColumn(draft.field)
-                  ? 'Uveďte dôvod telefonického dorozumievania.'
-                  : 'Dôvod opravy',
-              )}
+              aria-label={t('Dôvod opravy')}
+              placeholder={t('Dôvod opravy')}
               value={draft.reason}
               disabled={busy}
               maxLength={500}

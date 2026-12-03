@@ -29,7 +29,11 @@ import { io, type Socket } from 'socket.io-client';
 import { VoiceCall } from './VoiceCall';
 
 import { ChatMessageView, type DisplayMessage } from './ChatMessageView';
-import { ContactDirectory, ConversationHeading } from './CommunicationsLayout';
+import {
+  CommunicationsComposer,
+  ContactDirectory,
+  ConversationHeading,
+} from './CommunicationsLayout';
 import { playMessageSound } from './message-sounds';
 
 export function SessionChatView({
@@ -639,7 +643,7 @@ export function SessionChatView({
               ))
             )}
           </div>
-          <div className="session-chat-composer">
+          <CommunicationsComposer>
             {operatingMessages}
             <form className="comms-write" onSubmit={send}>
               {profile &&
@@ -674,7 +678,7 @@ export function SessionChatView({
                 <AeroIcon name="send" /> {t('Odoslať')}{' '}
               </button>
             </form>
-          </div>
+          </CommunicationsComposer>
         </div>
       </div>
     </section>

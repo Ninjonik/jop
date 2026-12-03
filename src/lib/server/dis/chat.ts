@@ -174,6 +174,18 @@ export async function loadChat(body: unknown, profile: UserProfile) {
     );
   }
   const profilesByUser = new Map(profiles.map((person) => [person.userId, person]));
+  const trainsByStation = new Map<string, NonNullable<ChatContact['trainsHere']>>();
+  const trainByDriver = new Map(selectedTrains.map((train) => [train.userId, train]));
+  for (const [userId, location] of Object.entries(locations)) {
+    const train = trainByDriver.get(userId);
+    if (!location.stationName || !train) continue;
+    const atStation = trainsByStation.get(location.stationName) || [];
+    atStation.push({
+      name: profilesByUser.get(userId)?.name || train.userName,
+      trainNumber: train.trainNumber,
+    });
+    trainsByStation.set(location.stationName, atStation);
+  }
   const contacts: ChatContact[] = [
     globalChatContact,
     ...stations
@@ -183,6 +195,8 @@ export async function loadChat(body: unknown, profile: UserProfile) {
         id: station.stationId,
         name: getStationDisplayName(station.stationId),
         role: profilesByUser.get(stationOwners.get(station.stationId) || '')?.role,
+        operatorName: profilesByUser.get(stationOwners.get(station.stationId) || '')?.name,
+        trainsHere: trainsByStation.get(getStationDisplayName(station.stationId)),
         robloxUsername: profilesByUser.get(stationOwners.get(station.stationId) || '')
           ?.robloxUsername,
       })),
@@ -200,6 +214,8 @@ export async function loadChat(body: unknown, profile: UserProfile) {
         role: person.role,
         location: locations[person.userId] ?? { stationName: null, trackLabel: null },
         name: driverChatDisplayName(person.userId, selectedTrains, person.name),
+        operatorName: person.name,
+        trainNumber: trainByDriver.get(person.userId)?.trainNumber,
         robloxUsername: person.robloxUsername,
       })),
   ].filter((contact) => chatEndpointKey(contact) !== chatEndpointKey(scope.endpoint));

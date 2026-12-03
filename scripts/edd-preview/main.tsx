@@ -1,7 +1,11 @@
 import { ApproachBell } from '@/app/components/dis/ApproachBell';
 import type { DisplayMessage } from '@/app/components/dis/ChatMessageView';
 import { ChatMessageView } from '@/app/components/dis/ChatMessageView';
-import { ContactDirectory, ConversationHeading } from '@/app/components/dis/CommunicationsLayout';
+import {
+  CommunicationsComposer,
+  ContactDirectory,
+  ConversationHeading,
+} from '@/app/components/dis/CommunicationsLayout';
 import { DisClockOffsetButton } from '@/app/components/dis/DisClock';
 import { EddMessageComposer } from '@/app/components/dis/EddMessageComposer';
 import { EddTableView } from '@/app/components/dis/EddTableView';
@@ -32,7 +36,6 @@ import {
   previewBlockWorking,
   previewChatHistory,
   previewEarlyArrival,
-  previewEquipmentClearance,
   previewOverlap,
   previewPlainMessage,
   previewWaiting,
@@ -93,9 +96,6 @@ function Preview() {
                 <option value="ah">Test: AH</option>
                 <option value="telephone">Test: telefón</option>
               </select>
-              <button className="aero-btn" onClick={previewEquipmentClearance}>
-                Test: odhláška TZZ
-              </button>
               <strong>EDD · UKÁŽKOVÉ ÚDAJE / SAMPLE DATA</strong>
               <span>Bez pripojenia k hre / No game connection</span>
               <label>
@@ -264,6 +264,8 @@ function PreviewChat({
       kind: 'station',
       id: stationId === 'vesele' ? 'kolarovo' : 'vesele',
       name: stationId === 'vesele' ? 'Kolárovo' : 'Veselé',
+      operatorName: stationId === 'vesele' ? 'Novák' : 'Kováč',
+      trainsHere: [{ name: 'R. Kováč', trainNumber: '5849' }],
     },
     { kind: 'station', id: 'lubina', name: 'Lubina' },
     {
@@ -272,6 +274,8 @@ function PreviewChat({
       name: 'R. Kováč',
       robloxUsername: 'Kovac',
       location: { stationName: 'Veselé', trackLabel: '2' },
+      trainNumber: '5849',
+      operatorName: 'R. Kováč',
     },
   ];
   const activeContact = sampleContacts.find((c) => c.id === target) || sampleContacts[0];
@@ -341,7 +345,7 @@ function PreviewChat({
           />
         ))}
       </div>
-      <div className="session-chat-composer">
+      <CommunicationsComposer>
         {operatingMessages}
         <form
           className="comms-write"
@@ -362,7 +366,7 @@ function PreviewChat({
           />
           <button className="aero-btn">{t('Odoslať správu')}</button>
         </form>
-      </div>
+      </CommunicationsComposer>
     </aside>
   );
 }

@@ -3746,5 +3746,6 @@
   "Ponúknuté predvídané odchody": ["Ponúknuté predvídané odchody","Incoming expected departures"],
   "Odmietnuté": ["Odmietnuté","Declined"],
   "Čaká na potvrdenie": ["Čaká na potvrdenie","Awaiting response"],
-  "Vyhľadať kontakt": ["Vyhľadať kontakt", "Find contact"]
+  "Vyhľadať kontakt": ["Vyhľadať kontakt", "Find contact"],
+  "Tento údaj je dostupný iba pri telefonickom dorozumievaní.": ["Tento údaj je dostupný iba pri telefonickom dorozumievaní.", "This entry is only available during telephone working."]
 }

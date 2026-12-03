@@ -225,3 +225,45 @@
 .comms-redesign .session-chat-message[data-announcement='alarm'] {
   border-inline-start: 3px solid #cb4040;
 }
+.comms-directory .session-chat-contacts {
+  max-height: min(var(--comms-contacts-height, 132px), 45vh);
+}
+.comms-directory .session-chat-contact {
+  padding: 3px 5px;
+  min-height: 27px;
+}
+.comms-directory .session-chat-contact > span {
+  font-size: 12px;
+}
+.comms-directory .session-chat-contact small {
+  font-size: 10px;
+}
+.comms-train-number {
+  margin-inline-start: 5px;
+  font-size: 11px;
+}
+.comms-splitter {
+  height: 7px;
+  cursor: row-resize;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+.comms-splitter::after {
+  content: '';
+  width: 26px;
+  border-top: 2px solid var(--aero-panel-border);
+}
+.comms-splitter:hover,
+.comms-splitter:focus-visible {
+  background: var(--aero-ribbon-bg);
+}
+.session-chat-composer > .comms-splitter {
+  display: none;
+}
+.session-chat-composer:has(.edd-chat-presets[open]) > .comms-splitter {
+  display: grid;
+}
+.comms-redesign .edd-chat-presets > .edd-global-composer {
+  max-height: min(var(--comms-composer-height, 215px), 48vh);
+}

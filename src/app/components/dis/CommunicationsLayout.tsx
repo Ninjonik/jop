@@ -3,7 +3,7 @@
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 import { chatEndpointKey, type ChatContact } from '@/lib/dis/chat';
 import { useTranslation } from '@/lib/i18n/client';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import './communications.css';
 
 export function ConversationHeading({
@@ -38,13 +38,18 @@ export function ContactDirectory({
   onSelect: (contact: ChatContact) => void;
 }) {
   const t = useTranslation();
+  const [height, splitter] = useCommsHeight('contacts', 132, 1);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const search = query.trim().toLocaleLowerCase();
   const visible = contacts.filter((contact) =>
-    [contact.name, contact.robloxUsername].some((name) =>
-      name?.toLocaleLowerCase().includes(search),
-    ),
+    [
+      contact.name,
+      contact.robloxUsername,
+      contact.operatorName,
+      contact.trainNumber,
+      ...(contact.trainsHere || []).flatMap((train) => [train.name, train.trainNumber]),
+    ].some((name) => name?.toLocaleLowerCase().includes(search)),
   );
   const groups = [
     {
@@ -66,6 +71,7 @@ export function ContactDirectory({
   return (
     <details
       className="comms-directory"
+      style={{ '--comms-contacts-height': height + 'px' } as CSSProperties}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
@@ -105,10 +111,23 @@ export function ContactDirectory({
                     >
                       <AeroIcon name={group.icon} />
                       <span>
-                        {contact.name}
-                        {(location || contact.robloxUsername) && (
+                        {contact.kind === 'driver' && contact.operatorName
+                          ? contact.operatorName
+                          : contact.name}
+                        {contact.trainNumber && (
+                          <b className="comms-train-number">{contact.trainNumber}</b>
+                        )}
+                        {(location ||
+                          (contact.operatorName && contact.kind === 'station') ||
+                          !!contact.trainsHere?.length) && (
                           <small>
-                            {[location, contact.location?.trackLabel, contact.robloxUsername]
+                            {[
+                              contact.kind === 'station' ? contact.operatorName : location,
+                              contact.location?.trackLabel,
+                              ...(contact.trainsHere || []).map(
+                                (train) => train.trainNumber + ' · ' + train.name,
+                              ),
+                            ]
                               .filter(Boolean)
                               .join(' · ')}
                           </small>
@@ -126,6 +145,75 @@ export function ContactDirectory({
           )}
         </div>
       </div>
+      <div {...splitter} aria-label={t('Zmeniť veľkosť panela {0}', t('Kontakty'))} />
     </details>
+  );
+}
+
+function useCommsHeight(id: string, initial: number, direction: 1 | -1) {
+  const key = 'dis-comms-height:' + id;
+  const [height, setHeight] = useState(() => {
+    try {
+      return Math.max(70, Math.min(420, Number(localStorage.getItem(key)) || initial));
+    } catch {
+      return initial;
+    }
+  });
+  const drag = useRef<{ y: number; height: number } | null>(null);
+  const size = useRef(height);
+  function resize(value: number) {
+    size.current = Math.max(70, Math.min(420, value));
+    setHeight(size.current);
+  }
+  function persist() {
+    try {
+      localStorage.setItem(key, String(size.current));
+    } catch {}
+  }
+  return [
+    height,
+    {
+      className: 'comms-splitter',
+      role: 'separator',
+      tabIndex: 0,
+      'aria-orientation': 'horizontal' as const,
+      'aria-valuemin': 70,
+      'aria-valuemax': 420,
+      'aria-valuenow': height,
+      onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+        if (event.button !== 0) return;
+        event.currentTarget.focus();
+        drag.current = { y: event.clientY, height: size.current };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      },
+      onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+        if (drag.current)
+          resize(drag.current.height + direction * (event.clientY - drag.current.y));
+      },
+      onLostPointerCapture() {
+        drag.current = null;
+        persist();
+      },
+      onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+        if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+        event.preventDefault();
+        resize(size.current + direction * (event.key === 'ArrowDown' ? 16 : -16));
+        persist();
+      },
+    },
+  ] as const;
+}
+
+export function CommunicationsComposer({ children }: { children: ReactNode }) {
+  const t = useTranslation();
+  const [height, splitter] = useCommsHeight('composer', 215, -1);
+  return (
+    <div
+      className="session-chat-composer"
+      style={{ '--comms-composer-height': height + 'px' } as CSSProperties}
+    >
+      <div {...splitter} aria-label={t('Zmeniť veľkosť panela {0}', t('Dopravné správy'))} />
+      {children}
+    </div>
   );
 }
