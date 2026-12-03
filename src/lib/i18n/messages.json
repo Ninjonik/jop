@@ -3745,5 +3745,6 @@
   "Zobraziť archivované": ["Zobraziť archivované","Show archived trains"],
   "Ponúknuté predvídané odchody": ["Ponúknuté predvídané odchody","Incoming expected departures"],
   "Odmietnuté": ["Odmietnuté","Declined"],
-  "Čaká na potvrdenie": ["Čaká na potvrdenie","Awaiting response"]
+  "Čaká na potvrdenie": ["Čaká na potvrdenie","Awaiting response"],
+  "Vyhľadať kontakt": ["Vyhľadať kontakt", "Find contact"]
 }

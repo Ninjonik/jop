@@ -1,0 +1,227 @@
+/* Communications has its own restrained surface hierarchy inside DiS. */
+.session-chat.comms-redesign,
+.comms-redesign .session-chat-conversations {
+  min-width: 0;
+  background: var(--aero-panel-bg);
+  color: var(--aero-text);
+}
+.comms-redesign .session-chat-conversations {
+  padding: 0;
+  gap: 0;
+}
+.comms-redesign .authoring-caption {
+  gap: 6px 10px;
+  padding: 5px 8px;
+}
+.comms-redesign .session-chat-toolbar:empty {
+  display: none;
+}
+.comms-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--aero-panel-border);
+}
+.comms-heading-name {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.comms-heading-name strong {
+  font-size: 15px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.comms-heading-name span {
+  color: var(--aero-text-muted);
+  font-size: 11px;
+}
+.comms-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.comms-directory {
+  border-bottom: 1px solid var(--aero-panel-border);
+  flex: 0 0 auto;
+}
+.comms-directory summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  cursor: pointer;
+  font-weight: 600;
+  background: var(--aero-ribbon-bg);
+}
+.comms-directory summary::after {
+  content: '▸';
+  margin-left: auto;
+}
+.comms-directory[open] summary::after {
+  content: '▾';
+}
+.comms-directory summary > span {
+  font-size: 11px;
+  color: var(--aero-text-muted);
+}
+.comms-directory-body {
+  padding: 6px 8px;
+}
+.comms-directory-body > input {
+  width: 100%;
+}
+.comms-directory .session-chat-contacts {
+  max-height: min(170px, 24vh);
+  border: 0;
+  padding: 3px 0 0;
+  background: transparent;
+  overscroll-behavior: contain;
+}
+.comms-directory .session-chat-contact {
+  padding: 5px 6px;
+  border-radius: 4px;
+}
+.comms-directory .session-chat-contact[aria-pressed='true'] {
+  background: var(--grid-row-selected-bottom);
+  border-color: var(--grid-row-selected-border);
+  color: var(--grid-row-selected-text);
+}
+.comms-directory .session-chat-contact small {
+  display: block;
+  opacity: 0.8;
+  font-size: 11px;
+}
+.comms-unread {
+  font-size: 11px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+}
+.comms-redesign .session-chat-tabs {
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 5px 7px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: 88px;
+}
+.comms-redesign .session-chat-tab {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--aero-panel-border);
+  border-radius: 4px;
+  margin: 0;
+}
+.comms-redesign .session-chat-tab.is-selected {
+  border-color: var(--grid-row-selected-border);
+}
+.comms-redesign .session-chat-tab > button:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.comms-redesign .session-chat-tab .chat-roblox-name {
+  display: none;
+}
+.comms-redesign .session-chat-voice {
+  padding: 0 8px;
+}
+.comms-redesign .session-chat-log {
+  min-height: 48px;
+  max-height: none;
+  border: 0;
+  padding: 8px;
+  background: color-mix(in srgb, var(--aero-panel-bg) 86%, var(--aero-ribbon-bg));
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.comms-redesign .comms-empty {
+  margin: 8px 2px;
+  color: var(--aero-text-muted);
+  font-size: 12px;
+}
+.comms-redesign .session-chat-message {
+  margin-bottom: 7px;
+  padding: 7px 8px;
+  border: 1px solid var(--aero-panel-border);
+  border-radius: 5px;
+  background: var(--aero-panel-bg);
+}
+.comms-redesign .session-chat-message[data-own='true']:not([data-announcement]) {
+  background: color-mix(in srgb, var(--aero-panel-bg) 72%, var(--aero-ribbon-bg));
+}
+.comms-redesign .session-chat-message[data-operating='true'] {
+  border-inline-start: 3px solid var(--grid-row-selected-border);
+}
+.comms-redesign .comms-message-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  font-size: 11px;
+}
+.comms-redesign .comms-message-header time {
+  order: 2;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+.comms-redesign .comms-message-header .chat-roblox-name {
+  display: none;
+}
+.comms-redesign .comms-message-body {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.comms-redesign .chat-operating-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 5px 0 0;
+}
+.comms-redesign .chat-operating-actions > small {
+  color: var(--aero-text-muted);
+}
+.comms-redesign .session-chat-composer {
+  flex: 0 0 auto;
+}
+.comms-redesign .session-chat-composer > .comms-write {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+}
+.comms-redesign .comms-write > input {
+  flex: 1;
+  min-width: 72px;
+}
+.comms-redesign .edd-chat-presets > summary {
+  background: var(--aero-panel-bg);
+  padding: 5px 8px;
+}
+.comms-redesign .edd-chat-presets[open] > summary {
+  background: var(--aero-ribbon-bg);
+}
+.comms-redesign .edd-chat-presets > .edd-global-composer {
+  max-height: min(250px, 33vh);
+}
+.comms-redesign .comms-message-kind {
+  font-size: 11px;
+  font-weight: 600;
+  margin-top: 5px;
+}
+.comms-redesign .session-chat-message[data-announcement='info'] {
+  border-inline-start: 3px solid #3476cf;
+}
+.comms-redesign .session-chat-message[data-announcement='warning'] {
+  border-inline-start: 3px solid #bb710b;
+}
+.comms-redesign .session-chat-message[data-announcement='alarm'] {
+  border-inline-start: 3px solid #cb4040;
+}

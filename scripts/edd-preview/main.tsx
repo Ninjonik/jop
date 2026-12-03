@@ -1,6 +1,7 @@
 import { ApproachBell } from '@/app/components/dis/ApproachBell';
 import type { DisplayMessage } from '@/app/components/dis/ChatMessageView';
 import { ChatMessageView } from '@/app/components/dis/ChatMessageView';
+import { ContactDirectory, ConversationHeading } from '@/app/components/dis/CommunicationsLayout';
 import { DisClockOffsetButton } from '@/app/components/dis/DisClock';
 import { EddMessageComposer } from '@/app/components/dis/EddMessageComposer';
 import { EddTableView } from '@/app/components/dis/EddTableView';
@@ -12,7 +13,12 @@ import { TrainWorkspace } from '@/app/components/dis/TrainWorkspace';
 import { ResizablePanel } from '@/app/components/ui/ResizablePanel';
 import '@/app/globals.css';
 import { useDisAuth } from '@/lib/dis/auth-context';
-import { mergeChatMessages, type ChatMessage } from '@/lib/dis/chat';
+import {
+  chatEndpointKey,
+  mergeChatMessages,
+  type ChatContact,
+  type ChatMessage,
+} from '@/lib/dis/chat';
 import type { EddEntry, EddReply } from '@/lib/dis/edd';
 import { useEddOutbox } from '@/lib/dis/use-edd-outbox';
 import { I18nProvider, setLocale, useTranslation } from '@/lib/i18n/client';
@@ -202,6 +208,7 @@ function Preview() {
                   key={stationId}
                   stationId={stationId}
                   target={target}
+                  onTarget={setTarget}
                   outgoing={outbox.messages}
                   onRetry={outbox.retry}
                   onConfirm={outbox.confirm}
@@ -230,6 +237,7 @@ function PreviewChat({
   stationId,
   target,
   onReply,
+  onTarget,
   outgoing,
   onRetry,
   onConfirm,
@@ -238,6 +246,7 @@ function PreviewChat({
   operatingMessages?: import('react').ReactNode;
   stationId: string;
   target: string;
+  onTarget: (target: string) => void;
   onReply: (reply: EddReply) => void;
   outgoing: DisplayMessage[];
   onRetry: (id: string) => Promise<boolean>;
@@ -250,6 +259,22 @@ function PreviewChat({
     const timer = setInterval(() => refresh((n) => n + 1), 500);
     return () => clearInterval(timer);
   }, []);
+  const sampleContacts: ChatContact[] = [
+    {
+      kind: 'station',
+      id: stationId === 'vesele' ? 'kolarovo' : 'vesele',
+      name: stationId === 'vesele' ? 'Kolárovo' : 'Veselé',
+    },
+    { kind: 'station', id: 'lubina', name: 'Lubina' },
+    {
+      kind: 'driver',
+      id: 'sample-driver',
+      name: 'R. Kováč',
+      robloxUsername: 'Kovac',
+      location: { stationName: 'Veselé', trackLabel: '2' },
+    },
+  ];
+  const activeContact = sampleContacts.find((c) => c.id === target) || sampleContacts[0];
   const saved = previewChatHistory(stationId, target);
   useEffect(() => {
     for (const message of saved) onConfirm(message);
@@ -261,18 +286,37 @@ function PreviewChat({
     saved,
   );
   return (
-    <aside className="edd-preview-chat">
-      <div className="edd-toolbar">
-        <strong>
-          {t('Komunikácia')} — {target === 'vesele' ? 'Veselé' : 'Kolárovo'}
-        </strong>
+    <aside className="edd-preview-chat comms-redesign">
+      <ContactDirectory
+        contacts={sampleContacts}
+        target={chatEndpointKey(activeContact)}
+        unread={{}}
+        onSelect={(contact) => onTarget(contact.id)}
+      />
+      <div className="session-chat-tabs">
+        {sampleContacts.map((contact) => (
+          <div
+            key={contact.id}
+            className={'session-chat-tab' + (contact.id === target ? ' is-selected' : '')}
+          >
+            <button
+              type="button"
+              aria-pressed={contact.id === target}
+              onClick={() => onTarget(contact.id)}
+            >
+              {contact.name}
+            </button>
+          </div>
+        ))}
       </div>
+      <ConversationHeading name={activeContact.name} detail={activeContact.robloxUsername} />
       <div className="session-chat-log" role="log" aria-label={t('Správy vo vybranom rozhovore')}>
-        {!messages.length && <p>{t('Zatiaľ žiadne správy.')}</p>}
+        {!messages.length && <p className="comms-empty">{t('Zatiaľ žiadne správy.')}</p>}
         {messages.map((message) => (
           <ChatMessageView
             key={message._id}
             message={message}
+            own={message.sender.id === stationId}
             onRetry={() => void onRetry(message.clientMessageId!)}
             actionsVisible={message._id === messages.at(-1)?._id}
             stationId={stationId}
@@ -300,7 +344,7 @@ function PreviewChat({
       <div className="session-chat-composer">
         {operatingMessages}
         <form
-          className="edd-toolbar"
+          className="comms-write"
           onSubmit={(e) => {
             e.preventDefault();
             previewPlainMessage(stationId, target, text);

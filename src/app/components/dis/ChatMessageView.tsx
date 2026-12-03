@@ -2,7 +2,7 @@
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 import type { ChatMessage } from '@/lib/dis/chat';
 import { chatSystemText } from '@/lib/dis/chat-system';
-import { formatEddMessage, type EddReply } from '@/lib/dis/edd';
+import { formatEddMessage, messageLabels, type EddReply } from '@/lib/dis/edd';
 import { useLocale, useLocaleTag, useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
 import { useTrainWorkspace } from './TrainWorkspace';
@@ -14,6 +14,7 @@ export type DisplayMessage = ChatMessage & {
 
 export function ChatMessageView({
   message,
+  own = false,
   onRetry,
   stationId,
   onAcknowledge,
@@ -22,6 +23,7 @@ export function ChatMessageView({
   actionsVisible = true,
 }: {
   message: DisplayMessage;
+  own?: boolean;
   onRetry?: () => void;
   stationId?: string;
   onAcknowledge?: (id: string) => void;
@@ -48,66 +50,75 @@ export function ChatMessageView({
     );
   }
   return (
-    <div className="session-chat-message" data-announcement={message.announcement}>
-      <time
-        dateTime={message.createdAt}
-        title={new Date(message.createdAt).toLocaleString(localeTag)}
-      >
-        {edd
-          ? (edd.sentOperatingTime || edd.time).slice(0, 5)
-          : new Date(message.createdAt).toLocaleTimeString(localeTag, {
-              hour: '2-digit',
-              minute: '2-digit',
-              ...(message.system ? { second: '2-digit' } : {}),
-            })}
-      </time>{' '}
-      {message.system ? (
-        <strong className="inline-flex items-center gap-1">
-          <AeroIcon name={message.system.kind === 'radiostop' ? 'warning' : 'phone'} />
-          {t('Systém')}
-        </strong>
-      ) : (
-        <>
-          <strong
-            className="chat-role-prefix"
-            data-role={message.senderRole || message.sender.kind}
-          >
-            <span className="chat-role-dot" aria-hidden="true" />
-            {t(message.senderRole || message.sender.kind)} ·{' '}
-            {message.sender.kind === 'station'
-              ? getStationDisplayName(message.sender.id)
-              : message.sender.name}
+    <article
+      className="session-chat-message"
+      data-own={own}
+      data-operating={!!edd}
+      data-announcement={message.announcement}
+    >
+      <header className="comms-message-header">
+        <time
+          dateTime={message.createdAt}
+          title={new Date(message.createdAt).toLocaleString(localeTag)}
+        >
+          {edd
+            ? (edd.sentOperatingTime || edd.time).slice(0, 5)
+            : new Date(message.createdAt).toLocaleTimeString(localeTag, {
+                hour: '2-digit',
+                minute: '2-digit',
+                ...(message.system ? { second: '2-digit' } : {}),
+              })}
+        </time>{' '}
+        {message.system ? (
+          <strong className="inline-flex items-center gap-1">
+            <AeroIcon name={message.system.kind === 'radiostop' ? 'warning' : 'phone'} />
+            {t('Systém')}
           </strong>
-          {(message.sender.kind === 'station' || message.sender.name !== message.senderName) && (
-            <span> ({message.senderName})</span>
-          )}
-          {message.senderRobloxUsername && (
-            <small className="chat-roblox-name">
-              {t('Roblox: {0}', message.senderRobloxUsername)}
-            </small>
-          )}
-        </>
-      )}
-      :{' '}
-      {message.announcement && (
-        <strong>
-          {t(
-            message.announcement === 'info'
-              ? 'Oznam'
-              : message.announcement === 'warning'
-                ? 'Upozornenie'
-                : 'Poplach',
-          )}{' '}
-          ·{' '}
-        </strong>
-      )}
-      <span className="whitespace-pre-wrap break-words">
-        {message.system
-          ? chatSystemText(message.system, t)
-          : edd
-            ? linkedText(formatEddMessage(edd, locale))
-            : linkedText(message.content)}
-      </span>
+        ) : (
+          <>
+            <strong
+              className="chat-role-prefix"
+              data-role={message.senderRole || message.sender.kind}
+            >
+              <span className="chat-role-dot" aria-hidden="true" />
+              {t(message.senderRole || message.sender.kind)} ·{' '}
+              {message.sender.kind === 'station'
+                ? getStationDisplayName(message.sender.id)
+                : message.sender.name}
+            </strong>
+            {(message.sender.kind === 'station' || message.sender.name !== message.senderName) && (
+              <span> ({message.senderName})</span>
+            )}
+            {message.senderRobloxUsername && (
+              <small className="chat-roblox-name">
+                {t('Roblox: {0}', message.senderRobloxUsername)}
+              </small>
+            )}
+          </>
+        )}
+      </header>
+      {edd && <div className="comms-message-kind">{t(messageLabels[edd.kind])}</div>}
+      <div className="comms-message-body">
+        {message.announcement && (
+          <strong>
+            {t(
+              message.announcement === 'info'
+                ? 'Oznam'
+                : message.announcement === 'warning'
+                  ? 'Upozornenie'
+                  : 'Poplach',
+            )}{' '}
+            ·{' '}
+          </strong>
+        )}
+        <span className="whitespace-pre-wrap break-words">
+          {message.system
+            ? chatSystemText(message.system, t)
+            : edd
+              ? linkedText(formatEddMessage(edd, locale))
+              : linkedText(message.content)}
+        </span>
+      </div>
       {edd && (
         <div className="chat-operating-actions">
           <small>
@@ -201,6 +212,6 @@ export function ChatMessageView({
           </button>
         </>
       )}
-    </div>
+    </article>
   );
 }

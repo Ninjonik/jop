@@ -1,6 +1,6 @@
 'use client';
 import { ActionFeedback } from '@/app/components/ui/DispatcherFeedback';
-import { ResizablePanel, useResizablePanel } from '@/app/components/ui/ResizablePanel';
+import { useResizablePanel } from '@/app/components/ui/ResizablePanel';
 import { apiOrigin } from '@/lib/api-client';
 import { canPublishAnnouncements } from '@/lib/dis/permissions';
 import { useTranslation } from '@/lib/i18n/client';
@@ -29,6 +29,7 @@ import { io, type Socket } from 'socket.io-client';
 import { VoiceCall } from './VoiceCall';
 
 import { ChatMessageView, type DisplayMessage } from './ChatMessageView';
+import { ContactDirectory, ConversationHeading } from './CommunicationsLayout';
 import { playMessageSound } from './message-sounds';
 
 export function SessionChatView({
@@ -222,6 +223,15 @@ export function SessionChatView({
   useEffect(() => {
     if (follow.current && view.current) view.current.scrollTop = view.current.scrollHeight;
   }, [messages, target, expanded]);
+  useEffect(() => {
+    const log = view.current;
+    if (!log || !expanded) return;
+    const observer = new ResizeObserver(() => {
+      if (follow.current) log.scrollTop = log.scrollHeight;
+    });
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, [expanded]);
   const totalUnread = Object.values(unread).reduce((sum, count) => sum + count, 0);
 
   const chooseTarget = useCallback((value: string) => {
@@ -443,7 +453,10 @@ export function SessionChatView({
   }
 
   return (
-    <section className="session-chat" aria-label={t('Komunikácia medzi stanicami a rušňovodičmi')}>
+    <section
+      className="session-chat comms-redesign"
+      aria-label={t('Komunikácia medzi stanicami a rušňovodičmi')}
+    >
       <div className="authoring-caption">
         <span>{totalUnread > 0 ? t(' ({0} nových)', totalUnread) : ''}</span>
         <span role="status">{connected ? t('Pripojené naživo') : t('Pripájam…')}</span>
@@ -474,79 +487,13 @@ export function SessionChatView({
         </button>
       )}
       <div className="session-chat-workspace" hidden={!expanded}>
-        <ResizablePanel id="chat-contacts" title={t('Kontakty')} edge="top" defaultSize={150}>
-          <div className="session-chat-contacts">
-            {(['station', 'staff', 'driver'] as const).map((kind) => {
-              const group = contacts.filter((contact) =>
-                kind === 'station'
-                  ? contact.kind === 'station'
-                  : contact.kind === 'driver' &&
-                    (kind === 'staff'
-                      ? !!contact.role &&
-                        !['driver', 'driver_trainee', 'driver_instructor'].includes(contact.role)
-                      : !contact.role ||
-                        ['driver', 'driver_trainee', 'driver_instructor'].includes(contact.role)),
-              );
-              return (
-                <div key={kind} className="session-chat-contact-group">
-                  <strong>
-                    {kind === 'station'
-                      ? t('Stanice a výpravcovia')
-                      : kind === 'staff'
-                        ? t('Ostatný personál')
-                        : t('Rušňovodiči')}
-                  </strong>
-                  {group.length ? (
-                    group.map((contact) => {
-                      const key = chatEndpointKey(contact);
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          className="session-chat-contact"
-                          aria-pressed={target === key}
-                          title={
-                            contact.robloxUsername
-                              ? t('Roblox: {0}', contact.robloxUsername)
-                              : contact.name
-                          }
-                          onClick={() => openConversation(contact)}
-                        >
-                          <AeroIcon
-                            name={
-                              kind === 'station' ? 'station' : kind === 'staff' ? 'staff' : 'train'
-                            }
-                          />
-                          <span>
-                            {contact.name}
-                            {contact.kind === 'driver' && (
-                              <small className="chat-roblox-name">
-                                {t(
-                                  'Poloha: {0} · koľaj: {1}',
-                                  contact.location?.stationName || '-',
-                                  contact.location?.trackLabel || '-',
-                                )}
-                              </small>
-                            )}
-                            {contact.robloxUsername && (
-                              <small className="chat-roblox-name">
-                                {t('Roblox: {0}', contact.robloxUsername)}
-                              </small>
-                            )}
-                          </span>
-                          {unread[key] ? <strong>{unread[key]}</strong> : null}
-                        </button>
-                      );
-                    })
-                  ) : (
-                    <span className="session-chat-empty">{t('Žiadne kontakty')}</span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </ResizablePanel>
         <div className="session-chat-conversations">
+          <ContactDirectory
+            contacts={contacts}
+            target={target}
+            unread={unread}
+            onSelect={openConversation}
+          />
           <div className="session-chat-toolbar">
             {!connected && (
               <button
@@ -608,6 +555,12 @@ export function SessionChatView({
               );
             })}
           </div>
+          <ConversationHeading
+            name={
+              recipient?.kind === 'session' ? t('Celá relácia') : recipient?.name || t('Rozhovory')
+            }
+            detail={recipient?.robloxUsername}
+          />
           <div
             className="session-chat-voice"
             hidden={!!activeCall && chatEndpointKey(activeCall) !== target}
@@ -642,7 +595,7 @@ export function SessionChatView({
             {!recipient ? (
               <p>{t('Vyberte príjemcu. Správy sú oddelené podľa relácie a rozhovoru.')}</p>
             ) : !conversation.length ? (
-              <p>
+              <p className="comms-empty">
                 {t('Zatiaľ žiadne správy. Napíšte prvú správu pre')}{' '}
                 {recipient.kind === 'session' ? t('Celá relácia') : recipient.name}.
               </p>
@@ -672,6 +625,7 @@ export function SessionChatView({
                       void onRetryPreset(message.clientMessageId);
                     else void deliver(message);
                   }}
+                  own={message.senderUserId === profile?.userId}
                   stationId={mode === 'station' ? stationId : undefined}
                   onAcknowledge={(id) => void acknowledge(id)}
                   onEddReply={(reply) => void replyToMessage(reply)}
@@ -687,7 +641,7 @@ export function SessionChatView({
           </div>
           <div className="session-chat-composer">
             {operatingMessages}
-            <form className="flex gap-2 flex-wrap" onSubmit={send}>
+            <form className="comms-write" onSubmit={send}>
               {profile &&
                 canPublishAnnouncements(profile.role) &&
                 recipient?.kind === 'session' && (
