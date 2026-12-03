@@ -297,26 +297,28 @@ function PreviewChat({
           />
         ))}
       </div>
-      {operatingMessages}
-      <form
-        className="edd-toolbar"
-        onSubmit={(e) => {
-          e.preventDefault();
-          previewPlainMessage(stationId, target, text);
-          setText('');
-          refresh((n) => n + 1);
-        }}
-      >
-        <input
-          className="aero-input"
-          aria-label={t('Text správy')}
-          required
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={t('Napíšte správu…')}
-        />
-        <button className="aero-btn">{t('Odoslať správu')}</button>
-      </form>
+      <div className="session-chat-composer">
+        {operatingMessages}
+        <form
+          className="edd-toolbar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            previewPlainMessage(stationId, target, text);
+            setText('');
+            refresh((n) => n + 1);
+          }}
+        >
+          <input
+            className="aero-input"
+            aria-label={t('Text správy')}
+            required
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t('Napíšte správu…')}
+          />
+          <button className="aero-btn">{t('Odoslať správu')}</button>
+        </form>
+      </div>
     </aside>
   );
 }

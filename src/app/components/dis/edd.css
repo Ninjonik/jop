@@ -1264,3 +1264,9 @@
 .session-chat-composer { flex: 0 0 auto; min-width: 0; border-top: 1px solid var(--aero-panel-border); }
 .session-chat-composer:has(.edd-chat-presets[open]) > form { display: none; }
 .session-chat-composer .edd-chat-presets > .edd-global-composer { max-height: min(320px, 42vh); overscroll-behavior: contain; }
+.session-chat-composer .edd-chat-presets > summary { padding: 5px 8px; }
+.session-chat-composer .edd-chat-presets .edd-composer { gap: 4px 6px; padding: 5px 7px; }
+.session-chat-composer .edd-composer-fields { gap: 4px 6px; }
+.edd-compose-extra > summary { cursor: pointer; }
+.edd-compose-extra[open] { display: grid; gap: 4px; }
+.edd-compose-extra textarea { width: 100%; }

@@ -309,31 +309,6 @@ export function EddMessageComposer({
                     </button>
                   </span>
                 </label>
-                <label>
-                  {t('Posun (min)')}
-                  <input
-                    className="aero-input edd-offset"
-                    type="number"
-                    defaultValue="0"
-                    disabled={kind === 'accept'}
-                    onChange={(e) => {
-                      try {
-                        setMessageTime(
-                          offsetEddTime(
-                            (kind === 'arrival'
-                              ? selected?.actualArrival || selected?.schedArrival
-                              : selected?.actualDeparture || selected?.schedDeparture) ||
-                              current.minuteTime,
-                            current.date,
-                            Number(e.target.value),
-                          ).time,
-                        );
-                      } catch (err) {
-                        setError((err as Error).message);
-                      }
-                    }}
-                  />
-                </label>
               </div>
               {telephone && (
                 <p>
@@ -385,15 +360,58 @@ export function EddMessageComposer({
                   </label>
                 </details>
               )}
-              <textarea
-                rows={1}
-                className="aero-input"
-                aria-label={t('Doplňujúci text alebo dôvod')}
-                placeholder={t('Doplňujúci text alebo dôvod')}
-                maxLength={500}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-              />
+              {modeChange || ['cancel', 'correction', 'note', 'wait'].includes(kind) ? (
+                <textarea
+                  rows={1}
+                  className="aero-input"
+                  aria-label={t('Doplňujúci text alebo dôvod')}
+                  placeholder={t('Doplňujúci text alebo dôvod')}
+                  maxLength={500}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+              ) : null}
+              <details className="edd-compose-extra">
+                <summary>{t('Ďalšie možnosti')}</summary>
+                <label>
+                  {t('Posun (min)')}
+                  <input
+                    className="aero-input edd-offset"
+                    type="number"
+                    defaultValue="0"
+                    disabled={kind === 'accept'}
+                    onChange={(e) => {
+                      try {
+                        setMessageTime(
+                          offsetEddTime(
+                            (kind === 'arrival'
+                              ? selected?.actualArrival || selected?.schedArrival
+                              : selected?.actualDeparture || selected?.schedDeparture) ||
+                              current.minuteTime,
+                            current.date,
+                            Number(e.target.value),
+                          ).time,
+                        );
+                      } catch (err) {
+                        setError((err as Error).message);
+                      }
+                    }}
+                  />
+                </label>
+                {!text &&
+                  !modeChange &&
+                  !['cancel', 'correction', 'note', 'wait'].includes(kind) && (
+                    <textarea
+                      rows={1}
+                      className="aero-input"
+                      aria-label={t('Doplňujúci text alebo dôvod')}
+                      placeholder={t('Doplňujúci text alebo dôvod')}
+                      maxLength={500}
+                      value={text}
+                      onChange={(e) => setText(e.target.value)}
+                    />
+                  )}
+              </details>
               {kind === 'odhlaska' && (
                 <label>
                   <input
@@ -405,13 +423,6 @@ export function EddMessageComposer({
                 </label>
               )}
               <p className="edd-message-preview">{formatEddMessage(preview, locale)}</p>
-              <small className="edd-muted">
-                {t(
-                  ['offer', 'accept', 'wait', 'odhlaska', 'occupied'].includes(kind)
-                    ? 'Slovenský vzor podľa predpisu; angličtina je herný preklad.'
-                    : 'Zjednodušené herné hlásenie.',
-                )}
-              </small>
               <button
                 className="aero-btn"
                 disabled={
