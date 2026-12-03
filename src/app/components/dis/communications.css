@@ -50,25 +50,41 @@
   border-bottom: 1px solid var(--aero-panel-border);
   flex: 0 0 auto;
 }
-.comms-directory summary {
+.comms-directory-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
-  padding: 7px 10px;
-  cursor: pointer;
-  font-weight: 600;
+  min-height: 31px;
+  padding-inline: 7px;
   background: var(--aero-ribbon-bg);
 }
-.comms-directory summary::after {
-  content: '▸';
-  margin-left: auto;
+.comms-directory-toggle {
+  display: inline-flex;
+  align-items: center;
+  flex: 1;
+  gap: 6px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 500;
+  cursor: pointer;
 }
-.comms-directory[open] summary::after {
-  content: '▾';
+.comms-directory-caret {
+  width: 6px;
+  height: 6px;
+  margin-inline: 2px 3px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(-45deg);
 }
-.comms-directory summary > span {
-  font-size: 11px;
+.comms-directory-toggle[aria-expanded='true'] .comms-directory-caret {
+  transform: rotate(45deg);
+}
+.comms-directory-count {
   color: var(--aero-text-muted);
+  font-size: 11px;
 }
 .comms-directory-body {
   padding: 6px 8px;
@@ -289,8 +305,8 @@
   gap: 3px;
   min-width: 0;
 }
-.comms-tab-group:has(> .comms-tab-items:first-child) {
-  grid-template-columns: minmax(0, 1fr);
+.comms-tab-group-session > .comms-tab-items {
+  grid-column: 2;
 }
 .comms-tab-label {
   align-self: center;
@@ -345,24 +361,12 @@
   outline-offset: -2px;
 }
 
-.comms-directory-frame {
-  position: relative;
-  flex: 0 0 auto;
-}
-.comms-directory-action {
-  position: absolute;
-  z-index: 1;
-  top: 4px;
-  right: 27px;
-}
-.comms-directory-frame:has(.comms-directory-action) summary {
-  padding-right: 61px;
-}
 .comms-radiostop-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 24px;
-  min-height: 23px;
+  min-height: 24px;
+  gap: 3px;
   padding: 1px 3px;
 }
