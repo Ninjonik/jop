@@ -116,7 +116,11 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
       }
     }
     response = { lines: structuredClone(lines) };
-  } else if (path === '/api/dis/timetables' || path === '/api/dis/timetables/check') {
+  } else if (
+    path === '/api/dis/timetables' ||
+    path === '/api/dis/timetables/check' ||
+    path === '/api/dis/session-timetables'
+  ) {
     if (init.method === 'DELETE') {
       const old = trains.find((train) => train.$id === body.id);
       if (!old) throw new Error('Vlak neexistuje.');
@@ -143,7 +147,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
           (item) => item.$id !== body.id && (!item.planning || item.planning.status === 'active'),
         ),
       );
-      if (path.endsWith('/check')) response = { report };
+      if (path.endsWith('/check') || body.preview) response = { report };
       else {
         const old = trains.find((item) => item.$id === body.id);
         if (old && body.expectedUpdatedAt !== old.$updatedAt)
@@ -152,6 +156,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
           throw new Error('Vlak s týmto číslom už existuje.');
         const saved = {
           ...train,
+          ...(body.sessionId && { sessionId: body.sessionId }),
           $id: old?.$id || crypto.randomUUID(),
           $updatedAt: new Date().toISOString(),
         };

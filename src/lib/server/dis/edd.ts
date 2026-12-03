@@ -1,6 +1,7 @@
 import type { UserProfile } from '@/lib/dis/appwrite-client';
-import { inferMovement, type EddMovement } from '@/lib/dis/edd';
+import { inferMovement, type EddEntry, type EddMovement } from '@/lib/dis/edd';
 import { blockMethod } from '@/lib/dis/edd-block';
+import { lineTrackLookup } from '@/lib/dis/line-track';
 import type { EddRecord } from '@/lib/dis/records';
 import { clockSchema, stationKey, type Timetable } from '@/lib/dis/timetable';
 import { trainCategorySchema } from '@/lib/dis/train-categories';
@@ -15,6 +16,7 @@ import { databaseId, disDatabase, DisError, listDocuments } from './appwrite';
 import { requireStationClaim } from './claims';
 import { diaryEntries, editDiary, projectDiary } from './edd-diary';
 import { getDisUniverseId } from './places';
+import { loadRailwayNetwork } from './railway-network';
 import { loadSessionStationIds } from './session-stations';
 import { loadOperatingTimetables } from './session-timetables';
 
@@ -37,6 +39,7 @@ export async function listEdd(scope: DisScope) {
   let imported = 0;
   const onward = new Map<string, { nextTransportPoint?: string; nextControlledArea?: string }>();
   const controlledAreas = await loadSessionStationIds(scope.sessionId);
+  const suggestedTracks = new Map<string, EddEntry['suggestedLineTracks']>();
   const predecessors = new Map<string, string>();
   const hints = new Map<string, { movement: EddMovement; timetableId: string }>();
   const session = await sessionRepository.findById(scope.sessionId);
@@ -44,12 +47,30 @@ export async function listEdd(scope: DisScope) {
     session?.interpreter.kind === 'roblox' &&
     session.interpreter.universeId === getDisUniverseId()
   ) {
-    const timetables = await loadOperatingTimetables(scope.sessionId);
+    const [timetables, topology] = await Promise.all([
+      loadOperatingTimetables(scope.sessionId),
+      loadRailwayNetwork(session.interpreter.placeId).catch((error) => {
+        if (error instanceof DisError && error.status === 404) return null;
+        throw error;
+      }),
+    ]);
+    const track = topology ? lineTrackLookup(topology.network) : undefined;
     for (const timetable of timetables) {
       imported += (await persistTimetableStops(scope, timetable, 'system:gvd', existingIds))
         .imported;
       timetable.stops.forEach((stop, index) => {
         if (stationKey(stop.station) === stationKey(scope.stationId)) {
+          if (track)
+            suggestedTracks.set(timetableEntryId(scope, timetable.$id, index), {
+              arrival:
+                index > 0
+                  ? track(timetable.stops[index - 1].station, stop.station, 'arrival')
+                  : undefined,
+              departure:
+                index < timetable.stops.length - 1
+                  ? track(stop.station, timetable.stops[index + 1].station, 'departure')
+                  : undefined,
+            });
           const following = timetable.stops.slice(index + 1);
           const previous = timetable.stops
             .slice(0, index)
@@ -118,6 +139,7 @@ export async function listEdd(scope: DisScope) {
     return {
       ...record,
       ...onward.get(record.$id),
+      suggestedLineTracks: suggestedTracks.get(record.$id),
       neighbourStations: {
         arrival: predecessors.get(record.$id),
         departure: controlledAreas.find(

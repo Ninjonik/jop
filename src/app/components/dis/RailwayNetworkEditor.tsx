@@ -346,6 +346,48 @@ export function RailwayNetworkEditor({
                   <option value="2">{t('Dvojkoľajná')}</option>
                 </select>
               </label>
+              {section.tracks === 2 && (
+                <label>
+                  {t('Smer od prvého bodu k druhému')}
+                  <select
+                    className="aero-select"
+                    value={section.forwardDirection || ''}
+                    onChange={(e) =>
+                      patchSection({
+                        forwardDirection: (e.target.value as 'odd' | 'even') || undefined,
+                      })
+                    }
+                  >
+                    <option value="">{t('Nezadané')}</option>
+                    <option value="odd">{t('Nepárny smer')}</option>
+                    <option value="even">{t('Párny smer')}</option>
+                  </select>
+                </label>
+              )}
+              {(section.tracks === 1
+                ? [['singleTrackNumber', 'Číslo traťovej koľaje']]
+                : [
+                    ['oddTrackNumber', 'Koľaj v nepárnom smere'],
+                    ['evenTrackNumber', 'Koľaj v párnom smere'],
+                  ]
+              ).map(([field, label]) => {
+                const key = field as 'singleTrackNumber' | 'oddTrackNumber' | 'evenTrackNumber';
+                return (
+                  <label key={field}>
+                    {t(label)}{' '}
+                    <input
+                      className="aero-input"
+                      type="number"
+                      min={1}
+                      max={999}
+                      value={section[key] ?? ''}
+                      onChange={(e) =>
+                        patchSection({ [key]: e.target.value ? Number(e.target.value) : undefined })
+                      }
+                    />
+                  </label>
+                );
+              })}
               <label>
                 {t('Zabezpečenie úseku')}
                 <select

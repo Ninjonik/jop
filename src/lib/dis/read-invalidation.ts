@@ -31,7 +31,7 @@ const dependencies: Record<string, readonly string[]> = {
   edd_diary_entries: ['/api/dis/edd', '/api/dis/traffic', '/api/dis/passenger-boards'],
   radio_messages: ['/api/dis/radio'],
   railway_lines: ['/api/dis/lines', '/api/dis/timetables', '/api/dis/session-timetables'],
-  railway_networks: ['/api/dis/railway-network'],
+  railway_networks: ['/api/dis/railway-network', '/api/dis/edd'],
   gvd_stock_profiles: ['/api/dis/gvd-profiles'],
   roblox_place_templates: ['/api/dis/places', '/api/dis/jop-data'],
   stations: ['/api/dis/jop-data', '/api/sessions/live', '/api/dis/driver-train'],

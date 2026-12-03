@@ -989,9 +989,17 @@ export function TimetableGraph({
                       x1={x(minute)}
                       x2={x(minute)}
                       y1={38}
-                      y2={height - 20}
+                      y2={minute % 10 === 0 ? height - 20 : 49}
                       stroke="var(--tpv-grid-line)"
-                      strokeWidth={minute % 60 === 0 ? 2 : minute % 30 === 0 ? 1.3 : 0.6}
+                      strokeWidth={
+                        minute % 60 === 0
+                          ? 2
+                          : minute % 30 === 0
+                            ? 1.3
+                            : minute % 10 === 0
+                              ? 0.6
+                              : 0.35
+                      }
                       strokeDasharray={minute % 60 !== 0 && minute % 30 === 0 ? '6 4' : undefined}
                     />
                     <text x={x(minute) - 15} y={25} fill="var(--aero-text)" fontSize={11}>
@@ -1068,6 +1076,7 @@ export function TimetableGraph({
                   </g>
                 ))}
                 {schedules.map(({ train, stops }) => {
+                  const plannedStops = unfoldStops(train.stops);
                   const color = ['Pom', 'Služ'].includes(train.trainType)
                     ? '#9b6835'
                     : colour(train);
@@ -1328,8 +1337,9 @@ export function TimetableGraph({
                         (train.$id === activeId || live) &&
                         timeScale >= 5 &&
                         stops
-                          .filter((stop) => visible(stop.station))
-                          .map((stop, i) => (
+                          .map((stop, index) => ({ stop, index }))
+                          .filter(({ stop }) => visible(stop.station))
+                          .map(({ stop, index }, i) => (
                             <text
                               key={i}
                               x={x(stop.departureMinute) + 7}
@@ -1343,11 +1353,22 @@ export function TimetableGraph({
                                   ? stop.arrival
                                   : stop.arrival + '–' + stop.departure
                                 : (() => {
-                                    const planned = unfoldStops(train.stops)[stops.indexOf(stop)];
-                                    const deviation = Math.round(
+                                    const planned = plannedStops[index];
+                                    const arrival = Math.round(
+                                      stop.arrivalMinute - planned.arrivalMinute,
+                                    );
+                                    const departure = Math.round(
                                       stop.departureMinute - planned.departureMinute,
                                     );
-                                    return deviation ? (deviation > 0 ? '+' : '') + deviation : '';
+                                    const signed = (n: number) => (n > 0 ? '+' + n : String(n));
+                                    if (!arrival && !departure) return '';
+                                    if (
+                                      stop.arrivalMinute !== stop.departureMinute &&
+                                      index > 0 &&
+                                      index < stops.length - 1
+                                    )
+                                      return signed(arrival) + ' / ' + signed(departure);
+                                    return signed(index === stops.length - 1 ? arrival : departure);
                                   })()}
                             </text>
                           ))}

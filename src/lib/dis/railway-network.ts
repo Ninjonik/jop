@@ -37,6 +37,10 @@ export const railwayNetworkSchema = z
           from: z.string().min(1).max(128),
           to: z.string().min(1).max(128),
           tracks: z.union([z.literal(1), z.literal(2)]),
+          singleTrackNumber: z.number().int().min(1).max(999).optional(),
+          oddTrackNumber: z.number().int().min(1).max(999).optional(),
+          evenTrackNumber: z.number().int().min(1).max(999).optional(),
+          forwardDirection: z.enum(['odd', 'even']).optional(),
           block: z.enum(['unknown', 'AH', 'AB']).default('unknown'),
           against: z.boolean().default(false),
           speed: z.number().int().min(1).max(300).optional(),
@@ -146,7 +150,12 @@ export function seedRailwayNetwork(placeId: string): RailwayNetwork {
   };
 }
 /** Follow explicit topology, including operating points between timetable stops. */
-export function networkPath(network: RailwayNetwork, from: string, to: string): string[] {
+export function networkPath(
+  network: RailwayNetwork,
+  from: string,
+  to: string,
+  excludedSection?: string,
+): string[] {
   const queue = [[from]],
     seen = new Set([from]);
   for (let i = 0; i < queue.length; i++) {
@@ -154,6 +163,7 @@ export function networkPath(network: RailwayNetwork, from: string, to: string): 
       last = path.at(-1)!;
     if (last === to) return path;
     for (const s of network.sections) {
+      if (s.id === excludedSection) continue;
       const next = s.from === last ? s.to : s.to === last ? s.from : null;
       if (next && !seen.has(next)) {
         seen.add(next);

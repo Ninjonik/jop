@@ -402,7 +402,12 @@ function DisPortalShell() {
       title: 'Príprava siete',
       visible: workingMode === 'admin' && canCreateGvd,
     },
-    { id: 'gvd', title: 'Tvorba GVD', visible: canCreateGvd && workingMode === 'admin' },
+    {
+      id: 'gvd',
+      title:
+        profile?.role === 'operations_dispatcher' ? 'Mimoriadne vlaky v relácii' : 'Tvorba GVD',
+      visible: canCreateGvd && workingMode === 'admin',
+    },
     {
       id: 'mock',
       title: 'Simulátor',
@@ -887,6 +892,7 @@ function DisPortalShell() {
                           key={placeId}
                           place={selectedPlace}
                           sessionId={current.sessionId}
+                          forceSession={profile.role === 'operations_dispatcher'}
                         />
                       )}
                       {visitedViews.recovery &&
