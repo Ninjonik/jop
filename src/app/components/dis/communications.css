@@ -370,3 +370,10 @@
   gap: 3px;
   padding: 1px 3px;
 }
+
+.comms-redesign .session-chat-tab.has-notification,
+.comms-directory .session-chat-contact.has-notification {
+  background: color-mix(in srgb, var(--aero-panel-bg) 87%, #e55353);
+  border-color: color-mix(in srgb, var(--aero-panel-border) 52%, #cb4545);
+  color: var(--aero-text);
+}

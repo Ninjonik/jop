@@ -81,6 +81,7 @@ export function SessionChatView({
     tabs?: ChatContact[];
     drafts?: Record<string, string>;
     unfinished?: DisplayMessage[];
+    unread?: Record<string, number>;
   }>(() => {
     try {
       return JSON.parse(sessionStorage.getItem(storageKey) || '{}');
@@ -107,16 +108,20 @@ export function SessionChatView({
     ...(restored.tabs || []).filter((contact) => contact.kind !== 'session'),
   ]);
   const [activeCall, setActiveCall] = useState<ChatContact | null>(null);
-  const [unread, setUnread] = useState<Record<string, number>>({});
+  const [incomingCallKey, setIncomingCallKey] = useState<string>();
+  const [unread, setUnread] = useState<Record<string, number>>(restored.unread || {});
   const [drafts, setDrafts] = useState<Record<string, string>>(restored.drafts || {});
   useEffect(() => {
     try {
       const unfinished = receivedMessages
         .filter((message) => message.delivery && message._id.startsWith('pending-'))
         .slice(-20);
-      sessionStorage.setItem(storageKey, JSON.stringify({ target, tabs, drafts, unfinished }));
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({ target, tabs, drafts, unfinished, unread }),
+      );
     } catch {}
-  }, [storageKey, target, tabs, drafts, receivedMessages]);
+  }, [storageKey, target, tabs, drafts, receivedMessages, unread]);
   const text = drafts[target] ?? '';
   const [error, setError] = useState('');
   const [selfName, setSelfName] = useState('');
@@ -196,6 +201,7 @@ export function SessionChatView({
         playMessageSound(message.edd?.kind === 'expected' ? 'departureOffer' : 'incoming');
       if (
         message.senderUserId !== profile.userId &&
+        !message.system &&
         (chatEndpointKey(message.recipient) === endpointKey || message.recipient.kind === 'session')
       ) {
         const key =
@@ -203,6 +209,12 @@ export function SessionChatView({
             ? chatEndpointKey(globalChatContact)
             : chatEndpointKey(message.sender);
         if (!current.current.expanded || current.current.target !== key) {
+          const sender = message.recipient.kind === 'session' ? globalChatContact : message.sender;
+          setTabs((previous) =>
+            previous.some((contact) => chatEndpointKey(contact) === key)
+              ? previous
+              : [...previous, sender],
+          );
           setUnread((previous) => ({ ...previous, [key]: (previous[key] || 0) + 1 }));
         }
       }
@@ -266,6 +278,15 @@ export function SessionChatView({
     setUnread((previous) => ({ ...previous, [value]: 0 }));
     follow.current = true;
   }, []);
+  useEffect(() => {
+    if (!expanded) return;
+    setUnread((previous) => {
+      if (!previous[target]) return previous;
+      const next = { ...previous };
+      delete next[target];
+      return next;
+    });
+  }, [expanded, target]);
   const openConversation = useCallback(
     (contact: ChatContact) => {
       const key = chatEndpointKey(contact);
@@ -399,6 +420,7 @@ export function SessionChatView({
   const onCallChange = useCallback(
     (contact: ChatContact | null, incoming?: boolean) => {
       setActiveCall(contact);
+      setIncomingCallKey(contact && incoming ? chatEndpointKey(contact) : undefined);
       if (contact && incoming) {
         expandPanel();
         openConversation(contact);
@@ -513,6 +535,7 @@ export function SessionChatView({
             contacts={contacts}
             target={target}
             unread={unread}
+            incomingCallKey={incomingCallKey}
             onSelect={openConversation}
             headerAction={
               <EmergencyAudio
@@ -547,6 +570,7 @@ export function SessionChatView({
             target={target}
             unread={unread}
             activeCallKey={activeCall ? chatEndpointKey(activeCall) : undefined}
+            incomingCallKey={incomingCallKey}
             onSelect={chooseTarget}
             onClose={closeTab}
             onMove={(from, to) =>

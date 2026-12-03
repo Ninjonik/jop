@@ -30,12 +30,14 @@ export function ContactDirectory({
   contacts,
   target,
   unread,
+  incomingCallKey,
   onSelect,
   headerAction,
 }: {
   contacts: ChatContact[];
   target: string;
   unread: Record<string, number>;
+  incomingCallKey?: string;
   onSelect: (contact: ChatContact) => void;
   headerAction?: ReactNode;
 }) {
@@ -114,7 +116,7 @@ export function ContactDirectory({
                         <button
                           key={key}
                           type="button"
-                          className="session-chat-contact"
+                          className={`session-chat-contact${unread[key] || incomingCallKey === key ? ' has-notification' : ''}`}
                           aria-pressed={key === target}
                           onClick={() => {
                             onSelect(contact);
@@ -142,6 +144,14 @@ export function ContactDirectory({
                               </small>
                             )}
                           </span>
+                          {incomingCallKey === key && (
+                            <span
+                              title={t('Prichádzajúci hovor')}
+                              aria-label={t('Prichádzajúci hovor')}
+                            >
+                              <AeroIcon name="phone" />
+                            </span>
+                          )}
                           {!!unread[key] && <strong className="comms-unread">{unread[key]}</strong>}
                         </button>
                       );
@@ -246,6 +256,7 @@ export function ConversationTabs({
   target,
   unread = {},
   activeCallKey,
+  incomingCallKey,
   onSelect,
   onClose,
   onMove,
@@ -254,6 +265,7 @@ export function ConversationTabs({
   target: string;
   unread?: Record<string, number>;
   activeCallKey?: string;
+  incomingCallKey?: string;
   onSelect: (key: string) => void;
   onClose: (key: string) => void;
   onMove: (from: string, to: string) => void;
@@ -288,6 +300,7 @@ export function ConversationTabs({
                     key={key}
                     className={[
                       'session-chat-tab',
+                      (unread[key] || incomingCallKey === key) && 'has-notification',
                       key === target && 'is-selected',
                       dropTarget === key && 'is-drop-target',
                     ]
@@ -353,7 +366,18 @@ export function ConversationTabs({
                         {employee && <small>{employee}</small>}
                       </span>
                       {unread[key] ? <span className="comms-unread">{unread[key]}</span> : null}
-                      {activeCallKey === key ? ' •' : ''}
+                      {incomingCallKey === key ? (
+                        <span
+                          title={t('Prichádzajúci hovor')}
+                          aria-label={t('Prichádzajúci hovor')}
+                        >
+                          <AeroIcon name="phone" />
+                        </span>
+                      ) : activeCallKey === key ? (
+                        ' •'
+                      ) : (
+                        ''
+                      )}
                     </button>
                     {kind !== 'session' && (
                       <button

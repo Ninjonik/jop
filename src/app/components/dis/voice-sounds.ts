@@ -70,15 +70,38 @@ function playTones(context: AudioContext, tones: Tone[], volume: number) {
   }
 }
 
+function playRingtone(play: () => Promise<void>, onBlocked: () => void) {
+  let active = true;
+  const clearRetry = () => {
+    window.removeEventListener('pointerdown', retry);
+    window.removeEventListener('keydown', retry);
+  };
+  const retry = () => {
+    clearRetry();
+    if (active) void play().catch(onBlocked);
+  };
+  void play().catch(() => {
+    if (!active) return;
+    onBlocked();
+    window.addEventListener('pointerdown', retry, { once: true });
+    window.addEventListener('keydown', retry, { once: true });
+  });
+  return () => {
+    active = false;
+    clearRetry();
+  };
+}
+
 /** Starts an alert and returns a cleanup function. Browsers may require prior interaction. */
 export function startCallRing(kind: CallSoundKind, incoming: boolean, onBlocked: () => void) {
   if (kind === 'telephone') {
     const sound = new Audio(variation('telephone-ring', telephoneRings));
     sound.loop = true;
     sound.volume = (incoming ? 0.7 : 0.25) * Math.min(1, getBrowserSettings().volume);
-    if ('setSinkId' in sound) void sound.setSinkId(getBrowserSettings().speaker).catch(onBlocked);
-    void sound.play().catch(onBlocked);
+    if ('setSinkId' in sound) void sound.setSinkId(getBrowserSettings().speaker).catch(() => {});
+    const cancelRetry = playRingtone(() => sound.play(), onBlocked);
     return () => {
+      cancelRetry();
       sound.pause();
       sound.currentTime = 0;
     };
@@ -96,8 +119,9 @@ export function startCallRing(kind: CallSoundKind, incoming: boolean, onBlocked:
   const play = () => playTones(context, tones, incoming ? 0.07 : 0.04);
   play();
   const timer = setInterval(play, 2200);
-  void context.resume().catch(onBlocked);
+  const cancelRetry = playRingtone(() => context.resume(), onBlocked);
   return () => {
+    cancelRetry();
     clearInterval(timer);
     void context.close();
   };

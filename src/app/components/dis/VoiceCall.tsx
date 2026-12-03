@@ -92,6 +92,7 @@ export function VoiceCall({
       const active = { ...callRef.current, phase: 'connected' as const };
       callRef.current = active;
       setCall(active);
+      onCallChange(active.contact);
       const voice = new Room({
         reconnectPolicy: voiceReconnectPolicy,
         audioCaptureDefaults: audioCaptureSettings(),
