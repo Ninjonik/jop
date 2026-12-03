@@ -1,3 +1,4 @@
+import type { RuntimeInvalidation } from '../src/lib/server/roblox/runtime-interpreter';
 /** Real Mongo state, isolated local timetable, no production messaging or Appwrite writes. */
 import { Databases } from 'node-appwrite';
 import assert from 'node:assert/strict';
@@ -53,7 +54,7 @@ async function main() {
       };
     });
   }
-  mock.method(robloxRuntimeInterpreter, 'sessionChanged', async (event) => {
+  mock.method(robloxRuntimeInterpreter, 'sessionChanged', async (event: RuntimeInvalidation) => {
     assert.equal(event.sessionId, sessionId);
     notifications.push(event.type);
     waiter?.();

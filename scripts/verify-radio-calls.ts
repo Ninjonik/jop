@@ -59,6 +59,8 @@ async function run() {
   const radio = new RadioCalls({
     store,
     currentStation: driverRadioStation,
+    actorName: (userId) => userId,
+    async recordMessage() {},
     emit: (() => {}) as RadioEmit,
     media: {
       async credentials(id) {
@@ -239,6 +241,9 @@ async function run() {
     await post({ ...action, commandId: randomUUID() }, 409);
     // Communication lists only eligible drivers with a selection in this session.
     const { loadChat } = await import('../src/lib/server/dis/chat');
+    const { claimStation } = await import('../src/lib/server/dis/claims');
+    // These directory assertions exercise selection leases without a physical radio binding.
+    await gsmRRepository.setBinding((await gsmRRepository.list(sessionId))[0], null);
     const staff = [
       { userId: driver, name: 'Selected driver', role: 'driver', callsign: 'ZSSK-042' },
       { userId: 'unselected', name: 'No train', role: 'driver', callsign: 'ZSSK-043' },
@@ -252,16 +257,41 @@ async function run() {
     try {
       const scope = { sessionId, endpoint: { kind: 'station', id: 'kolarovo' } };
       const operator = staff[3] as UserProfile;
+      await claimStation({ sessionId, stationId: 'kolarovo' }, operator);
       const contacts = async () =>
         (await loadChat(scope, operator)).contacts
           .filter((contact) => contact.kind === 'driver')
           .map((contact) => contact.id);
       assert.deepEqual(await contacts(), []);
       await db.collection('session_driver_trains').insertMany([
-        { sessionId, userId: driver, trainNumber: '5001' },
-        { sessionId: 'another-session', userId: 'elsewhere', trainNumber: '5002' },
-        { sessionId, userId: dispatcher, trainNumber: '5003' },
-        { sessionId, userId: 'orphan-profile', trainNumber: '5004' },
+        {
+          sessionId,
+          userId: driver,
+          trainNumber: '5001',
+          trainType: 'Os',
+          expiresAt: Date.now() + 60000,
+        },
+        {
+          sessionId: 'another-session',
+          userId: 'elsewhere',
+          trainNumber: '5002',
+          trainType: 'Os',
+          expiresAt: Date.now() + 60000,
+        },
+        {
+          sessionId,
+          userId: dispatcher,
+          trainNumber: '5003',
+          trainType: 'Os',
+          expiresAt: Date.now() + 60000,
+        },
+        {
+          sessionId,
+          userId: 'orphan-profile',
+          trainNumber: '5004',
+          trainType: 'Os',
+          expiresAt: Date.now() + 60000,
+        },
       ]);
       assert.deepEqual(await contacts(), [driver]);
       await db.collection('session_driver_trains').deleteOne({ sessionId, userId: driver });

@@ -16,7 +16,11 @@ import {
   type EddMessage,
 } from '@/lib/dis/edd';
 import type { BlockMethod } from '@/lib/dis/edd-block';
-import { canEditJournalColumn, journalMessageUpdates } from '@/lib/dis/edd-journal';
+import {
+  canEditJournalColumn,
+  journalEditSchema,
+  journalMessageUpdates,
+} from '@/lib/dis/edd-journal';
 import { seedRailwayNetwork } from '@/lib/dis/railway-network';
 import { invalidateDisReads } from '@/lib/dis/read-cache';
 import type { Timetable } from '@/lib/dis/timetable';
@@ -300,7 +304,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     const action = c.action || 'record';
     if (action === 'start') r.journalStartedAt ||= new Date().toISOString();
     else if (action === 'journal') {
-      const { side, column, value } = c.journalEdit;
+      const { side, column, value } = journalEditSchema.parse(c.journalEdit);
       if (!canEditJournalColumn(side, column, c.telephoneWorking))
         throw new Error('Tento údaj preberá denník zo susednej stanice.');
       r.journal = {

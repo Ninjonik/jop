@@ -1,3 +1,4 @@
+import type { SessionDocument } from '../src/lib/station/domain';
 /** Real service/Mongo regression for retained routes sharing an entrance source. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -79,7 +80,7 @@ async function main() {
     });
   const read = () => db.collection<StationDocument>('stations').findOne({ sessionId });
   try {
-    await db.collection('sessions').insertOne(
+    await db.collection<SessionDocument>('sessions').insertOne(
       sessionDocumentSchema.parse({
         _id: sessionId,
         status: 'active',

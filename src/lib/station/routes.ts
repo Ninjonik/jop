@@ -8,9 +8,18 @@ import type {
   RuntimeRouteType,
   StationDocument,
 } from './domain';
-import type { StationLayout } from './layout';
 import { isPremainSignalPieceType, parseCellRef, transformPoint } from './layout';
-import { getPieceAnchor, getPieceCells, indexRouteGeometry } from './route-geometry';
+import {
+  getPieceAnchor,
+  getPieceCells,
+  getPieceCenter,
+  getStaticRoutePlan,
+  hasRuntimeRouteGeometry,
+  indexRouteGeometry,
+  setStaticRoutePlan,
+  staticRouteGeometry,
+  staticRoutePlan,
+} from './route-geometry';
 import { RouteSearchQueue } from './route-search-queue';
 import { isSwitchTraversalAllowedByButtonLocks } from './switches';
 import type { PieceOrientation, TileCatalog, TraversableStateMap } from './tile-types';
@@ -32,10 +41,9 @@ type RouteSearchState = {
   pieceId: string;
   entry: ExitPoint;
   cost: number;
-  visitedPieceIds: string[];
-  reservedOccupations: Record<string, ActiveTrainRouteOccupation>;
-  signalPieceIds: string[];
-  debugSteps: RouteDebugStep[];
+  previous: RouteSearchState | null;
+  step: RouteDebugStep | null;
+  hasEntranceSignal: boolean;
 };
 
 export type StationRouteBuildResult = {
@@ -56,6 +64,9 @@ type RouteEndpointTraversal = {
   entry: ExitPoint;
 };
 
+// Tile definitions/orientations are shared across stations; these contain no layout or live state.
+const orientedTraversals = new WeakMap<TileCatalog, Map<string, TraversalOption[]>>();
+
 const TRAVERSAL_FALLBACK_TYPES: Record<string, string> = {
   crossoverSwitchNoOcp: 'crossoverSwitch',
   departureSignalNoOcp: 'departureSignal',
@@ -69,6 +80,52 @@ const TRAVERSAL_FALLBACK_TYPES: Record<string, string> = {
   trackNoOcp: 'track',
   trackSignNoOcp: 'trackSign',
 };
+
+function searchHasVisitedPiece(current: RouteSearchState) {
+  for (let previous = current.previous; previous; previous = previous.previous) {
+    if (previous.pieceId === current.pieceId) return true;
+  }
+  return false;
+}
+
+function collectSearchSteps(current: RouteSearchState) {
+  const steps: RouteDebugStep[] = [];
+  for (let node: RouteSearchState | null = current; node?.step; node = node.previous)
+    steps.push(node.step);
+  return steps.reverse();
+}
+
+function traversalDebugStep(
+  station: StationDocument,
+  pieceId: string,
+  option: TraversalOption,
+  signalIncluded: boolean,
+  tiles: TileCatalog,
+): RouteDebugStep {
+  return staticRouteGeometry(
+    station.layout,
+    `debug:${pieceId}:${option.state}:${toOffsetKey(option.entry)}:${toOffsetKey(option.exit)}:${signalIncluded}`,
+    () => {
+      const piece = station.layout.pieces[pieceId];
+      const anchor = getPieceAnchor(station.layout, pieceId);
+      const occupiable = isOccupiablePiece(station, pieceId, tiles);
+      return {
+        pieceId,
+        pieceType: piece.type,
+        anchor: `${anchor.x},${anchor.y}`,
+        cells: getPieceCells(station.layout, pieceId).map(([x, y]) => `${x},${y}`),
+        rotation: piece.rotation,
+        mirrored: piece.mirrored,
+        entry: toOffsetKey(option.entry),
+        exit: toOffsetKey(option.exit),
+        traversableState: option.state,
+        occupationState: occupiable ? option.occupationState : null,
+        occupationVariant: occupiable ? option.occupationVariant : null,
+        signalIncluded,
+      };
+    },
+  );
+}
 
 function getTraversalTile(pieceType: string, tiles: TileCatalog) {
   const tile = tiles[pieceType];
@@ -218,10 +275,29 @@ function getTraversalOptions(
   pieceId: string,
   tiles: TileCatalog,
 ): TraversalOption[] {
+  return staticRouteGeometry(station.layout, `options:${pieceId}`, () =>
+    calculateTraversalOptions(station, pieceId, tiles),
+  );
+}
+
+function calculateTraversalOptions(
+  station: StationDocument,
+  pieceId: string,
+  tiles: TileCatalog,
+): TraversalOption[] {
   const piece = station.layout.pieces[pieceId];
   if (!piece) {
     return [];
   }
+
+  let catalog = orientedTraversals.get(tiles);
+  if (!catalog) {
+    catalog = new Map();
+    orientedTraversals.set(tiles, catalog);
+  }
+  const key = `${piece.type}:${piece.rotation}:${piece.mirrored}`;
+  const cached = catalog.get(key);
+  if (cached) return cached;
 
   const tile = getTraversalTile(piece.type, tiles);
   if (!tile || tile.traversable === false) {
@@ -252,6 +328,7 @@ function getTraversalOptions(
     });
   });
 
+  catalog.set(key, options);
   return options;
 }
 
@@ -268,6 +345,16 @@ function getNeighborTraversal(station: StationDocument, sourcePieceId: string, e
 }
 
 function getAdjacentTraversal(station: StationDocument, sourcePieceId: string, edge: ExitPoint) {
+  return staticRouteGeometry(station.layout, `adjacent:${sourcePieceId}:${toOffsetKey(edge)}`, () =>
+    calculateAdjacentTraversal(station, sourcePieceId, edge),
+  );
+}
+
+function calculateAdjacentTraversal(
+  station: StationDocument,
+  sourcePieceId: string,
+  edge: ExitPoint,
+) {
   const sourceAnchor = getPieceAnchor(station.layout, sourcePieceId);
   const sourcePiece = station.layout.pieces[sourcePieceId];
   if (!sourcePiece) {
@@ -332,6 +419,18 @@ function getTraversalEdgeStep(
   pieceId: string,
   edge: ExitPoint,
 ): ExitPoint | null {
+  return staticRouteGeometry(
+    station.layout,
+    'getTraversalEdgeStep:' + JSON.stringify([pieceId, edge]),
+    () => calculateTraversalEdgeStep(station, pieceId, edge),
+  );
+}
+
+function calculateTraversalEdgeStep(
+  station: StationDocument,
+  pieceId: string,
+  edge: ExitPoint,
+): ExitPoint | null {
   const anchor = getPieceAnchor(station.layout, pieceId);
   const localCells = getPieceCells(station.layout, pieceId).map(([x, y]) => ({
     x: x - anchor.x,
@@ -352,15 +451,19 @@ function getTraversalEdgeStep(
   };
 }
 
-function getPieceCenter(layout: StationLayout, pieceId: string) {
-  const cells = getPieceCells(layout, pieceId);
-  return {
-    x: cells.reduce((sum, [x]) => sum + x, 0) / cells.length,
-    y: cells.reduce((sum, [, y]) => sum + y, 0) / cells.length,
-  };
+function getTrackSideNeighbor(
+  station: StationDocument,
+  departureButtonPieceId: string,
+  directionX: number,
+) {
+  return staticRouteGeometry(
+    station.layout,
+    'getTrackSideNeighbor:' + JSON.stringify([departureButtonPieceId, directionX]),
+    () => calculateTrackSideNeighbor(station, departureButtonPieceId, directionX),
+  );
 }
 
-function getTrackSideNeighbor(
+function calculateTrackSideNeighbor(
   station: StationDocument,
   departureButtonPieceId: string,
   directionX: number,
@@ -388,6 +491,14 @@ function getTrackSideNeighbor(
 }
 
 function getPlatformTrackNeighbor(station: StationDocument, departureButtonPieceId: string) {
+  return staticRouteGeometry(
+    station.layout,
+    'getPlatformTrackNeighbor:' + JSON.stringify([departureButtonPieceId]),
+    () => calculatePlatformTrackNeighbor(station, departureButtonPieceId),
+  );
+}
+
+function calculatePlatformTrackNeighbor(station: StationDocument, departureButtonPieceId: string) {
   const anchor = getPieceAnchor(station.layout, departureButtonPieceId);
   const directions = [-1, 1];
 
@@ -418,6 +529,17 @@ function getPlatformTrackNeighbor(station: StationDocument, departureButtonPiece
 }
 
 function getDepartureSignalTraversal(station: StationDocument, departureButtonPieceId: string) {
+  return staticRouteGeometry(
+    station.layout,
+    'getDepartureSignalTraversal:' + JSON.stringify([departureButtonPieceId]),
+    () => calculateDepartureSignalTraversal(station, departureButtonPieceId),
+  );
+}
+
+function calculateDepartureSignalTraversal(
+  station: StationDocument,
+  departureButtonPieceId: string,
+) {
   const buttonAnchor = getPieceAnchor(station.layout, departureButtonPieceId);
   const directions = [-1, 1];
 
@@ -452,6 +574,14 @@ function getDepartureSignalTraversal(station: StationDocument, departureButtonPi
 }
 
 function getArrivalTargetTraversal(station: StationDocument, departureButtonPieceId: string) {
+  return staticRouteGeometry(
+    station.layout,
+    'getArrivalTargetTraversal:' + JSON.stringify([departureButtonPieceId]),
+    () => calculateArrivalTargetTraversal(station, departureButtonPieceId),
+  );
+}
+
+function calculateArrivalTargetTraversal(station: StationDocument, departureButtonPieceId: string) {
   const buttonAnchor = getPieceAnchor(station.layout, departureButtonPieceId);
   const directions = [-1, 1];
 
@@ -486,6 +616,18 @@ function getArrivalTargetTraversal(station: StationDocument, departureButtonPiec
 }
 
 function getShuntSourceTraversal(
+  station: StationDocument,
+  sourcePieceId: string,
+  directionSign: number,
+) {
+  return staticRouteGeometry(
+    station.layout,
+    'getShuntSourceTraversal:' + JSON.stringify([sourcePieceId, directionSign]),
+    () => calculateShuntSourceTraversal(station, sourcePieceId, directionSign),
+  );
+}
+
+function calculateShuntSourceTraversal(
   station: StationDocument,
   sourcePieceId: string,
   directionSign: number,
@@ -603,6 +745,19 @@ function shouldIncludeFinalShuntSignal(
   exit: ExitPoint | null,
   direction: RuntimeRouteDirection,
 ) {
+  return staticRouteGeometry(
+    station.layout,
+    'shouldIncludeFinalShuntSignal:' + JSON.stringify([pieceId, exit, direction]),
+    () => calculateShouldIncludeFinalShuntSignal(station, pieceId, exit, direction),
+  );
+}
+
+function calculateShouldIncludeFinalShuntSignal(
+  station: StationDocument,
+  pieceId: string,
+  exit: ExitPoint | null,
+  direction: RuntimeRouteDirection,
+) {
   const piece = station.layout.pieces[pieceId];
   if (!piece || !isShuntSignalPieceType(piece.type)) {
     return true;
@@ -639,6 +794,17 @@ function getRouteDirection(
 }
 
 function findAdjacentDepartureSignal(station: StationDocument, departureButtonPieceId: string) {
+  return staticRouteGeometry(
+    station.layout,
+    'findAdjacentDepartureSignal:' + JSON.stringify([departureButtonPieceId]),
+    () => calculateFindAdjacentDepartureSignal(station, departureButtonPieceId),
+  );
+}
+
+function calculateFindAdjacentDepartureSignal(
+  station: StationDocument,
+  departureButtonPieceId: string,
+) {
   const buttonAnchor = getPieceAnchor(station.layout, departureButtonPieceId);
   const signalOffsets = [-1, 1];
 
@@ -659,6 +825,20 @@ function findAdjacentDepartureSignal(station: StationDocument, departureButtonPi
 }
 
 function getTargetPieceContribution(
+  station: StationDocument,
+  pieceId: string,
+  entry: ExitPoint,
+  directionSign: number,
+  tiles: TileCatalog,
+) {
+  return staticRouteGeometry(
+    station.layout,
+    'getTargetPieceContribution:' + JSON.stringify([pieceId, entry, directionSign]),
+    () => calculateTargetPieceContribution(station, pieceId, entry, directionSign, tiles),
+  );
+}
+
+function calculateTargetPieceContribution(
   station: StationDocument,
   pieceId: string,
   entry: ExitPoint,
@@ -744,6 +924,20 @@ function getSortedMatchingTraversalOptions(
   directionSign: number,
   tiles: TileCatalog,
 ) {
+  return staticRouteGeometry(
+    station.layout,
+    'getSortedMatchingTraversalOptions:' + JSON.stringify([pieceId, entry, directionSign]),
+    () => calculateSortedMatchingTraversalOptions(station, pieceId, entry, directionSign, tiles),
+  );
+}
+
+function calculateSortedMatchingTraversalOptions(
+  station: StationDocument,
+  pieceId: string,
+  entry: ExitPoint,
+  directionSign: number,
+  tiles: TileCatalog,
+) {
   return getTraversalOptions(station, pieceId, tiles)
     .filter((option) => toOffsetKey(option.entry) === toOffsetKey(entry))
     .filter((option) => {
@@ -786,7 +980,36 @@ function pushReservation(
   reservedMap[pieceId] = occupation;
 }
 
+function pushStaticReservation(
+  reservedMap: Record<string, ActiveTrainRouteOccupation>,
+  pieceId: string,
+  occupation: ActiveTrainRouteOccupation | null,
+) {
+  if (occupation) reservedMap[pieceId] = occupation;
+}
+
 function traceForwardToBoundary(
+  station: StationDocument,
+  startPieceId: string,
+  startEntry: ExitPoint,
+  directionSign: number,
+  tiles: TileCatalog,
+) {
+  const trace = staticRoutePlan(
+    station.layout,
+    'traceForwardToBoundary:' + JSON.stringify([startPieceId, startEntry, directionSign]),
+    () => calculateTraceForwardToBoundary(station, startPieceId, startEntry, directionSign, tiles),
+  );
+  return {
+    ...trace,
+    reservedOccupations: trace.reservedOccupations.filter(
+      (occupation) =>
+        station.layout.pieces[occupation.pieceId]?.state.groups.occupation?.state !== 'occupied',
+    ),
+  };
+}
+
+function calculateTraceForwardToBoundary(
   station: StationDocument,
   startPieceId: string,
   startEntry: ExitPoint,
@@ -833,26 +1056,15 @@ function traceForwardToBoundary(
         }
       : null;
 
-    pushReservation(station, reservedMap, currentPieceId, occupation);
+    pushStaticReservation(reservedMap, currentPieceId, occupation);
 
     if (isSignalPieceType(piece.type)) {
       signalPieceIds.push(currentPieceId);
     }
 
-    debugSteps.push({
-      pieceId: currentPieceId,
-      pieceType: piece.type,
-      anchor: `${getPieceAnchor(station.layout, currentPieceId).x},${getPieceAnchor(station.layout, currentPieceId).y}`,
-      cells: getPieceCells(station.layout, currentPieceId).map(([x, y]) => `${x},${y}`),
-      rotation: piece.rotation,
-      mirrored: piece.mirrored,
-      entry: toOffsetKey(option.entry),
-      exit: toOffsetKey(option.exit),
-      traversableState: option.state,
-      occupationState: occupation?.state ?? null,
-      occupationVariant: occupation?.variant ?? null,
-      signalIncluded: isSignalPieceType(piece.type),
-    });
+    debugSteps.push(
+      traversalDebugStep(station, currentPieceId, option, isSignalPieceType(piece.type), tiles),
+    );
 
     const neighbor = getNeighborTraversal(station, currentPieceId, option.exit);
     if (!neighbor) {
@@ -871,6 +1083,48 @@ function traceForwardToBoundary(
 }
 
 function tracePlatformToNextControl(
+  station: StationDocument,
+  startPieceId: string,
+  startEntry: ExitPoint,
+  directionSign: number,
+  tiles: TileCatalog,
+  stopAtShuntControls: boolean,
+  requireDepartureSignalAfterTerminal = false,
+  passedDepartureSignalAndButtonBeforeStart = false,
+) {
+  const trace = staticRoutePlan(
+    station.layout,
+    'tracePlatformToNextControl:' +
+      JSON.stringify([
+        startPieceId,
+        startEntry,
+        directionSign,
+        stopAtShuntControls,
+        requireDepartureSignalAfterTerminal,
+        passedDepartureSignalAndButtonBeforeStart,
+      ]),
+    () =>
+      calculateTracePlatformToNextControl(
+        station,
+        startPieceId,
+        startEntry,
+        directionSign,
+        tiles,
+        stopAtShuntControls,
+        requireDepartureSignalAfterTerminal,
+        passedDepartureSignalAndButtonBeforeStart,
+      ),
+  );
+  return {
+    ...trace,
+    reservedOccupations: trace.reservedOccupations.filter(
+      (occupation) =>
+        station.layout.pieces[occupation.pieceId]?.state.groups.occupation?.state !== 'occupied',
+    ),
+  };
+}
+
+function calculateTracePlatformToNextControl(
   station: StationDocument,
   startPieceId: string,
   startEntry: ExitPoint,
@@ -955,7 +1209,7 @@ function tracePlatformToNextControl(
         } else {
           terminalPieceId = currentPieceId;
           if (isOccupiablePiece(station, currentPieceId, tiles)) {
-            pushReservation(station, reservedMap, currentPieceId, {
+            pushStaticReservation(reservedMap, currentPieceId, {
               pieceId: currentPieceId,
               state: 'reserved',
               variant: 'normal',
@@ -971,7 +1225,7 @@ function tracePlatformToNextControl(
         !requireDepartureSignalAfterTerminal &&
         isOccupiablePiece(station, currentPieceId, tiles)
       ) {
-        pushReservation(station, reservedMap, currentPieceId, {
+        pushStaticReservation(reservedMap, currentPieceId, {
           pieceId: currentPieceId,
           state: 'reserved',
           variant: 'normal',
@@ -1000,22 +1254,9 @@ function tracePlatformToNextControl(
           variant: option.occupationVariant,
         }
       : null;
-    pushReservation(station, reservedMap, currentPieceId, occupation);
+    pushStaticReservation(reservedMap, currentPieceId, occupation);
 
-    debugSteps.push({
-      pieceId: currentPieceId,
-      pieceType: piece.type,
-      anchor: `${getPieceAnchor(station.layout, currentPieceId).x},${getPieceAnchor(station.layout, currentPieceId).y}`,
-      cells: getPieceCells(station.layout, currentPieceId).map(([x, y]) => `${x},${y}`),
-      rotation: piece.rotation,
-      mirrored: piece.mirrored,
-      entry: toOffsetKey(option.entry),
-      exit: toOffsetKey(option.exit),
-      traversableState: option.state,
-      occupationState: occupation?.state ?? null,
-      occupationVariant: occupation?.variant ?? null,
-      signalIncluded: false,
-    });
+    debugSteps.push(traversalDebugStep(station, currentPieceId, option, false, tiles));
 
     const neighbor = getNeighborTraversal(station, currentPieceId, option.exit);
     if (!neighbor) {
@@ -1045,6 +1286,28 @@ function isForwardShuntTailPieceType(pieceType: string) {
 }
 
 function traceShuntTargetTrackTail(
+  station: StationDocument,
+  startPieceId: string,
+  startEntry: ExitPoint,
+  directionSign: number,
+  tiles: TileCatalog,
+) {
+  const trace = staticRoutePlan(
+    station.layout,
+    'traceShuntTargetTrackTail:' + JSON.stringify([startPieceId, startEntry, directionSign]),
+    () =>
+      calculateTraceShuntTargetTrackTail(station, startPieceId, startEntry, directionSign, tiles),
+  );
+  return {
+    ...trace,
+    reservedOccupations: trace.reservedOccupations.filter(
+      (occupation) =>
+        station.layout.pieces[occupation.pieceId]?.state.groups.occupation?.state !== 'occupied',
+    ),
+  };
+}
+
+function calculateTraceShuntTargetTrackTail(
   station: StationDocument,
   startPieceId: string,
   startEntry: ExitPoint,
@@ -1090,21 +1353,8 @@ function traceShuntTargetTrackTail(
           variant: option.occupationVariant,
         }
       : null;
-    pushReservation(station, reservedMap, currentPieceId, occupation);
-    debugSteps.push({
-      pieceId: currentPieceId,
-      pieceType: piece.type,
-      anchor: `${getPieceAnchor(station.layout, currentPieceId).x},${getPieceAnchor(station.layout, currentPieceId).y}`,
-      cells: getPieceCells(station.layout, currentPieceId).map(([x, y]) => `${x},${y}`),
-      rotation: piece.rotation,
-      mirrored: piece.mirrored,
-      entry: toOffsetKey(option.entry),
-      exit: toOffsetKey(option.exit),
-      traversableState: option.state,
-      occupationState: occupation?.state ?? null,
-      occupationVariant: occupation?.variant ?? null,
-      signalIncluded: false,
-    });
+    pushStaticReservation(reservedMap, currentPieceId, occupation);
+    debugSteps.push(traversalDebugStep(station, currentPieceId, option, false, tiles));
 
     const neighbor = getNeighborTraversal(station, currentPieceId, option.exit);
     if (!neighbor) {
@@ -1121,6 +1371,28 @@ function traceShuntTargetTrackTail(
 }
 
 function traceBackwardToBoundary(
+  station: StationDocument,
+  startPieceId: string,
+  exitToStation: ExitPoint,
+  directionSign: number,
+  tiles: TileCatalog,
+) {
+  const trace = staticRoutePlan(
+    station.layout,
+    'traceBackwardToBoundary:' + JSON.stringify([startPieceId, exitToStation, directionSign]),
+    () =>
+      calculateTraceBackwardToBoundary(station, startPieceId, exitToStation, directionSign, tiles),
+  );
+  return {
+    ...trace,
+    reservedOccupations: trace.reservedOccupations.filter(
+      (occupation) =>
+        station.layout.pieces[occupation.pieceId]?.state.groups.occupation?.state !== 'occupied',
+    ),
+  };
+}
+
+function calculateTraceBackwardToBoundary(
   station: StationDocument,
   startPieceId: string,
   exitToStation: ExitPoint,
@@ -1185,26 +1457,15 @@ function traceBackwardToBoundary(
         }
       : null;
 
-    pushReservation(station, reservedMap, pieceId, occupation);
+    pushStaticReservation(reservedMap, pieceId, occupation);
 
     if (isSignalPieceType(piece.type)) {
       signalPieceIds.push(pieceId);
     }
 
-    debugSteps.push({
-      pieceId,
-      pieceType: piece.type,
-      anchor: `${getPieceAnchor(station.layout, pieceId).x},${getPieceAnchor(station.layout, pieceId).y}`,
-      cells: getPieceCells(station.layout, pieceId).map(([x, y]) => `${x},${y}`),
-      rotation: piece.rotation,
-      mirrored: piece.mirrored,
-      entry: toOffsetKey(option.entry),
-      exit: toOffsetKey(option.exit),
-      traversableState: option.state,
-      occupationState: occupation?.state ?? null,
-      occupationVariant: occupation?.variant ?? null,
-      signalIncluded: isSignalPieceType(piece.type),
-    });
+    debugSteps.push(
+      traversalDebugStep(station, pieceId, option, isSignalPieceType(piece.type), tiles),
+    );
 
     const neighbor = getAdjacentTraversal(station, pieceId, option.entry);
     if (!neighbor) {
@@ -1244,6 +1505,22 @@ export type SignalRoutePlan = {
 type NormalSignalAspect = 'default' | 'caution' | 'departure';
 
 function getPlatformRouteKey(
+  station: StationDocument,
+  route: ActiveTrainRoute,
+  tiles: TileCatalog,
+) {
+  return staticRouteGeometry(
+    station.layout,
+    'getPlatformRouteKey:' +
+      JSON.stringify([
+        route.routeClass === 'platform-to-premain' ? route.sourcePieceId : route.targetPieceId,
+        route.direction,
+      ]),
+    () => calculatePlatformRouteKey(station, route, tiles),
+  );
+}
+
+function calculatePlatformRouteKey(
   station: StationDocument,
   route: ActiveTrainRoute,
   tiles: TileCatalog,
@@ -1318,6 +1595,42 @@ function getOrderedFacingSignals(station: StationDocument, route: ActiveTrainRou
 
 /** Resolve physical signal wiring without consulting active routes or switch alignment. */
 export function getPremainEntryLinks(station: StationDocument, tiles: TileCatalog) {
+  return staticRouteGeometry(station.layout, 'getPremainEntryLinks:' + JSON.stringify([]), () =>
+    calculatePremainEntryLinks(station, tiles),
+  );
+}
+
+/** Preserve the route-based PN target lookup, but resolve it only once per layout. */
+export function getPremainEntrySignal(
+  station: StationDocument,
+  premainSignalPieceId: string,
+  tiles: TileCatalog,
+): string | null {
+  return staticRouteGeometry(station.layout, `premain-route-entry:${premainSignalPieceId}`, () => {
+    for (const [pieceId, piece] of Object.entries(station.layout.pieces)) {
+      if (piece.type !== 'departureButton') continue;
+      try {
+        const route = buildRouteFromSelection(
+          station,
+          premainSignalPieceId,
+          pieceId,
+          tiles,
+          'normal',
+          false,
+        );
+        const entry = route.signalPieceIds.find((id) =>
+          ['entrySignal', 'entrySignalNoOcp'].includes(station.layout.pieces[id]?.type),
+        );
+        if (entry) return entry;
+      } catch {
+        continue;
+      }
+    }
+    return null;
+  });
+}
+
+function calculatePremainEntryLinks(station: StationDocument, tiles: TileCatalog) {
   const links = new Map<string, string>();
   Object.entries(station.layout.pieces).forEach(([premainId, piece]) => {
     if (!isPremainSignalPieceType(piece.type)) return;
@@ -1727,7 +2040,18 @@ export function applyTrainOccupationVisualState(
   });
 }
 
+/** Synchronous callers share the exact same search and ordering as background preparation. */
 export function buildRouteFromSelection(
+  ...args: Parameters<typeof searchRouteFromSelection>
+): StationRouteBuildResult {
+  const search = searchRouteFromSelection(...args);
+  let step = search.next();
+  while (!step.done) step = search.next();
+  return step.value;
+}
+
+/** Yield between small batches so runtime preparation can give the server event loop time. */
+export function* searchRouteFromSelection(
   sourceStation: StationDocument,
   sourcePieceId: string,
   targetPieceId: string,
@@ -1735,8 +2059,156 @@ export function buildRouteFromSelection(
   routeType: RuntimeRouteType = 'normal',
   validateRuntimeAvailability = true,
   targetControl: 'normal' | 'shunt' = 'normal',
-): StationRouteBuildResult {
-  const station = { ...sourceStation, layout: indexRouteGeometry(sourceStation.layout) };
+  cacheRuntimeGeometry = hasRuntimeRouteGeometry(sourceStation.layout),
+): Generator<void, StationRouteBuildResult> {
+  const station = {
+    ...sourceStation,
+    layout: indexRouteGeometry(
+      sourceStation.layout,
+      cacheRuntimeGeometry
+        ? JSON.stringify([sourceStation.sessionId, sourceStation.stationId])
+        : undefined,
+      tiles,
+    ),
+  };
+  if (!cacheRuntimeGeometry || !validateRuntimeAvailability) {
+    return (yield* searchRoute(
+      station,
+      sourcePieceId,
+      targetPieceId,
+      tiles,
+      routeType,
+      validateRuntimeAvailability,
+      targetControl,
+    )).route;
+  }
+  const key =
+    'candidate:' + JSON.stringify([sourcePieceId, targetPieceId, routeType, targetControl]);
+  let candidate = getStaticRoutePlan<StaticRouteCandidate>(station.layout, key);
+  if (!candidate) {
+    // Derive geometry without letting today's train positions or fixed handles
+    // decide which candidate is cached for the rest of the session.
+    const pieces = Object.fromEntries(
+      Object.entries(station.layout.pieces).map(([id, piece]) => {
+        const groups = { ...piece.state.groups };
+        if (groups.occupation) groups.occupation = { state: 'default', variant: 'normal' };
+        if (groups.switch) groups.switch = { state: 'default', variant: 'normal' };
+        return [id, { ...piece, state: { ...piece.state, groups } }];
+      }),
+    );
+    const staticStation = {
+      ...station,
+      layout: indexRouteGeometry(
+        { ...station.layout, pieces },
+        JSON.stringify([station.sessionId, station.stationId]),
+        tiles,
+      ),
+    };
+    try {
+      const result = yield* searchRoute(
+        staticStation,
+        sourcePieceId,
+        targetPieceId,
+        tiles,
+        routeType,
+        false,
+        targetControl,
+      );
+      candidate = routeCandidateFromPrefix(result.prefix);
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      candidate =
+        error instanceof RouteSearchExhaustedError
+          ? { unreachable: true }
+          : error instanceof RouteTargetGeometryError
+            ? routeCandidateFromPrefix(error.prefix)
+            : { requiresLiveSearch: true };
+    }
+    setStaticRoutePlan(station.layout, key, candidate);
+  }
+  if ('unreachable' in candidate) throw new RouteSearchExhaustedError();
+  if ('requiresLiveSearch' in candidate)
+    return (yield* searchRoute(
+      station,
+      sourcePieceId,
+      targetPieceId,
+      tiles,
+      routeType,
+      true,
+      targetControl,
+    )).route;
+  try {
+    return (yield* searchRoute(
+      station,
+      sourcePieceId,
+      targetPieceId,
+      tiles,
+      routeType,
+      true,
+      targetControl,
+      candidate.traversals,
+    )).route;
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      error.message !== 'No valid route could be found for the selected endpoints.'
+    )
+      throw error;
+    // A cached geometric candidate is only a shortcut. Live blockage/locks must
+    // still allow the ordinary search to find another valid route in its original order.
+    return (yield* searchRoute(
+      station,
+      sourcePieceId,
+      targetPieceId,
+      tiles,
+      routeType,
+      true,
+      targetControl,
+    )).route;
+  }
+}
+
+type StaticRouteCandidate =
+  | { traversals: ReadonlyMap<string, { state: string; exit: string }> }
+  | { unreachable: true }
+  | { requiresLiveSearch: true };
+
+function routeCandidateFromPrefix(prefix: readonly RouteDebugStep[]): StaticRouteCandidate {
+  return {
+    traversals: new Map(
+      prefix.map((step) => [
+        `${step.pieceId}:${step.entry}`,
+        { state: step.traversableState, exit: step.exit },
+      ]),
+    ),
+  };
+}
+
+class RouteTargetGeometryError extends Error {
+  constructor(
+    message: string,
+    readonly prefix: RouteDebugStep[],
+  ) {
+    super(message);
+  }
+}
+
+class RouteSearchExhaustedError extends Error {
+  constructor() {
+    super('No valid route could be found for the selected endpoints.');
+  }
+}
+
+function* searchRoute(
+  station: StationDocument,
+  sourcePieceId: string,
+  targetPieceId: string,
+  tiles: TileCatalog,
+  routeType: RuntimeRouteType,
+  validateRuntimeAvailability: boolean,
+  targetControl: 'normal' | 'shunt',
+  preferredTraversals?: ReadonlyMap<string, { state: string; exit: string }>,
+): Generator<void, { route: StationRouteBuildResult; prefix: RouteDebugStep[] }> {
   const sourcePiece = station.layout.pieces[sourcePieceId];
   const targetPiece = station.layout.pieces[targetPieceId];
 
@@ -1790,10 +2262,9 @@ export function buildRouteFromSelection(
     pieceId: startTraversal.pieceId,
     entry: startTraversal.entry,
     cost: 0,
-    visitedPieceIds: [],
-    reservedOccupations: {},
-    signalPieceIds: shuntSource?.sourceSignalPieceId ? [shuntSource.sourceSignalPieceId] : [],
-    debugSteps: [],
+    previous: null,
+    step: null,
+    hasEntranceSignal: false,
   });
 
   const targetKey = `${targetTraversal.pieceId}:${toOffsetKey(targetTraversal.entry)}`;
@@ -1805,7 +2276,9 @@ export function buildRouteFromSelection(
     );
   };
 
+  let expanded = 0;
   while (queue.length > 0) {
+    if (++expanded % 32 === 0) yield;
     const current = queue.shift();
     if (!current) {
       break;
@@ -1827,7 +2300,20 @@ export function buildRouteFromSelection(
         directionSign,
         tiles,
       );
-      const reservedOccupationsMap = { ...current.reservedOccupations };
+      const prefixSteps = collectSearchSteps(current);
+      const prefixSignals = shuntSource?.sourceSignalPieceId
+        ? [shuntSource.sourceSignalPieceId]
+        : [];
+      const reservedOccupationsMap: Record<string, ActiveTrainRouteOccupation> = {};
+      for (const step of prefixSteps) {
+        if (step.signalIncluded) prefixSignals.push(step.pieceId);
+        if (step.occupationState && step.occupationVariant)
+          pushReservation(station, reservedOccupationsMap, step.pieceId, {
+            pieceId: step.pieceId,
+            state: step.occupationState,
+            variant: step.occupationVariant,
+          });
+      }
       pushReservation(
         station,
         reservedOccupationsMap,
@@ -1841,15 +2327,15 @@ export function buildRouteFromSelection(
       let signalPieceIds = Array.from(
         new Set(
           targetContribution.includeSignal && includeFinalShuntSignal
-            ? [...current.signalPieceIds, current.pieceId]
-            : current.signalPieceIds,
+            ? [...prefixSignals, current.pieceId]
+            : prefixSignals,
         ),
       );
       const debugSteps =
         targetContribution.occupation ||
         (targetContribution.includeSignal && includeFinalShuntSignal)
           ? [
-              ...current.debugSteps,
+              ...prefixSteps,
               {
                 pieceId: current.pieceId,
                 pieceType: piece?.type ?? 'unknown',
@@ -1869,7 +2355,7 @@ export function buildRouteFromSelection(
                 signalIncluded: targetContribution.includeSignal && includeFinalShuntSignal,
               },
             ]
-          : current.debugSteps;
+          : prefixSteps;
       const extraReservedMap = { ...reservedOccupationsMap };
       let extraDebugSteps = [...debugSteps];
       const occupiedShuntTailPieceIds = new Set<string>();
@@ -1927,11 +2413,12 @@ export function buildRouteFromSelection(
             targetUsesShuntControl,
           );
           if (platform.failureReason) {
-            throw new Error(platform.failureReason);
+            throw new RouteTargetGeometryError(platform.failureReason, prefixSteps);
           }
           if (!platform.terminalPieceId) {
-            throw new Error(
+            throw new RouteTargetGeometryError(
               'The entrance target must continue to a departure button immediately followed by a departure signal.',
+              prefixSteps,
             );
           }
           platform.reservedOccupations.forEach((occupation) => {
@@ -1974,7 +2461,10 @@ export function buildRouteFromSelection(
       if (routeClass === 'premain-to-platform') {
         const entranceIndex = extraDebugSteps.findIndex((step) => isEntranceSignal(step.pieceId));
         if (entranceIndex < 0) {
-          throw new Error('No valid route could be found for the selected endpoints.');
+          throw new RouteTargetGeometryError(
+            'No valid route could be found for the selected endpoints.',
+            prefixSteps,
+          );
         }
         // Retain the approach traversal for train movement, but reserve only
         // the station side of the main entrance signal.
@@ -2051,75 +2541,60 @@ export function buildRouteFromSelection(
       }
 
       return {
-        routeType,
-        routeClass,
-        direction,
-        sourcePieceId,
-        targetPieceId,
-        reservedOccupations,
-        signalPieceIds,
-        targetPlatformDepartureSignalPieceId,
-        path,
-        debugSteps: extraDebugSteps,
+        prefix: prefixSteps,
+        route: {
+          routeType,
+          routeClass,
+          direction,
+          sourcePieceId,
+          targetPieceId,
+          reservedOccupations: reservedOccupations.map((occupation) => ({ ...occupation })),
+          signalPieceIds,
+          targetPlatformDepartureSignalPieceId,
+          path,
+          debugSteps: extraDebugSteps.map((step) => ({ ...step, cells: [...step.cells] })),
+        },
       };
     }
 
-    if (current.visitedPieceIds.includes(current.pieceId)) {
+    if (!preferredTraversals && searchHasVisitedPiece(current)) {
       continue;
     }
 
     const isEntranceApproach =
       routeClass === 'premain-to-platform' &&
       !isEntranceSignal(current.pieceId) &&
-      !current.debugSteps.some((step) => isEntranceSignal(step.pieceId));
+      !current.hasEntranceSignal;
     const options = getSortedMatchingTraversalOptions(
       station,
       current.pieceId,
       current.entry,
       directionSign,
       tiles,
-    ).filter(
-      (option) =>
-        !validateRuntimeAvailability ||
-        ((!isTraversalBlockedByOccupation(station, current.pieceId, option.occupationState) ||
-          isEntranceApproach) &&
-          isSwitchTraversalAllowedByButtonLocks(station, current.pieceId, option.state)),
-    );
+    )
+      .filter((option) => {
+        const preferred = preferredTraversals?.get(currentKey);
+        return (
+          !preferredTraversals ||
+          (preferred?.state === option.state && preferred.exit === toOffsetKey(option.exit))
+        );
+      })
+      .filter(
+        (option) =>
+          !validateRuntimeAvailability ||
+          ((!isTraversalBlockedByOccupation(station, current.pieceId, option.occupationState) ||
+            isEntranceApproach) &&
+            isSwitchTraversalAllowedByButtonLocks(station, current.pieceId, option.state)),
+      );
 
     options.forEach((option) => {
-      const nextReserved = { ...current.reservedOccupations };
-      if (isOccupiablePiece(station, current.pieceId, tiles)) {
-        pushReservation(station, nextReserved, current.pieceId, {
-          pieceId: current.pieceId,
-          state: option.occupationState,
-          variant: option.occupationVariant,
-        });
-      }
-
-      const nextSignals = isSignalPieceType(currentPiece.type)
-        ? [...current.signalPieceIds, current.pieceId]
-        : current.signalPieceIds;
-      const nextDebugSteps = [
-        ...current.debugSteps,
-        {
-          pieceId: current.pieceId,
-          pieceType: currentPiece.type,
-          anchor: `${getPieceAnchor(station.layout, current.pieceId).x},${getPieceAnchor(station.layout, current.pieceId).y}`,
-          cells: getPieceCells(station.layout, current.pieceId).map(([x, y]) => `${x},${y}`),
-          rotation: currentPiece.rotation,
-          mirrored: currentPiece.mirrored,
-          entry: toOffsetKey(option.entry),
-          exit: toOffsetKey(option.exit),
-          traversableState: option.state,
-          occupationState: isOccupiablePiece(station, current.pieceId, tiles)
-            ? option.occupationState
-            : null,
-          occupationVariant: isOccupiablePiece(station, current.pieceId, tiles)
-            ? option.occupationVariant
-            : null,
-          signalIncluded: isSignalPieceType(currentPiece.type),
-        },
-      ];
+      const step = traversalDebugStep(
+        station,
+        current.pieceId,
+        option,
+        isSignalPieceType(currentPiece.type),
+        tiles,
+      );
 
       const neighbor = getNeighborTraversal(station, current.pieceId, option.exit);
       if (!neighbor) {
@@ -2130,10 +2605,9 @@ export function buildRouteFromSelection(
         pieceId: neighbor.pieceId,
         entry: neighbor.entry,
         cost: current.cost + getTraversalSearchCost(currentPiece.type, option.state),
-        visitedPieceIds: [...current.visitedPieceIds, current.pieceId],
-        reservedOccupations: nextReserved,
-        signalPieceIds: nextSignals,
-        debugSteps: nextDebugSteps,
+        previous: current,
+        step,
+        hasEntranceSignal: current.hasEntranceSignal || isEntranceSignal(current.pieceId),
       });
     });
   }
@@ -2150,7 +2624,7 @@ export function buildRouteFromSelection(
       ].join('\n'),
     );
 
-  throw new Error('No valid route could be found for the selected endpoints.');
+  throw new RouteSearchExhaustedError();
 }
 
 /** Use the same incoming traversal as a shunting destination, on the saved path. */
@@ -2182,7 +2656,9 @@ export function firstDepartureSection(station: StationDocument, route: ActiveTra
   );
   if (signal < 0) return null;
   const boundary = route.path.findLastIndex((step) =>
-    ['entrySignal', 'entrySignalNoOcp', 'premainSignal', 'premainSignalNoOcp'].includes(station.layout.pieces[step.pieceId]?.type),
+    ['entrySignal', 'entrySignalNoOcp', 'premainSignal', 'premainSignalNoOcp'].includes(
+      station.layout.pieces[step.pieceId]?.type,
+    ),
   );
   return (
     route.path

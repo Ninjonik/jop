@@ -1,3 +1,4 @@
+import type { SessionDocument } from '../src/lib/station/domain';
 /** Assert every persisted route-build snapshot retains physical occupancy. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -29,7 +30,7 @@ async function main() {
     return result;
   });
   try {
-    await db.collection('sessions').insertOne(
+    await db.collection<SessionDocument>('sessions').insertOne(
       sessionDocumentSchema.parse({
         _id: sessionId,
         status: 'active',
@@ -88,6 +89,7 @@ async function main() {
           stationId,
           issuedAt: now,
           type: 'route:interact',
+          actor: { type: 'user', id: 'route-occupancy-qa' },
           payload: { pieceId, button: 'left', control },
         });
       await interact(source);
@@ -115,7 +117,7 @@ async function main() {
           `${control} route revision ${snapshot.revision} lost occupation`,
         );
         assert.equal(
-          snapshot.runtime.physicalTrainLabels[occupied]?.text,
+          snapshot.runtime.physicalTrainLabels?.[occupied]?.text,
           'R 5001',
           `${control} route revision ${snapshot.revision} lost the persisted train label`,
         );

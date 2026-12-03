@@ -1,3 +1,4 @@
+import type { SessionDocument } from '../src/lib/station/domain';
 import { buildRouteFromSelection, firstDepartureSection } from '../src/lib/station/routes';
 /** Isolated Mongo regression for front passage and paired odhlaska states. */
 import assert from 'node:assert/strict';
@@ -100,7 +101,7 @@ async function main() {
     );
   }
   try {
-    await db.collection('sessions').insertOne(
+    await db.collection<SessionDocument>('sessions').insertOne(
       sessionDocumentSchema.parse({
         _id: sessionId,
         status: 'active',
@@ -166,19 +167,17 @@ async function main() {
       'sending station does not ring',
     );
     await occupy(b, b.approach, false);
-    await db
-      .collection('sessions')
-      .updateOne({ _id: sessionId } as never, {
-        $set: {
-          'runtime.blockTrains.link': {
-            trainNumber: '3150',
-            timetableId: 'fixture',
-            fromStation: b.stationId,
-            toStation: a.stationId,
-            enteredAt: now,
-          },
+    await db.collection('sessions').updateOne({ _id: sessionId } as never, {
+      $set: {
+        'runtime.blockTrains.link': {
+          trainNumber: '3150',
+          timetableId: 'fixture',
+          fromStation: b.stationId,
+          toStation: a.stationId,
+          enteredAt: now,
         },
-      });
+      },
+    });
     await assert.rejects(acknowledge(), /Arrival acknowledgement/);
     // Interior occupancy alone is not evidence of a new arrival.
     await occupy(a, a.platform, true);

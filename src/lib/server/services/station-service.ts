@@ -1,6 +1,14 @@
+import { getLayoutWiring } from '@/lib/station/layout-wiring';
 import { truncateReservedRoute } from '@/lib/station/partial-route-cancellation';
 import type { PhysicalVehicleContact } from '@/lib/station/physical-trains';
 import { getButtonVisualState } from '@/lib/station/route-button-state';
+import {
+  getPieceCenter as getLayoutPieceCenter,
+  getPieceAnchor,
+  getPieceCells,
+  indexRouteGeometry,
+  staticRouteGeometry,
+} from '@/lib/station/route-geometry';
 import { isInteriorShuntRouteTarget } from '@/lib/station/routes';
 import { getPremainAspect } from '@/lib/station/signal-aspects';
 import { randomUUID } from 'crypto';
@@ -8,6 +16,7 @@ import { sessionClockSnapshot } from '../dis/session-clock';
 import { loadSessionStationIds } from '../dis/session-stations';
 import { gsmRRepository } from '../repositories/gsm-r-repository';
 import { refreshPhysicalTrainLabels } from '../roblox/physical-trains';
+import { routePreparation, routePreparationFingerprint } from './route-preparation';
 
 import { stateGroups, tiles } from '@/app/data/tiles';
 import type {
@@ -42,13 +51,7 @@ import {
 } from '@/lib/station/domain';
 import {
   createInitialStationLayout,
-  getAhBlockSignalLinksFromLayout,
   getAhLineblockVariant,
-  getLevelCrossingTrackPieceIds,
-  getLineblockPremainLinksFromLayout,
-  getPieceAnchor,
-  getPieceCells,
-  getPrivolavaciaSignalLinksFromLayout,
   isAhLineblockPieceType,
   isBlockSignalPieceType,
   isLineblockPieceType,
@@ -227,7 +230,16 @@ function bumpRevision(station: StationDocument) {
 // Station documents are replaced as whole documents. Serializing mutations for
 // one session prevents a delayed route/switch completion from saving an older
 // snapshot over a just-completed inter-station lineblock action.
-const sessionMutationTails = new Map<string, Promise<void>>();
+declare global {
+  var __jopSessionMutationTails: Map<string, Promise<void>> | undefined;
+  var __jopRouteActionTasks: Map<string, ReturnType<typeof setTimeout>> | undefined;
+}
+
+// The custom server and Next route bundles must use the same in-process locks.
+const sessionMutationTails = (globalThis.__jopSessionMutationTails ??= new Map<
+  string,
+  Promise<void>
+>());
 
 export async function serializeSessionMutation<T>(sessionId: string, mutation: () => Promise<T>) {
   const previous = sessionMutationTails.get(sessionId) ?? Promise.resolve();
@@ -301,10 +313,6 @@ async function buildRobloxPhysicalSnapshot(sessionId: string): Promise<RobloxPhy
   };
 }
 
-function isTrackCrossingPieceType(pieceType: string) {
-  return pieceType === 'trackCrossing' || pieceType === 'trackCrossingNoOcp';
-}
-
 function getActiveLevelCrossingPieceIds(station: StationDocument, session: SessionDocument) {
   const occupiedPieceIds = new Set<string>();
   Object.values(session.runtime.trains).forEach((train) => {
@@ -326,22 +334,13 @@ function getActiveLevelCrossingPieceIds(station: StationDocument, session: Sessi
   const activeColumns = new Set<number>();
   const whiteBlockedColumns = new Set<number>();
   const levelCrossingDirectionLocks = (session.runtime.levelCrossingDirectionLocks ??= {});
-  const crossingPieceIds = Object.entries(station.layout.pieces)
-    .filter(([, piece]) => isTrackCrossingPieceType(piece.type))
-    .map(([pieceId]) => pieceId);
-  const crossingsByColumn = new Map<number, string[]>();
-  crossingPieceIds.forEach((pieceId) => {
-    const x = getPieceAnchor(station.layout, pieceId).x;
-    const column = crossingsByColumn.get(x) ?? [];
-    column.push(pieceId);
-    crossingsByColumn.set(x, column);
-  });
+  const { crossingPieceIds, crossingsByColumn } = getLayoutWiring(station.layout);
 
   crossingPieceIds.forEach((pieceId) => {
     const piece = station.layout.pieces[pieceId];
     if (!piece) return;
     const crossingX = getPieceAnchor(station.layout, pieceId).x;
-    const linkedTrackPieceIds = getLevelCrossingTrackPieceIds(station.layout, pieceId);
+    const linkedTrackPieceIds = getLayoutWiring(station.layout).crossingTracks.get(pieceId) ?? [];
 
     // Explicit links are the authoritative modern crossing contract. Each
     // crossing tile is one physical track row; rows never borrow approach
@@ -529,7 +528,11 @@ function normalizeLineblockDefaultFlow(
 }
 
 function ensureStationRuntimeState(station: StationDocument) {
-  station.layout = normalizeStationLayout(station.layout);
+  station.layout = indexRouteGeometry(
+    normalizeStationLayout(station.layout),
+    JSON.stringify([station.sessionId, station.stationId]),
+    tiles,
+  );
 
   const existingRuntime = station.runtime ?? {
     pendingActions: {},
@@ -539,7 +542,12 @@ function ensureStationRuntimeState(station: StationDocument) {
 
   station.runtime = {
     pendingActions: existingRuntime.pendingActions ?? {},
-    lineblockPremainLinks: getLineblockPremainLinksFromLayout(station.layout),
+    lineblockPremainLinks: Object.fromEntries(
+      Object.entries(getLayoutWiring(station.layout).lineblockPremainLinks).map(([id, link]) => [
+        id,
+        { ...link },
+      ]),
+    ),
     premainSignalStates: existingRuntime.premainSignalStates ?? {},
     privolavaciaSelection: existingRuntime.privolavaciaSelection ?? null,
     activePrivolavaciaSignals: existingRuntime.activePrivolavaciaSignals ?? {},
@@ -548,6 +556,9 @@ function ensureStationRuntimeState(station: StationDocument) {
     switchAlignments: existingRuntime.switchAlignments ?? {},
     physicalTrainLabels: existingRuntime.physicalTrainLabels ?? {},
     approachBellTokens: existingRuntime.approachBellTokens ?? {},
+    ...(existingRuntime.lastRouteBuildFailure
+      ? { lastRouteBuildFailure: existingRuntime.lastRouteBuildFailure }
+      : {}),
   };
 
   Object.entries(station.runtime.switchAlignments).forEach(([pieceId, alignment]) => {
@@ -621,7 +632,12 @@ function syncPremainAvailability(station: StationDocument) {
   if (!station.runtime) {
     station.runtime = {
       pendingActions: {},
-      lineblockPremainLinks: getLineblockPremainLinksFromLayout(station.layout),
+      lineblockPremainLinks: Object.fromEntries(
+        Object.entries(getLayoutWiring(station.layout).lineblockPremainLinks).map(([id, link]) => [
+          id,
+          { ...link },
+        ]),
+      ),
       premainSignalStates: {},
       privolavaciaSelection: null,
       activePrivolavaciaSignals: {},
@@ -825,11 +841,7 @@ function getSignalFacingDirection(
 }
 
 function getPieceCenter(station: StationDocument, pieceId: string) {
-  const cells = getPieceCells(station.layout, pieceId);
-  return {
-    x: cells.reduce((sum, [x]) => sum + x, 0) / cells.length,
-    y: cells.reduce((sum, [, y]) => sum + y, 0) / cells.length,
-  };
+  return getLayoutPieceCenter(station.layout, pieceId);
 }
 
 function getResolvedSignalFamily(pieceType: string): RobloxResolvedSignalFamily | null {
@@ -991,29 +1003,13 @@ function hasLocalSpeedRestriction(aspect: RobloxResolvedSignalAspect | null | un
   );
 }
 
-const premainEntryCache = new Map<string, { geometry: string; links: Map<string, string> }>();
-
-function cachedPremainEntryLinks(station: StationDocument) {
-  const key = `${station.sessionId}/${station.stationId}`;
-  const geometry = JSON.stringify([
-    station.layout.map,
-    Object.entries(station.layout.pieces).map(([id, piece]) => [
-      id,
-      piece.type,
-      piece.rotation,
-      piece.mirrored,
-    ]),
-  ]);
-  const cached = premainEntryCache.get(key);
-  if (cached?.geometry === geometry) return cached.links;
-  const links = getPremainEntryLinks(station, tiles);
-  if (premainEntryCache.size >= 256) premainEntryCache.clear();
-  premainEntryCache.set(key, { geometry, links });
-  return links;
-}
-
 function buildResolvedRobloxSignalAspects(station: StationDocument) {
   const projectedStation = structuredClone(station);
+  projectedStation.layout = indexRouteGeometry(
+    projectedStation.layout,
+    JSON.stringify([station.sessionId, station.stationId]),
+    tiles,
+  );
   applyActiveRouteVisualState(projectedStation, tiles);
 
   const resolved = new Map<
@@ -1119,7 +1115,7 @@ function buildResolvedRobloxSignalAspects(station: StationDocument) {
     }
   });
 
-  const entryLinks = cachedPremainEntryLinks(station);
+  const entryLinks = getPremainEntryLinks(station, tiles);
   resolved.forEach((signal, pieceId) => {
     if (signal.family !== 'premain') return;
     const entryId = entryLinks.get(pieceId);
@@ -1255,7 +1251,7 @@ function applyPrivolavaciaVisualState(station: StationDocument) {
 }
 
 function getPrivolavaciaLinkedSignals(station: StationDocument, sealedCounterPieceId: string) {
-  return getPrivolavaciaSignalLinksFromLayout(station.layout)[sealedCounterPieceId] ?? [];
+  return getLayoutWiring(station.layout).privolavaciaSignals[sealedCounterPieceId] ?? [];
 }
 
 function getDepartureSignalPieceIdForButton(
@@ -1519,7 +1515,9 @@ function isLineblockAdjacentSectionOccupied(
 ) {
   const premainLink = station.runtime.lineblockPremainLinks[lineblockPieceId];
   if (!premainLink) return null;
-  const entrySignalPieceId = cachedPremainEntryLinks(station).get(premainLink.premainSignalPieceId);
+  const entrySignalPieceId = getPremainEntryLinks(station, tiles).get(
+    premainLink.premainSignalPieceId,
+  );
   const entrySignal = entrySignalPieceId ? station.layout.pieces[entrySignalPieceId] : null;
   if (!entrySignalPieceId || !entrySignal) return null;
 
@@ -1554,7 +1552,7 @@ function syncAhBlockSignalAspects(station: StationDocument, session: SessionDocu
     }
   });
 
-  getAhBlockSignalLinksFromLayout(station.layout).forEach(
+  getLayoutWiring(station.layout).ahBlockSignals.forEach(
     ({ lineblockPieceId, blockSignalPieceId }) => {
       const lineblock = station.layout.pieces[lineblockPieceId];
       const blockSignal = station.layout.pieces[blockSignalPieceId];
@@ -1579,10 +1577,11 @@ function syncAhBlockSignalAspects(station: StationDocument, session: SessionDocu
   );
 }
 
-function syncDistantSignalsForBlockSignals(station: StationDocument) {
+function calculateDistantBlockSignalLinks(station: StationDocument) {
+  const links: Array<{ distantSignalPieceId: string; mainSignalPieceId: string }> = [];
   const signalPieceIds = Object.keys(station.layout.pieces);
   const ahBlockSignalPieceIds = new Set(
-    getAhBlockSignalLinksFromLayout(station.layout).map((link) => link.blockSignalPieceId),
+    getLayoutWiring(station.layout).ahBlockSignals.map((link) => link.blockSignalPieceId),
   );
   const isMainSignal = (pieceType: string) =>
     pieceType === 'entrySignal' ||
@@ -1595,8 +1594,7 @@ function syncDistantSignalsForBlockSignals(station: StationDocument) {
     const distantSignal = station.layout.pieces[distantSignalPieceId];
     if (
       !distantSignal ||
-      (distantSignal.type !== 'premainSignal' && distantSignal.type !== 'premainSignalNoOcp') ||
-      !distantSignal.state.groups.signal
+      (distantSignal.type !== 'premainSignal' && distantSignal.type !== 'premainSignalNoOcp')
     ) {
       return;
     }
@@ -1631,12 +1629,24 @@ function syncDistantSignalsForBlockSignals(station: StationDocument) {
       return;
     }
 
-    const nextState = station.layout.pieces[nextMainSignalId].state.groups.signal?.state;
-    distantSignal.state.groups.signal = {
+    links.push({ distantSignalPieceId, mainSignalPieceId: nextMainSignalId });
+  });
+  return links;
+}
+
+function syncDistantSignalsForBlockSignals(station: StationDocument) {
+  const links = staticRouteGeometry(station.layout, 'distant-block-signals', () =>
+    calculateDistantBlockSignalLinks(station),
+  );
+  for (const { distantSignalPieceId, mainSignalPieceId } of links) {
+    const distant = station.layout.pieces[distantSignalPieceId];
+    if (!distant.state.groups.signal) continue;
+    const nextState = station.layout.pieces[mainSignalPieceId].state.groups.signal?.state;
+    distant.state.groups.signal = {
       state: nextState === 'default' || nextState === 'danger' ? 'caution' : 'departure',
       variant: 'normal',
     };
-  });
+  }
 }
 
 function applyRuntimeStateWithTrainOccupations(station: StationDocument, session: SessionDocument) {
@@ -2849,6 +2859,7 @@ function scheduleStationSwitchActions(station: StationDocument) {
   Object.values(station.runtime.pendingActions).forEach((action) => {
     scheduleSwitchAction(station, action);
     scheduleAhBlockReset(station, action);
+    scheduleRouteAction(station, action);
   });
 }
 
@@ -2922,13 +2933,88 @@ function scheduleAhBlockReset(station: StationDocument, action: PendingAction) {
   switchActionTimers.set(key, timer);
 }
 
-async function completeRouteAction(actionId: string, sessionId: string, stationId: string) {
+const routeActionTasks = (globalThis.__jopRouteActionTasks ??= new Map<
+  string,
+  ReturnType<typeof setTimeout>
+>());
+
+function scheduleRouteAction(
+  station: Pick<StationDocument, 'sessionId' | 'stationId'>,
+  action: PendingAction,
+) {
+  if (!action.type.startsWith('route:') || !action.dueAt) return;
+  const key = JSON.stringify([station.sessionId, station.stationId, action.id]);
+  if (routeActionTasks.has(key)) return;
+  const delay =
+    action.payload.preparing === true ? 0 : Math.max(0, Date.parse(action.dueAt) - Date.now());
+  const timer = setTimeout(() => {
+    const task =
+      action.payload.preparing === true
+        ? preparePendingRoute(action.id, station.sessionId, station.stationId)
+        : completeRouteAction(action.id, station.sessionId, station.stationId);
+    void task
+      .catch((error) => {
+        console.error('[route-preparation] Delayed route action failed:', error);
+      })
+      .finally(() => routeActionTasks.delete(key));
+  }, delay);
+  routeActionTasks.set(key, timer);
+}
+
+/** Restore persisted route timers/preparation on server startup without a browser subscription. */
+export async function resumePendingRouteActions(sessionId?: string) {
+  const stations = await stationRepository.listWithPendingActions(sessionId);
+  for (const station of stations) {
+    for (const action of Object.values(station.runtime.pendingActions))
+      scheduleRouteAction(station, action);
+  }
+}
+
+async function preparePendingRoute(actionId: string, sessionId: string, stationId: string) {
+  for (;;) {
+    const [station, rawSession] = await Promise.all([
+      stationRepository.findBySessionAndStationId(sessionId, stationId),
+      sessionRepository.findById(sessionId),
+    ]);
+    if (!station || !rawSession || rawSession.status !== 'active') return;
+    const session = ensureSessionRuntimeState(rawSession);
+    ensureStationRuntimeState(station);
+    applyRuntimeStateWithTrainOccupations(station, session);
+    const action = station.runtime.pendingActions[actionId];
+    if (!action || action.payload.preparing !== true) return;
+    const prepared: PreparedRoute = { fingerprint: routePreparationFingerprint(station, session) };
+    try {
+      prepared.route = await routePreparation.search(station, action);
+    } catch (error) {
+      prepared.error = error instanceof Error ? error : new Error('Route action failed.');
+    }
+    // The persisted deadline is a minimum, never a timeout for a complicated search.
+    const remaining = Math.max(0, Date.parse(action.dueAt!) - Date.now());
+    if (remaining) await new Promise((resolve) => setTimeout(resolve, remaining));
+    if ((await completeRouteAction(actionId, sessionId, stationId, prepared)) !== 'stale') return;
+    // Search ran without the mutation lock. Changed inputs require fresh preparation,
+    // while the same pending action continues blinking and other commands remain usable.
+  }
+}
+
+type PreparedRoute = {
+  fingerprint: string;
+  route?: ReturnType<typeof buildRouteFromSelection>;
+  error?: Error;
+};
+
+async function completeRouteAction(
+  actionId: string,
+  sessionId: string,
+  stationId: string,
+  prepared?: PreparedRoute,
+) {
   return serializeSessionMutation(sessionId, async () => {
     const [station, rawSession] = await Promise.all([
       stationRepository.findBySessionAndStationId(sessionId, stationId),
       sessionRepository.findById(sessionId),
     ]);
-    if (!station || !rawSession) {
+    if (!station || !rawSession || (prepared && rawSession.status !== 'active')) {
       return;
     }
     const session = ensureSessionRuntimeState(rawSession);
@@ -2938,6 +3024,12 @@ async function completeRouteAction(actionId: string, sessionId: string, stationI
     const action = station.runtime.pendingActions[actionId];
     if (!action) {
       return;
+    }
+
+    if (action.payload.preparing === true) {
+      applyRuntimeStateWithTrainOccupations(station, session);
+      if (!prepared || prepared.fingerprint !== routePreparationFingerprint(station, session))
+        return 'stale';
     }
 
     action.status = 'running';
@@ -2951,6 +3043,20 @@ async function completeRouteAction(actionId: string, sessionId: string, stationI
 
     try {
       if (action.type === 'route:build-normal' || action.type === 'route:build-shunt') {
+        if (prepared?.error) throw prepared.error;
+        if (prepared?.route) {
+          const builtRoute = prepared.route;
+          logRouteBuildDebug(station, builtRoute);
+          Object.assign(action.payload, {
+            routeClass: builtRoute.routeClass,
+            direction: builtRoute.direction,
+            reservedOccupations: builtRoute.reservedOccupations,
+            signalPieceIds: builtRoute.signalPieceIds,
+            targetPlatformDepartureSignalPieceId: builtRoute.targetPlatformDepartureSignalPieceId,
+            path: builtRoute.path,
+          });
+          delete action.payload.preparing;
+        }
         const route: ActiveTrainRoute = {
           id: action.id,
           routeType: action.payload.routeType as ActiveTrainRoute['routeType'],
@@ -2976,9 +3082,16 @@ async function completeRouteAction(actionId: string, sessionId: string, stationI
           createdAt: nowIso(),
         };
 
-        applyRouteSwitchAlignments(station, session, route);
-        station.runtime.activeTrainRoutes[route.id] = route;
-        sessionRuntimeChanged = recordPhysicalLineblockArrivalRoute(session, station, route);
+        // Validate every motor before committing any alignment. A later occupied
+        // switch must not leave the earlier switches changed on a failed build.
+        const alignedStation = {
+          ...station,
+          runtime: {
+            ...station.runtime,
+            switchAlignments: structuredClone(station.runtime.switchAlignments),
+          },
+        };
+        applyRouteSwitchAlignments(alignedStation, session, route);
         linkedLineblockStation = await setOutboundRouteLineblockStates(
           session,
           station,
@@ -2990,6 +3103,9 @@ async function completeRouteAction(actionId: string, sessionId: string, stationI
             remote: 'receiving',
           },
         );
+        station.runtime.switchAlignments = alignedStation.runtime.switchAlignments;
+        station.runtime.activeTrainRoutes[route.id] = route;
+        sessionRuntimeChanged = recordPhysicalLineblockArrivalRoute(session, station, route);
         action.result = { routeId: route.id };
         action.status = 'completed';
         action.finishedAt = nowIso();
@@ -3028,27 +3144,38 @@ async function completeRouteAction(actionId: string, sessionId: string, stationI
         action.finishedAt = nowIso();
       }
     } catch (error) {
-      linkedLineblockStation = await setOutboundRouteLineblockStates(
-        session,
-        station,
-        typeof action.payload.sourcePieceId === 'string' ? action.payload.sourcePieceId : null,
-        Array.isArray(action.payload.signalPieceIds)
-          ? (action.payload.signalPieceIds as string[])
-          : null,
-        typeof action.payload.routeClass === 'string'
-          ? (action.payload.routeClass as ActiveTrainRoute['routeClass'])
-          : null,
-        {
-          local: 'sendingFree',
-          remote: 'receivingFree',
-        },
-      );
+      linkedLineblockStation =
+        prepared || action.payload.preparing === true
+          ? null
+          : await setOutboundRouteLineblockStates(
+              session,
+              station,
+              typeof action.payload.sourcePieceId === 'string'
+                ? action.payload.sourcePieceId
+                : null,
+              Array.isArray(action.payload.signalPieceIds)
+                ? (action.payload.signalPieceIds as string[])
+                : null,
+              typeof action.payload.routeClass === 'string'
+                ? (action.payload.routeClass as ActiveTrainRoute['routeClass'])
+                : null,
+              {
+                local: 'sendingFree',
+                remote: 'receivingFree',
+              },
+            );
       action.status = 'failed';
       action.finishedAt = nowIso();
       action.error = {
         code: 'ROUTE_ACTION_FAILED',
         message: error instanceof Error ? error.message : 'Route action failed.',
       };
+      if (action.type.startsWith('route:build-')) {
+        station.runtime.lastRouteBuildFailure = {
+          actionId: action.id,
+          message: action.error.message,
+        };
+      }
     }
 
     const finalAction = { ...action };
@@ -5532,54 +5659,116 @@ export const stationService = {
   },
 
   async submitSwitchSetPosition(command: SwitchSetPositionCommand) {
-    const [station, rawSession] = await Promise.all([
-      stationRepository.findBySessionAndStationId(command.sessionId, command.stationId),
-      sessionRepository.findById(command.sessionId),
-    ]);
-    if (!station || !rawSession) {
-      throw new Error('Station not found.');
-    }
-    const session = ensureSessionRuntimeState(rawSession);
-    ensureStationRuntimeState(station);
-
-    const button = station.layout.pieces[command.payload.pieceId];
-    const control = getConnectedSwitchControl(station.layout, command.payload.pieceId);
-    if (!button || button.type !== 'switchButton' || !control) {
-      throw new Error('The selected switch button is not connected to a switch.');
-    }
-
-    const currentState = button.state.groups.switch?.state ?? 'default';
-    const neutral = currentState === 'default' || currentState === 'middleSet';
-    const releasing = command.payload.position === 'middleSet';
-    if (releasing) {
-      if (currentState !== 'leftSet' && currentState !== 'rightSet') {
-        throw new Error('Only a fixed switch button can be returned to neutral.');
+    return serializeSessionMutation(command.sessionId, async () => {
+      const [station, rawSession] = await Promise.all([
+        stationRepository.findBySessionAndStationId(command.sessionId, command.stationId),
+        sessionRepository.findById(command.sessionId),
+      ]);
+      if (!station || !rawSession) {
+        throw new Error('Station not found.');
       }
-    } else if (!neutral) {
-      throw new Error('Return the switch button to neutral before setting the other position.');
-    }
+      const session = ensureSessionRuntimeState(rawSession);
+      ensureStationRuntimeState(station);
 
-    assertSwitchControlAvailable(station, session, control);
+      const button = station.layout.pieces[command.payload.pieceId];
+      const control = getConnectedSwitchControl(station.layout, command.payload.pieceId);
+      if (!button || button.type !== 'switchButton' || !control) {
+        throw new Error('The selected switch button is not connected to a switch.');
+      }
 
-    const action = createPendingAction(command);
+      const currentState = button.state.groups.switch?.state ?? 'default';
+      const neutral = currentState === 'default' || currentState === 'middleSet';
+      const releasing = command.payload.position === 'middleSet';
+      if (releasing) {
+        if (currentState !== 'leftSet' && currentState !== 'rightSet') {
+          throw new Error('Only a fixed switch button can be returned to neutral.');
+        }
+      } else if (!neutral) {
+        throw new Error('Return the switch button to neutral before setting the other position.');
+      }
 
-    if (releasing) {
-      button.state.groups.switch = {
-        state: 'default',
-        variant: 'normal',
-      };
-      action.status = 'completed';
+      assertSwitchControlAvailable(station, session, control);
+
+      const action = createPendingAction(command);
+
+      if (releasing) {
+        button.state.groups.switch = {
+          state: 'default',
+          variant: 'normal',
+        };
+        action.status = 'completed';
+        action.startedAt = nowIso();
+        action.dueAt = null;
+        action.finishedAt = nowIso();
+        action.result = {
+          pieceId: command.payload.pieceId,
+          switchPieceId: control.switchPieceId,
+          controlSlot: control.slot,
+          position: 'middleSet',
+          retainedTraversableState:
+            station.runtime.switchAlignments[control.switchPieceId]?.traversableState ?? null,
+        };
+        applyRuntimeState(station);
+        applySessionTrainOccupations(station, session);
+        bumpRevision(station);
+        printDebugBlock(
+          'web-debug',
+          `${station.sessionId}/${station.stationId} accepted ${action.type}`,
+          () => buildActionDebugLines(station, action),
+        );
+        await stationActionLogRepository.create(toActionLog(station, action));
+        await saveStation(station);
+        return action;
+      }
+
+      const switchPiece = station.layout.pieces[control.switchPieceId];
+      const currentAlignment = station.runtime.switchAlignments[control.switchPieceId];
+      const requestedMotorPosition: SwitchMotorPosition =
+        command.payload.position === 'leftSet' ? 'left' : 'right';
+      const currentMotorPosition =
+        currentAlignment?.motorPositions[control.slot] ??
+        (switchPiece ? getDefaultSwitchMotorPositions(switchPiece.type)[control.slot] : undefined);
+
+      if (switchPiece && currentMotorPosition === requestedMotorPosition) {
+        button.state.groups.switch = {
+          state: command.payload.position,
+          variant: 'normal',
+        };
+        const traversableState =
+          currentAlignment?.traversableState ??
+          getTraversableStateForMotorPositions(
+            switchPiece.type,
+            currentAlignment?.motorPositions ?? getDefaultSwitchMotorPositions(switchPiece.type),
+          ) ??
+          'disconnected';
+
+        action.status = 'completed';
+        action.startedAt = nowIso();
+        action.dueAt = null;
+        action.finishedAt = nowIso();
+        action.result = {
+          pieceId: command.payload.pieceId,
+          switchPieceId: control.switchPieceId,
+          controlSlot: control.slot,
+          position: command.payload.position,
+          traversableState,
+        };
+        applyRuntimeState(station);
+        applySessionTrainOccupations(station, session);
+        bumpRevision(station);
+        printDebugBlock(
+          'web-debug',
+          `${station.sessionId}/${station.stationId} accepted ${action.type}`,
+          () => buildActionDebugLines(station, action),
+        );
+        await stationActionLogRepository.create(toActionLog(station, action));
+        await saveStation(station);
+        return action;
+      }
+
+      action.status = 'running';
       action.startedAt = nowIso();
-      action.dueAt = null;
-      action.finishedAt = nowIso();
-      action.result = {
-        pieceId: command.payload.pieceId,
-        switchPieceId: control.switchPieceId,
-        controlSlot: control.slot,
-        position: 'middleSet',
-        retainedTraversableState:
-          station.runtime.switchAlignments[control.switchPieceId]?.traversableState ?? null,
-      };
+      station.runtime.pendingActions[action.id] = action;
       applyRuntimeState(station);
       applySessionTrainOccupations(station, session);
       bumpRevision(station);
@@ -5588,72 +5777,12 @@ export const stationService = {
         `${station.sessionId}/${station.stationId} accepted ${action.type}`,
         () => buildActionDebugLines(station, action),
       );
-      await stationActionLogRepository.create(toActionLog(station, action));
       await saveStation(station);
+
+      scheduleSwitchAction(station, action);
+
       return action;
-    }
-
-    const switchPiece = station.layout.pieces[control.switchPieceId];
-    const currentAlignment = station.runtime.switchAlignments[control.switchPieceId];
-    const requestedMotorPosition: SwitchMotorPosition =
-      command.payload.position === 'leftSet' ? 'left' : 'right';
-    const currentMotorPosition =
-      currentAlignment?.motorPositions[control.slot] ??
-      (switchPiece ? getDefaultSwitchMotorPositions(switchPiece.type)[control.slot] : undefined);
-
-    if (switchPiece && currentMotorPosition === requestedMotorPosition) {
-      button.state.groups.switch = {
-        state: command.payload.position,
-        variant: 'normal',
-      };
-      const traversableState =
-        currentAlignment?.traversableState ??
-        getTraversableStateForMotorPositions(
-          switchPiece.type,
-          currentAlignment?.motorPositions ?? getDefaultSwitchMotorPositions(switchPiece.type),
-        ) ??
-        'disconnected';
-
-      action.status = 'completed';
-      action.startedAt = nowIso();
-      action.dueAt = null;
-      action.finishedAt = nowIso();
-      action.result = {
-        pieceId: command.payload.pieceId,
-        switchPieceId: control.switchPieceId,
-        controlSlot: control.slot,
-        position: command.payload.position,
-        traversableState,
-      };
-      applyRuntimeState(station);
-      applySessionTrainOccupations(station, session);
-      bumpRevision(station);
-      printDebugBlock(
-        'web-debug',
-        `${station.sessionId}/${station.stationId} accepted ${action.type}`,
-        () => buildActionDebugLines(station, action),
-      );
-      await stationActionLogRepository.create(toActionLog(station, action));
-      await saveStation(station);
-      return action;
-    }
-
-    action.status = 'running';
-    action.startedAt = nowIso();
-    station.runtime.pendingActions[action.id] = action;
-    applyRuntimeState(station);
-    applySessionTrainOccupations(station, session);
-    bumpRevision(station);
-    printDebugBlock(
-      'web-debug',
-      `${station.sessionId}/${station.stationId} accepted ${action.type}`,
-      () => buildActionDebugLines(station, action),
-    );
-    await saveStation(station);
-
-    scheduleSwitchAction(station, action);
-
-    return action;
+    });
   },
 
   async cancelRouteSuffix(command: RouteInteractCommand) {
@@ -5728,87 +5857,241 @@ export const stationService = {
 
   async submitRouteInteract(command: RouteInteractCommand) {
     if (command.payload.partialCancelRouteId) return this.cancelRouteSuffix(command);
-    const [station, rawSession] = await Promise.all([
-      stationRepository.findBySessionAndStationId(command.sessionId, command.stationId),
-      sessionRepository.findById(command.sessionId),
-    ]);
-    if (!station || !rawSession) {
-      throw new Error('Station not found.');
-    }
-
-    const session = ensureSessionRuntimeState(rawSession);
-    ensureStationRuntimeState(station);
-    applySessionTrainOccupations(station, session);
-
-    const piece = station.layout.pieces[command.payload.pieceId];
-    if (!piece) {
-      throw new Error('Selected route endpoint was not found.');
-    }
-
-    const mode = command.payload.button === 'right' ? 'cancel' : 'build';
-    const selectedRoute = station.runtime.routeSelection;
-    if (
-      command.payload.expectedSelectionId &&
-      selectedRoute?.commandId !== command.payload.expectedSelectionId
-    ) {
-      throw new Error('The route selection changed. Select the route again.');
-    }
-    const routeType = selectedRoute?.routeType ?? command.payload.control;
-    const shuntEndpointTypes = new Set([
-      'departureButton',
-      'shuntButton',
-      'shuntButtonNoOcp',
-      'shuntSignalButtonBuffer',
-    ]);
-    const canStartNormalRoute =
-      piece.type === 'premainSignal' ||
-      piece.type === 'premainSignalNoOcp' ||
-      piece.type === 'departureButton';
-    const canStartShuntRoute = shuntEndpointTypes.has(piece.type);
-
-    if (mode === 'cancel' && command.payload.emergencyCancel) {
+    if (command.payload.emergencyCancel && command.payload.button === 'right') {
+      const station = await stationRepository.findBySessionAndStationId(
+        command.sessionId,
+        command.stationId,
+      );
+      if (!station) throw new Error('Station not found.');
+      const routeType = station.runtime.routeSelection?.routeType ?? command.payload.control;
       const pendingCancellation = Object.values(station.runtime.pendingActions).find(
         (action) =>
           action.type === (routeType === 'shunt' ? 'route:cancel-shunt' : 'route:cancel-normal') &&
           action.payload.sourcePieceId === command.payload.pieceId &&
           action.payload.routeType === routeType,
       );
-      if (!pendingCancellation) {
+      if (!pendingCancellation)
         throw new Error('No pending route cancellation starts from the selected endpoint.');
-      }
-
       await completeRouteAction(pendingCancellation.id, command.sessionId, command.stationId);
       return {
         kind: 'cancel-completed' as const,
         station: await this.getStation(command.sessionId, command.stationId),
       };
     }
+    return serializeSessionMutation(command.sessionId, async () => {
+      const [station, rawSession] = await Promise.all([
+        stationRepository.findBySessionAndStationId(command.sessionId, command.stationId),
+        sessionRepository.findById(command.sessionId),
+      ]);
+      if (!station || !rawSession) {
+        throw new Error('Station not found.');
+      }
 
-    if (
-      !station.runtime.routeSelection &&
-      ((routeType === 'normal' && !canStartNormalRoute) ||
-        (routeType === 'shunt' && !canStartShuntRoute))
-    ) {
-      throw new Error(
-        routeType === 'normal'
-          ? 'Start a normal route from a premain signal or platform departure control.'
-          : 'Start a shunting route from a shunt control.',
+      const session = ensureSessionRuntimeState(rawSession);
+      ensureStationRuntimeState(station);
+      applySessionTrainOccupations(station, session);
+
+      const piece = station.layout.pieces[command.payload.pieceId];
+      if (!piece) {
+        throw new Error('Selected route endpoint was not found.');
+      }
+
+      delete station.runtime.lastRouteBuildFailure;
+      const duplicateBuild = station.runtime.pendingActions[command.commandId];
+      if (duplicateBuild?.type.startsWith('route:build-')) {
+        return { kind: 'build-queued' as const, action: duplicateBuild, station };
+      }
+      const mode = command.payload.button === 'right' ? 'cancel' : 'build';
+      const selectedRoute = station.runtime.routeSelection;
+      if (
+        command.payload.expectedSelectionId &&
+        selectedRoute?.commandId !== command.payload.expectedSelectionId
+      ) {
+        throw new Error('The route selection changed. Select the route again.');
+      }
+      const routeType = selectedRoute?.routeType ?? command.payload.control;
+      const shuntEndpointTypes = new Set([
+        'departureButton',
+        'shuntButton',
+        'shuntButtonNoOcp',
+        'shuntSignalButtonBuffer',
+      ]);
+      const canStartNormalRoute =
+        piece.type === 'premainSignal' ||
+        piece.type === 'premainSignalNoOcp' ||
+        piece.type === 'departureButton';
+      const canStartShuntRoute = shuntEndpointTypes.has(piece.type);
+
+      if (
+        !station.runtime.routeSelection &&
+        ((routeType === 'normal' && !canStartNormalRoute) ||
+          (routeType === 'shunt' && !canStartShuntRoute))
+      ) {
+        throw new Error(
+          routeType === 'normal'
+            ? 'Start a normal route from a premain signal or platform departure control.'
+            : 'Start a shunting route from a shunt control.',
+        );
+      }
+
+      if (
+        Object.values(station.runtime.pendingActions).some(
+          (action) =>
+            action.type.startsWith('route:build-') &&
+            [action.payload.sourcePieceId, action.payload.targetPieceId].includes(
+              command.payload.pieceId,
+            ),
+        )
+      ) {
+        throw new Error('Počkajte na potvrdenie predchádzajúceho povelu.');
+      }
+
+      const sourcePieceType = piece.type as RuntimeRouteSelection['sourcePieceType'];
+
+      if (!station.runtime.routeSelection && mode === 'cancel') {
+        const activeRoute = getActiveRouteFromSource(station, command.payload.pieceId, routeType);
+        if (!activeRoute) {
+          throw new Error('No active route starts from the selected endpoint.');
+        }
+        const occupiedPieceIds = getOccupiedPieceIdsForStation(session, station.stationId);
+        const cancelDelay = getRouteCancelDelay(station, activeRoute, occupiedPieceIds);
+
+        const action: PendingAction = {
+          id: command.commandId,
+          type: routeType === 'shunt' ? 'route:cancel-shunt' : 'route:cancel-normal',
+          status: 'queued',
+          sessionId: command.sessionId,
+          stationId: command.stationId,
+          issuedAt: command.issuedAt,
+          startedAt: null,
+          dueAt: new Date(Date.now() + cancelDelay.durationMs).toISOString(),
+          finishedAt: null,
+          payload: {
+            routeType,
+            routeId: activeRoute.id,
+            sourcePieceId: activeRoute.sourcePieceId,
+            targetPieceId: activeRoute.targetPieceId,
+            sourceControl: activeRoute.sourceControl,
+            targetControl: activeRoute.targetControl,
+            routeClass: activeRoute.routeClass,
+            cancelDelayLabel: cancelDelay.label,
+          },
+        };
+
+        station.runtime.pendingActions[action.id] = action;
+        applyRuntimeStateWithTrainOccupations(station, session);
+        bumpRevision(station);
+        printDebugBlock(
+          'web-debug',
+          `${station.sessionId}/${station.stationId} accepted ${action.type}`,
+          () => buildActionDebugLines(station, action),
+        );
+        await saveStation(station);
+
+        scheduleRouteAction(station, action);
+
+        return { kind: 'cancel-queued' as const, action, station };
+      }
+
+      if (!station.runtime.routeSelection) {
+        station.runtime.routeSelection = {
+          mode,
+          routeType,
+          sourcePieceId: command.payload.pieceId,
+          sourcePieceType,
+          sourceControl: command.payload.control,
+          selectedAt: command.issuedAt,
+          commandId: command.commandId,
+        };
+        applyRuntimeStateWithTrainOccupations(station, session);
+        bumpRevision(station);
+        await saveStation(station);
+        return { kind: 'selection-started' as const, station };
+      }
+
+      const selection = station.runtime.routeSelection;
+      if (selection.mode !== mode || selection.routeType !== routeType) {
+        throw new Error('Finish the current route selection before starting a different action.');
+      }
+
+      if (selection.sourcePieceId === command.payload.pieceId) {
+        station.runtime.routeSelection = null;
+        applyRuntimeStateWithTrainOccupations(station, session);
+        bumpRevision(station);
+        await saveStation(station);
+        return { kind: 'selection-cleared' as const, station };
+      }
+
+      const targetPieceType = piece.type as string;
+      const validPair =
+        selection.routeType === 'shunt'
+          ? shuntEndpointTypes.has(targetPieceType)
+          : ((selection.sourcePieceType === 'premainSignal' ||
+              selection.sourcePieceType === 'premainSignalNoOcp') &&
+              (targetPieceType === 'departureButton' ||
+                targetPieceType === 'shuntButton' ||
+                targetPieceType === 'shuntButtonNoOcp')) ||
+            (selection.sourcePieceType === 'departureButton' &&
+              (targetPieceType === 'shuntButton' || targetPieceType === 'shuntButtonNoOcp'));
+      if (!validPair) {
+        throw new Error(
+          selection.routeType === 'shunt'
+            ? 'Shunting routes must end at a shunt-capable route control.'
+            : 'Normal routes must run from a premain signal to a platform departure or shunt control, or from a platform departure control to a shunt button.',
+        );
+      }
+
+      if (mode === 'build') {
+        const action: PendingAction = {
+          id: command.commandId,
+          type: selection.routeType === 'shunt' ? 'route:build-shunt' : 'route:build-normal',
+          status: 'queued',
+          sessionId: command.sessionId,
+          stationId: command.stationId,
+          issuedAt: command.issuedAt,
+          startedAt: null,
+          dueAt: new Date(Date.now() + ROUTE_BUILD_DELAY_MS).toISOString(),
+          finishedAt: null,
+          payload: {
+            routeType: selection.routeType,
+            sourcePieceId: selection.sourcePieceId,
+            targetPieceId: command.payload.pieceId,
+            sourceControl: selection.sourceControl,
+            targetControl: command.payload.control,
+            preparing: true,
+          },
+        };
+
+        station.runtime.routeSelection = null;
+        station.runtime.pendingActions[action.id] = action;
+        applyRuntimeStateWithTrainOccupations(station, session);
+        bumpRevision(station);
+        printDebugBlock(
+          'web-debug',
+          `${station.sessionId}/${station.stationId} accepted ${action.type}`,
+          () => buildActionDebugLines(station, action),
+        );
+        await saveStation(station);
+        scheduleRouteAction(station, action);
+
+        return { kind: 'build-queued' as const, action, station };
+      }
+
+      const activeRoute = getActiveRouteFromSource(
+        station,
+        selection.sourcePieceId,
+        selection.routeType,
+        command.payload.pieceId,
       );
-    }
-
-    const sourcePieceType = piece.type as RuntimeRouteSelection['sourcePieceType'];
-
-    if (!station.runtime.routeSelection && mode === 'cancel') {
-      const activeRoute = getActiveRouteFromSource(station, command.payload.pieceId, routeType);
       if (!activeRoute) {
-        throw new Error('No active route starts from the selected endpoint.');
+        throw new Error('No active route exists for the selected endpoints.');
       }
       const occupiedPieceIds = getOccupiedPieceIdsForStation(session, station.stationId);
       const cancelDelay = getRouteCancelDelay(station, activeRoute, occupiedPieceIds);
 
       const action: PendingAction = {
         id: command.commandId,
-        type: routeType === 'shunt' ? 'route:cancel-shunt' : 'route:cancel-normal',
+        type: selection.routeType === 'shunt' ? 'route:cancel-shunt' : 'route:cancel-normal',
         status: 'queued',
         sessionId: command.sessionId,
         stationId: command.stationId,
@@ -5817,17 +6100,18 @@ export const stationService = {
         dueAt: new Date(Date.now() + cancelDelay.durationMs).toISOString(),
         finishedAt: null,
         payload: {
-          routeType,
+          routeType: selection.routeType,
           routeId: activeRoute.id,
-          sourcePieceId: activeRoute.sourcePieceId,
-          targetPieceId: activeRoute.targetPieceId,
-          sourceControl: activeRoute.sourceControl,
-          targetControl: activeRoute.targetControl,
+          sourcePieceId: selection.sourcePieceId,
+          targetPieceId: command.payload.pieceId,
+          sourceControl: activeRoute.sourceControl ?? selection.sourceControl,
+          targetControl: activeRoute.targetControl ?? command.payload.control,
           routeClass: activeRoute.routeClass,
           cancelDelayLabel: cancelDelay.label,
         },
       };
 
+      station.runtime.routeSelection = null;
       station.runtime.pendingActions[action.id] = action;
       applyRuntimeStateWithTrainOccupations(station, session);
       bumpRevision(station);
@@ -5838,182 +6122,10 @@ export const stationService = {
       );
       await saveStation(station);
 
-      setTimeout(() => {
-        void completeRouteAction(action.id, command.sessionId, command.stationId);
-      }, cancelDelay.durationMs);
+      scheduleRouteAction(station, action);
 
       return { kind: 'cancel-queued' as const, action, station };
-    }
-
-    if (!station.runtime.routeSelection) {
-      station.runtime.routeSelection = {
-        mode,
-        routeType,
-        sourcePieceId: command.payload.pieceId,
-        sourcePieceType,
-        sourceControl: command.payload.control,
-        selectedAt: command.issuedAt,
-        commandId: command.commandId,
-      };
-      applyRuntimeStateWithTrainOccupations(station, session);
-      bumpRevision(station);
-      await saveStation(station);
-      return { kind: 'selection-started' as const, station };
-    }
-
-    const selection = station.runtime.routeSelection;
-    if (selection.mode !== mode || selection.routeType !== routeType) {
-      throw new Error('Finish the current route selection before starting a different action.');
-    }
-
-    if (selection.sourcePieceId === command.payload.pieceId) {
-      station.runtime.routeSelection = null;
-      applyRuntimeStateWithTrainOccupations(station, session);
-      bumpRevision(station);
-      await saveStation(station);
-      return { kind: 'selection-cleared' as const, station };
-    }
-
-    const targetPieceType = piece.type as string;
-    const validPair =
-      selection.routeType === 'shunt'
-        ? shuntEndpointTypes.has(targetPieceType)
-        : ((selection.sourcePieceType === 'premainSignal' ||
-            selection.sourcePieceType === 'premainSignalNoOcp') &&
-            (targetPieceType === 'departureButton' ||
-              targetPieceType === 'shuntButton' ||
-              targetPieceType === 'shuntButtonNoOcp')) ||
-          (selection.sourcePieceType === 'departureButton' &&
-            (targetPieceType === 'shuntButton' || targetPieceType === 'shuntButtonNoOcp'));
-    if (!validPair) {
-      throw new Error(
-        selection.routeType === 'shunt'
-          ? 'Shunting routes must end at a shunt-capable route control.'
-          : 'Normal routes must run from a premain signal to a platform departure or shunt control, or from a platform departure control to a shunt button.',
-      );
-    }
-
-    if (mode === 'build') {
-      const builtRoute = buildRouteFromSelection(
-        station,
-        selection.sourcePieceId,
-        command.payload.pieceId,
-        tiles,
-        selection.routeType,
-        true,
-        command.payload.control,
-      );
-      logRouteBuildDebug(station, builtRoute);
-      const action: PendingAction = {
-        id: command.commandId,
-        type: selection.routeType === 'shunt' ? 'route:build-shunt' : 'route:build-normal',
-        status: 'queued',
-        sessionId: command.sessionId,
-        stationId: command.stationId,
-        issuedAt: command.issuedAt,
-        startedAt: null,
-        dueAt: new Date(Date.now() + ROUTE_BUILD_DELAY_MS).toISOString(),
-        finishedAt: null,
-        payload: {
-          routeType: selection.routeType,
-          sourcePieceId: selection.sourcePieceId,
-          targetPieceId: command.payload.pieceId,
-          sourceControl: selection.sourceControl,
-          targetControl: command.payload.control,
-          routeClass: builtRoute.routeClass,
-          direction: builtRoute.direction,
-          reservedOccupations: builtRoute.reservedOccupations,
-          signalPieceIds: builtRoute.signalPieceIds,
-          targetPlatformDepartureSignalPieceId: builtRoute.targetPlatformDepartureSignalPieceId,
-          path: builtRoute.path,
-        },
-      };
-
-      station.runtime.routeSelection = null;
-      station.runtime.pendingActions[action.id] = action;
-      const linkedLineblockStation = await setOutboundRouteLineblockStates(
-        session,
-        station,
-        selection.sourcePieceId,
-        builtRoute.signalPieceIds,
-        builtRoute.routeClass,
-        {
-          local: 'sending',
-          remote: 'receiving',
-        },
-      );
-      applyRuntimeStateWithTrainOccupations(station, session);
-      bumpRevision(station);
-      printDebugBlock(
-        'web-debug',
-        `${station.sessionId}/${station.stationId} accepted ${action.type}`,
-        () => buildActionDebugLines(station, action),
-      );
-      await saveStation(station);
-      if (linkedLineblockStation) {
-        applyRuntimeState(linkedLineblockStation);
-        applySessionTrainOccupations(linkedLineblockStation, session);
-        bumpRevision(linkedLineblockStation);
-        await saveStation(linkedLineblockStation);
-      }
-
-      setTimeout(() => {
-        void completeRouteAction(action.id, command.sessionId, command.stationId);
-      }, ROUTE_BUILD_DELAY_MS);
-
-      return { kind: 'build-queued' as const, action, station };
-    }
-
-    const activeRoute = getActiveRouteFromSource(
-      station,
-      selection.sourcePieceId,
-      selection.routeType,
-      command.payload.pieceId,
-    );
-    if (!activeRoute) {
-      throw new Error('No active route exists for the selected endpoints.');
-    }
-    const occupiedPieceIds = getOccupiedPieceIdsForStation(session, station.stationId);
-    const cancelDelay = getRouteCancelDelay(station, activeRoute, occupiedPieceIds);
-
-    const action: PendingAction = {
-      id: command.commandId,
-      type: selection.routeType === 'shunt' ? 'route:cancel-shunt' : 'route:cancel-normal',
-      status: 'queued',
-      sessionId: command.sessionId,
-      stationId: command.stationId,
-      issuedAt: command.issuedAt,
-      startedAt: null,
-      dueAt: new Date(Date.now() + cancelDelay.durationMs).toISOString(),
-      finishedAt: null,
-      payload: {
-        routeType: selection.routeType,
-        routeId: activeRoute.id,
-        sourcePieceId: selection.sourcePieceId,
-        targetPieceId: command.payload.pieceId,
-        sourceControl: activeRoute.sourceControl ?? selection.sourceControl,
-        targetControl: activeRoute.targetControl ?? command.payload.control,
-        routeClass: activeRoute.routeClass,
-        cancelDelayLabel: cancelDelay.label,
-      },
-    };
-
-    station.runtime.routeSelection = null;
-    station.runtime.pendingActions[action.id] = action;
-    applyRuntimeStateWithTrainOccupations(station, session);
-    bumpRevision(station);
-    printDebugBlock(
-      'web-debug',
-      `${station.sessionId}/${station.stationId} accepted ${action.type}`,
-      () => buildActionDebugLines(station, action),
-    );
-    await saveStation(station);
-
-    setTimeout(() => {
-      void completeRouteAction(action.id, command.sessionId, command.stationId);
-    }, cancelDelay.durationMs);
-
-    return { kind: 'cancel-queued' as const, action, station };
+    });
   },
 
   async submitPrivolavaciaInteract(command: PrivolavaciaInteractCommand) {
@@ -6112,31 +6224,33 @@ export const stationService = {
   },
 
   async resetReservations(command: ResetReservationsCommand) {
-    const [station, rawSession] = await Promise.all([
-      stationRepository.findBySessionAndStationId(command.sessionId, command.stationId),
-      sessionRepository.findById(command.sessionId),
-    ]);
-    if (!station || !rawSession) {
-      throw new Error('Station not found.');
-    }
-
-    const session = ensureSessionRuntimeState(rawSession);
-    ensureStationRuntimeState(station);
-
-    station.runtime.activeTrainRoutes = {};
-    station.runtime.routeSelection = null;
-    Object.entries(station.runtime.pendingActions).forEach(([actionId, action]) => {
-      if (action.type.startsWith('route:')) {
-        delete station.runtime.pendingActions[actionId];
+    return serializeSessionMutation(command.sessionId, async () => {
+      const [station, rawSession] = await Promise.all([
+        stationRepository.findBySessionAndStationId(command.sessionId, command.stationId),
+        sessionRepository.findById(command.sessionId),
+      ]);
+      if (!station || !rawSession) {
+        throw new Error('Station not found.');
       }
-    });
 
-    // Physical sensors remain authoritative: this recovery action clears only
-    // route reservations, then projects any actual train occupancy back on top.
-    applyRuntimeStateWithTrainOccupations(station, session);
-    bumpRevision(station);
-    await saveStation(station);
-    return station;
+      const session = ensureSessionRuntimeState(rawSession);
+      ensureStationRuntimeState(station);
+
+      station.runtime.activeTrainRoutes = {};
+      station.runtime.routeSelection = null;
+      Object.entries(station.runtime.pendingActions).forEach(([actionId, action]) => {
+        if (action.type.startsWith('route:')) {
+          delete station.runtime.pendingActions[actionId];
+        }
+      });
+
+      // Physical sensors remain authoritative: this recovery action clears only
+      // route reservations, then projects any actual train occupancy back on top.
+      applyRuntimeStateWithTrainOccupations(station, session);
+      bumpRevision(station);
+      await saveStation(station);
+      return station;
+    });
   },
 
   async applyMockInboundSwitchPosition(command: SwitchSetPositionCommand) {

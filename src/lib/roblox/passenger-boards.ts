@@ -44,11 +44,11 @@ export function passengerBoardProjection(
   nowMinute: number,
 ) {
   let nextChangeMinute = 1440;
-  const stations = stationIds.map((stationId) => ({
+  const stations: PassengerBoardStation[] = stationIds.map((stationId) => ({
     stationId,
     name: getStationDisplayName(stationId),
-    arrivals: [] as PassengerBoardRow[],
-    departures: [] as PassengerBoardRow[],
+    arrivals: [],
+    departures: [],
   }));
   const byName = new Map(
     stations.flatMap((station) =>

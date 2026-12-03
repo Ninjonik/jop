@@ -5,12 +5,20 @@ import { ShiftManagementView } from '@/app/components/dis/ShiftManagementView';
 import { ShiftPlanView } from '@/app/components/dis/ShiftPlanView';
 import { StaffManagementView } from '@/app/components/dis/StaffManagementView';
 import RuntimeStationClient from '@/app/components/runtime/RuntimeStationClient';
+import StationRuntimeBoard from '@/app/components/runtime/StationRuntimeBoard';
 import {
   ActionFeedback,
   DispatcherFeedbackProvider,
   DispatcherFeedbackStatus,
 } from '@/app/components/ui/DispatcherFeedback';
 import { WorkspacePage } from '@/app/components/ui/WorkspacePage';
+import { stateGroups, tiles } from '@/app/data/tiles';
+import {
+  stationDocumentSchema,
+  type RouteInteractCommand,
+  type StationDocument,
+} from '@/lib/station/domain';
+import { createInitialStationLayout, placePieceAt } from '@/lib/station/layout';
 import { Realtime } from 'appwrite';
 import {
   Window,
@@ -57,6 +65,7 @@ async function mountHook<T>(context: TestContext, hook: () => T, render?: () => 
     navigator: window.navigator,
     localStorage: window.localStorage,
     HTMLElement: window.HTMLElement,
+    ResizeObserver: window.ResizeObserver,
     Node: window.Node,
     IS_REACT_ACT_ENVIRONMENT: true,
   })) {
@@ -174,7 +183,7 @@ test('passenger workstation selects one train, keeps field drafts on rejection a
   assert.equal(calls.length, 1);
   busy = true;
   await view.render();
-  assert.equal(dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled, true);
+  assert.equal(dialog.querySelector<TestButton>('button[type="submit"]')!.disabled, true);
   await act(async () => command.resolve(false));
   busy = false;
   await view.render();
@@ -200,7 +209,10 @@ test('each station explicitly connects after DIS creates a manual socket manager
         createElement(RuntimeStationClient, { sessionId: 'session', stationId: 'vesele' }),
       ),
   );
-  const sockets = view.socketConnect.mock.calls.map((call) => call.this);
+  const sockets = view.socketConnect.mock.calls.map((call) => {
+    assert.ok(call.this instanceof Socket);
+    return call.this;
+  });
   assert.equal(sockets.length, 2, 'both boards must start their socket explicitly');
   assert.equal(sockets[0].io, reference.io, 'the first board reproduces the shared manual manager');
   assert.notEqual(sockets[1].io, reference.io);
@@ -856,3 +868,152 @@ test('shared page reserves its action row even when it has no actions', async (c
   assert.ok(view.container.querySelector('.workspace-page-toolbar'));
   assert.ok(view.container.querySelector('.workspace-page-body.is-scrollable'));
 });
+
+for (const outcome of ['completed', 'failed'] as const) {
+  test(`route buttons retire socket-confirmed previews when HTTP is lost (${outcome})`, async (context) => {
+    const layout = createInitialStationLayout(5, 1, tiles, stateGroups);
+    const source = placePieceAt(layout, 'departureButton', 0, 0, tiles, stateGroups)!;
+    const target = placePieceAt(layout, 'shuntButton', 3, 0, tiles, stateGroups)!;
+    let station = stationDocumentSchema.parse({
+      _id: 'station',
+      sessionId: 'session',
+      stationId: 'station',
+      revision: 0,
+      layout,
+      runtime: {
+        pendingActions: {},
+        activeTrainRoutes: {},
+        switchAlignments: {},
+        lineblockPremainLinks: {},
+        premainSignalStates: {},
+        routeSelection: null,
+      },
+      createdAt: '',
+      updatedAt: '',
+    }) as StationDocument;
+    const requests: {
+      command: RouteInteractCommand;
+      response: ReturnType<typeof deferred<Response>>;
+    }[] = [];
+    const errors: (string | null)[] = [];
+    context.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
+      const response = deferred<Response>();
+      requests.push({ command: JSON.parse(init.body as string), response });
+      return response.promise;
+    });
+    const view = await mountHook(
+      context,
+      () => null,
+      () =>
+        createElement(StationRuntimeBoard, {
+          station,
+          onErrorChange: (message) => errors.push(message),
+          onStationSnapshot: (snapshot) => {
+            station = snapshot;
+          },
+          onLineblockSnapshots: () => {},
+        }),
+    );
+    const buttonFor = (id: string, normal = false) => {
+      const buttons = [...view.container.querySelectorAll<TestButton>('button[aria-label]')];
+      const button = buttons.find(
+        (button) =>
+          button.getAttribute('aria-label')?.endsWith(id) && (!normal || button.style.width === ''),
+      );
+      assert.ok(button, `missing route control ${id}`);
+      return button;
+    };
+    const sourceButton = [
+      ...view.container.querySelectorAll<TestButton>('button[aria-label]'),
+    ].find(
+      (button) =>
+        button.getAttribute('aria-label')?.endsWith(source) && button.style.left === '0px',
+    )!;
+    assert.ok(sourceButton);
+    const click = async (button: TestButton) =>
+      act(async () => button.dispatchEvent(new view.window.MouseEvent('click', { bubbles: true })));
+    await click(sourceButton);
+    assert.equal(requests.length, 1);
+    const first = requests[0].command;
+    station = structuredClone(station);
+    station.revision++;
+    station.runtime.routeSelection = {
+      mode: 'build',
+      routeType: 'normal',
+      sourcePieceId: source,
+      sourcePieceType: 'departureButton',
+      sourceControl: 'normal',
+      selectedAt: '',
+      commandId: first.commandId,
+    };
+    station.layout.pieces[source].state.groups.button = { state: 'departure', variant: 'blinking' };
+    await view.render();
+    await click(buttonFor(target));
+    assert.equal(requests.length, 2);
+    const second = requests[1].command;
+    await click(buttonFor(target));
+    assert.equal(requests.length, 2, 'duplicate target clicks must not submit another request');
+    station = structuredClone(station);
+    station.revision++;
+    station.runtime.routeSelection = null;
+    station.runtime.pendingActions[second.commandId] = {
+      id: second.commandId,
+      type: 'route:build-normal',
+      status: 'queued',
+      sessionId: 'session',
+      stationId: 'station',
+      issuedAt: '',
+      startedAt: null,
+      dueAt: '',
+      finishedAt: null,
+      payload: {
+        preparing: true,
+        sourcePieceId: source,
+        targetPieceId: target,
+        routeType: 'normal',
+      },
+    };
+    station.layout.pieces[target].state.groups.button = { state: 'shunt', variant: 'blinking' };
+    await view.render();
+    station = structuredClone(station);
+    station.revision++;
+    station.runtime.pendingActions = {};
+    station.layout.pieces[source].state.groups.button = { state: 'default', variant: 'normal' };
+    station.layout.pieces[target].state.groups.button = { state: 'default', variant: 'normal' };
+    if (outcome === 'failed')
+      station.runtime.lastRouteBuildFailure = {
+        actionId: second.commandId,
+        message: 'No valid route could be found for the selected endpoints.',
+      };
+    await view.render();
+    const endpointSvgs = view.container.querySelectorAll(
+      'svg[data-tile-key="departureButton"], svg[data-tile-key="shuntButton"]',
+    );
+    assert.equal(endpointSvgs.length, 2);
+    for (const svg of endpointSvgs)
+      assert.ok(
+        !svg.getAttribute('style')?.includes('infinite'),
+        'retired previews must not start blinking again',
+      );
+    assert.equal(
+      buttonFor(target).disabled,
+      false,
+      'socket completion releases the HTTP interaction lock',
+    );
+    await click(sourceButton);
+    assert.equal(
+      requests.length,
+      3,
+      'another route can start before earlier HTTP responses finish',
+    );
+    await act(async () => requests[2].response.resolve(Response.json({ station })));
+    await act(async () => {
+      requests[1].response.reject(new Error('HTTP response lost'));
+      requests[0].response.reject(new Error('first HTTP response lost'));
+    });
+    assert.ok(
+      !errors.some((error) => error?.includes('HTTP response lost')),
+      'socket confirmation takes precedence over HTTP failure',
+    );
+  });
+}

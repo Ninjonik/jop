@@ -1,4 +1,4 @@
-import type { RuntimeRouteType } from './domain';
+import type { RuntimeRouteType, StationDocument } from './domain';
 
 /** Shared by server snapshots and provisional endpoint feedback. */
 export function getButtonVisualState(
@@ -11,4 +11,14 @@ export function getButtonVisualState(
   }
   if (pieceType === 'shuntButton' || pieceType === 'shuntButtonNoOcp') return 'shunt';
   return routeType === 'shunt' ? 'shunt' : 'departure';
+}
+
+/** Both transports confirm the same command; endpoint previews never own railway state. */
+export function hasRouteCommandConfirmation(station: StationDocument, commandId: string) {
+  return (
+    station.runtime.routeSelection?.commandId === commandId ||
+    !!station.runtime.pendingActions[commandId] ||
+    !!station.runtime.activeTrainRoutes[commandId] ||
+    station.runtime.lastRouteBuildFailure?.actionId === commandId
+  );
 }

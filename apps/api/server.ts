@@ -98,6 +98,8 @@ async function start() {
   const { getMongoDb } = await import('@/lib/server/mongo');
   const database = await getMongoDb();
   stations = database.collection<StationDocument>('stations');
+  const { resumePendingRouteActions } = await import('@/lib/server/services/station-service');
+  await resumePendingRouteActions();
   const { startChatRealtime } = await import('@/lib/server/dis/chat-realtime');
   const stopChat = await startChatRealtime(io.of('/chat') as unknown as ChatNamespace);
   const stopReadRealtime = await startDisReadRealtime(io.of('/dis-resources'), database);

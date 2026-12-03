@@ -1115,15 +1115,73 @@ pult/signalling boundaries. See `docs/EDD.md` for compatibility, source referenc
 
 ### Route command performance
 
-Route search uses a stable minimum-cost heap and a fresh per-search geometry index
-(`route-search-queue.ts`, `route-geometry.ts`). Equal-cost route ordering is preserved;
-the index must never be reused across editor layout mutations. Runtime availability
-and railway validation still use the current station snapshot. Route command services
-return their persisted snapshot directly; emergency completion rereads its separate
-action result. Dependent clicks reuse the request's authenticated profile and recheck
-the live claim after waiting, without repeating Appwrite identity/profile requests.
+Route search uses a stable minimum-cost heap (`route-search-queue.ts`). Runtime
+geometry caches in `route-geometry.ts` retain piece cells/anchors/centres, physical
+edge steps/neighbours, endpoint resolution, sorted traversal options, static traversal
+traces and debug metadata, switch-control wiring, premain-entry wiring and platform
+signal-group membership. `layout-wiring.ts` also caches authored lineblock/AH/PN/
+crossing links; the server caches distant-to-block-signal associations and reuses
+indexed geometry in Roblox snapshot projections. Tile/orientation traversal definitions are also shared across
+stations by tile catalogue identity. Station caches are scoped by session and station,
+bounded to 128 stations with least-recently-used eviction, and checked against the
+supplied map, piece types/orientations and connections. Layout changes (including
+external edits) replace cached geometry; deletion/session cleanup invalidates it.
+Large boundary/platform/shunt traces and endpoint candidates have a separate
+128-entry LRU per station. Editor searches still build a fresh layout index.
+
+Each endpoint pair/route type/target control caches its preferred ordered geometric
+traversal, derived with occupations and switch-handle locks neutralized. Every use
+checks current availability through the same search/validation rules; a blocked
+candidate falls back to the full stable minimum-cost search, preserving alternatives
+and equal-cost ordering. Exhausted geometric searches cache unreachable endpoints.
+Target geometry failures retain their prefix for live checking rather than bypassing
+an earlier occupancy/lock failure. Cached traces collect all geometric reservations;
+current occupancy filters their returned reservations. No cache stores availability,
+authorization, command outcomes or canonical runtime state. Results returned to
+callers cannot mutate cached trace/occupation records.
+
+Search branches share predecessor nodes and materialize their ordered steps,
+reservations and signals only at the destination, avoiding repeated path-array copies.
+The runtime board uses indexed geometry for endpoint lookups too; its PN target lookup
+retains the existing route-based choice and caches that static result. Server signal
+wiring reuses the same cache instead of maintaining a separate geometry cache.
+
+The second endpoint click persists and returns a blinking `route:build-*` action
+with `payload.preparing: true` before route search. Its server-created `dueAt` is
+the minimum two-second indication, not a preparation timeout. Preparation starts
+immediately, shares the synchronous search implementation through a generator,
+and yields to the event loop in short batches without holding the session mutation
+lock. Completion compares fresh station/topology/occupation inputs under that lock;
+changed inputs restart preparation while the pending endpoints keep blinking.
+Only a matching preparation can apply switch alignment, reservations, lineblocks
+and signals. Fast preparation waits until `dueAt`; slow preparation completes as
+soon as it is ready, without an additional two-second delay. Reset/deleted actions
+cannot be restored by a late result. Server startup and station loading resume
+persisted route actions, including legacy actions with already prepared paths.
+Terminal outcomes remain in `station_actions`; optional `lastRouteBuildFailure`
+in the station read model exposes asynchronous build errors until the next route
+interaction. Existing endpoint previews retire on HTTP or socket confirmation;
+late HTTP failures cannot override an observed server confirmation.
+
+Route command services return their persisted snapshot directly; emergency
+completion rereads its separate action result. Dependent clicks reuse the request's
+authenticated profile and recheck the live claim after waiting, without repeating
+Appwrite identity/profile requests. Session mutation locks and route task deduplication
+are shared through process globals between the custom server and Next route bundles.
 Set server `JOP_RUNTIME_DEBUG=true` to enable detailed station and route diagnostics;
 the default skips diagnostic station cloning and lazy log formatting.
+
+Verification: run the station, route-preparation and UI response regression tests, plus
+`node --env-file=.env.local --import tsx scripts/verify-route-preparation.ts`.
+The latter uses isolated Mongo fixtures and removes them after checking delayed
+preparation, the minimum blink duration, duplicate clicks, stale occupancy, reset
+and startup recovery.
+
+`node --import tsx scripts/benchmark-route-search.ts` compares fresh indices, cold
+preparation and warm caches on 100/500/1000-track fixtures. Add `--env-file=.env.local`
+before `--import` and `--mongo` after the script to include up to three saved station
+layouts; this benchmark is read-only and neutralizes operational state in local copies.
+Reported timings cover lookup only, excluding HTTP, persistence and the blink interval.
 
 ### Session activity timeline
 

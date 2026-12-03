@@ -285,6 +285,7 @@ export type StationDocument = {
     connections: Record<string, string>;
   };
   runtime: {
+    lastRouteBuildFailure?: { actionId: string; message: string };
     approachBellTokens?: Record<string, string>;
     physicalTrainLabels?: PhysicalTrainLabels;
     pendingActions: Record<string, PendingAction>;
@@ -524,7 +525,7 @@ export const pendingActionSchema = z.object({
 export const stationLayoutSchema = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
-  map: z.array(z.array(z.string())),
+  map: z.array(z.array(z.templateLiteral([z.string(), '.', z.number()]))),
   pieces: z.record(z.string(), z.any()),
   connections: z.record(z.string(), z.string()),
 });
@@ -546,6 +547,7 @@ export const stationDocumentSchema = z.object({
   revision: z.number().int().nonnegative(),
   layout: stationLayoutSchema,
   runtime: z.object({
+    lastRouteBuildFailure: z.object({ actionId: z.string(), message: z.string() }).optional(),
     approachBellTokens: z.record(z.string(), z.string()).default({}),
     physicalTrainLabels: z.record(z.string(), z.object({ text: z.string() })).default({}),
     pendingActions: z.record(z.string(), pendingActionSchema),

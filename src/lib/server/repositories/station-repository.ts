@@ -1,4 +1,5 @@
 import type { PhysicalTrainLabels } from '@/lib/station/physical-trains';
+import { invalidateRuntimeRouteGeometry } from '@/lib/station/route-geometry';
 import type { Collection } from 'mongodb';
 import { recordSessionActivity } from '../session-activity';
 
@@ -58,6 +59,22 @@ export const stationRepository = {
   async listBySessionId(sessionId: string) {
     const collection = await getCollection();
     return collection.find({ sessionId }).sort({ stationId: 1 }).toArray();
+  },
+
+  async listWithPendingActions(sessionId?: string) {
+    return (await getCollection())
+      .find<
+        Pick<StationDocument, 'sessionId' | 'stationId'> & {
+          runtime: Pick<StationDocument['runtime'], 'pendingActions'>;
+        }
+      >(
+        {
+          ...(sessionId ? { sessionId } : {}),
+          'runtime.pendingActions': { $exists: true, $ne: {} },
+        },
+        { projection: { _id: 0, sessionId: 1, stationId: 1, 'runtime.pendingActions': 1 } },
+      )
+      .toArray();
   },
 
   async listSessionStationIds(sessionIds: string[]) {
@@ -186,6 +203,7 @@ export const stationRepository = {
   async removeBySessionAndStationId(sessionId: string, stationId: string) {
     const collection = await getCollection();
     await collection.deleteOne({ sessionId, stationId });
+    invalidateRuntimeRouteGeometry(sessionId, stationId);
     globalThis.__jopStationCatalogues?.delete(sessionId);
   },
 };

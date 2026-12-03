@@ -15,6 +15,7 @@
     "desktop:dev": "npm run tauri --workspace @jop/spa -- dev",
     "desktop:build": "npm run tauri --workspace @jop/spa -- build",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "dis:setup": "node --env-file=.env.local --import tsx scripts/init-appwrite.ts",

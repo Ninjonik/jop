@@ -41,6 +41,7 @@ async function handlePOST(request: Request, { params }: StationRouteInteractRout
         parsedSessionId,
         parsedStationId,
         command.payload.expectedSelectionId,
+        command.commandId,
       );
       if (profile) await requireStationClaim(parsedSessionId, parsedStationId, profile);
     }

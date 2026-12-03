@@ -9,6 +9,7 @@ import { stationActionLogRepository } from '../src/lib/server/repositories/stati
 import { stationRepository } from '../src/lib/server/repositories/station-repository';
 import { flushSessionActivity, recordSessionActivity } from '../src/lib/server/session-activity';
 import { withSessionActivity } from '../src/lib/server/session-activity-http';
+import type { SessionDocument } from '../src/lib/station/domain';
 import { sessionDocumentSchema, stationDocumentSchema } from '../src/lib/station/domain';
 import { createInitialStationLayout, placePieceAt } from '../src/lib/station/layout';
 
@@ -18,7 +19,7 @@ async function main() {
   const sessionId = `activity-qa-${randomUUID()}`;
   const now = new Date().toISOString();
   try {
-    await db.collection('sessions').insertOne(
+    await db.collection<SessionDocument>('sessions').insertOne(
       sessionDocumentSchema.parse({
         _id: sessionId,
         status: 'active',

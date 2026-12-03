@@ -1,3 +1,4 @@
+import type { TimetableInput } from '../src/lib/dis/timetable';
 /** Uses a disposable Appwrite database and a unique Mongo universe/session namespace. */
 import { Client, Databases } from 'node-appwrite';
 import assert from 'node:assert/strict';
@@ -91,7 +92,7 @@ async function main() {
         { station: 'A', arrival: '08:00', departure: '08:00', track: '1' },
         { station: 'B', arrival: '08:10', departure: '08:10', track: '1' },
       ],
-    };
+    } satisfies TimetableInput;
     const legacy = await db.createDocument({
       databaseId: fixture,
       collectionId: 'timetables_gvd',
@@ -284,14 +285,12 @@ async function main() {
       trainingStage: 'certified' as const,
       strikes: 0,
     };
-    await mongo
-      .collection('session_station_claims')
-      .insertOne({
-        sessionId,
-        stationId: 'A',
-        userId: profile.userId,
-        expiresAt: Date.now() + 60000,
-      });
+    await mongo.collection('session_station_claims').insertOne({
+      sessionId,
+      stationId: 'A',
+      userId: profile.userId,
+      expiresAt: Date.now() + 60000,
+    });
     const [entry] = await projectDiary(
       [
         {

@@ -4,6 +4,7 @@ import { stateGroups, tiles } from '../src/app/data/tiles';
 import { getMongoClient, getMongoDb } from '../src/lib/server/mongo';
 import { stationService } from '../src/lib/server/services/station-service';
 import { flushSessionActivity } from '../src/lib/server/session-activity';
+import type { SessionDocument, StationDocument } from '../src/lib/station/domain';
 import { sessionDocumentSchema, stationDocumentSchema } from '../src/lib/station/domain';
 import { createInitialStationLayout, placePieceAt } from '../src/lib/station/layout';
 import { buildRouteFromSelection } from '../src/lib/station/routes';
@@ -14,7 +15,7 @@ async function main() {
   const now = new Date().toISOString();
   let timersUntil = Date.now();
   try {
-    await db.collection('sessions').insertOne(
+    await db.collection<SessionDocument>('sessions').insertOne(
       sessionDocumentSchema.parse({
         _id: sessionId,
         status: 'active',
@@ -76,7 +77,7 @@ async function main() {
         passedSignalPieceIds: [],
         createdAt: now,
       };
-      await db.collection('stations').insertOne(station);
+      await db.collection<StationDocument>('stations').insertOne(station);
       const command = () => ({
         commandId: randomUUID(),
         sessionId,

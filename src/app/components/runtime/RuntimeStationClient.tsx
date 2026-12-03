@@ -216,12 +216,18 @@ export default function RuntimeStationClient({
 
   const approachBell = <ApproachBell station={station} enabled={approachEnabled && !readOnly} />;
   const routeStatus = station ? getRouteStatus(station, t) : null;
-  const message = error ? t(error) : loading ? t('Loading station snapshot...') : routeStatus;
+  const routeBuildError = station?.runtime.lastRouteBuildFailure?.message;
+  const currentError = error ?? routeBuildError;
+  const message = currentError
+    ? t(currentError)
+    : loading
+      ? t('Loading station snapshot...')
+      : routeStatus;
   useEffect(() => {
     if (!active || !setFeedback) return;
-    setFeedback(message ? { message, error: Boolean(error) } : null);
+    setFeedback(message ? { message, error: Boolean(currentError) } : null);
     return () => setFeedback(null);
-  }, [active, setFeedback, message, error]);
+  }, [active, setFeedback, message, currentError]);
 
   return (
     <div

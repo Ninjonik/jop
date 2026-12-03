@@ -1,4 +1,5 @@
 import type { SessionDocument } from '@/lib/station/domain';
+import { invalidateRuntimeRouteGeometry } from '@/lib/station/route-geometry';
 import type { Filter } from 'mongodb';
 import { getMongoClient, getMongoDb } from '../mongo';
 import {
@@ -89,6 +90,7 @@ export async function pruneExpiredRobloxSessions(now = Date.now(), onlySessionId
         }
       });
     });
+    invalidateRuntimeRouteGeometry(candidate._id);
     globalThis.__jopStationCatalogues?.delete(candidate._id);
     globalThis.__jopSessionTimetableCache?.delete(candidate._id);
   }

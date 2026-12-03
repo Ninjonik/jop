@@ -1,5 +1,6 @@
 import type { StationDocument } from './domain';
 import type { StationLayout } from './layout';
+import { staticRouteGeometry } from './route-geometry';
 
 export type SwitchControlSlot = 'main' | 'upper' | 'lower';
 export type SwitchMotorPosition = 'left' | 'right';
@@ -88,9 +89,14 @@ export function getConnectedSwitchControl(
     return null;
   }
 
-  const linkedEndpoint =
-    layout.connections[buttonPieceId] ??
-    Object.entries(layout.connections).find(([, target]) => target === buttonPieceId)?.[0];
+  const reverseConnections = staticRouteGeometry(layout, 'switch-reverse-connections', () => {
+    const reverse = new Map<string, string>();
+    for (const [source, target] of Object.entries(layout.connections)) {
+      if (!reverse.has(target)) reverse.set(target, source);
+    }
+    return reverse;
+  });
+  const linkedEndpoint = layout.connections[buttonPieceId] ?? reverseConnections.get(buttonPieceId);
   if (!linkedEndpoint) {
     return null;
   }
@@ -111,13 +117,20 @@ export function getConnectedSwitchControl(
 export function getConnectedSwitchControls(
   layout: StationLayout,
   switchPieceId: string,
-): ConnectedSwitchControl[] {
-  return Object.entries(layout.pieces)
-    .filter(([, piece]) => piece.type === 'switchButton')
-    .flatMap(([buttonPieceId]) => {
-      const control = getConnectedSwitchControl(layout, buttonPieceId);
-      return control?.switchPieceId === switchPieceId ? [control] : [];
-    });
+): readonly ConnectedSwitchControl[] {
+  const controlsBySwitch = staticRouteGeometry(layout, 'controls-by-switch', () => {
+    const controls = new Map<string, ConnectedSwitchControl[]>();
+    for (const [buttonId, piece] of Object.entries(layout.pieces)) {
+      if (piece.type !== 'switchButton') continue;
+      const control = getConnectedSwitchControl(layout, buttonId);
+      if (!control) continue;
+      const linked = controls.get(control.switchPieceId) ?? [];
+      linked.push(control);
+      controls.set(control.switchPieceId, linked);
+    }
+    return controls;
+  });
+  return controlsBySwitch.get(switchPieceId) ?? [];
 }
 
 export function getRequiredSwitchMotorPositions(
@@ -155,7 +168,8 @@ export function getRequiredSwitchMotorPositions(
 
 export function getDefaultSwitchMotorPositions(pieceType: string): SwitchMotorPositions {
   const normalized = normalizeSwitchType(pieceType);
-  if (normalized === 'singleSwitch' || normalized === 'singleExtendedSwitch') return { main: 'left' };
+  if (normalized === 'singleSwitch' || normalized === 'singleExtendedSwitch')
+    return { main: 'left' };
   if (normalized === 'extendedSwitch') {
     return { lower: 'left', upper: 'right' };
   }

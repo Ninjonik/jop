@@ -9,9 +9,14 @@ import { stationService } from '../src/lib/server/services/station-service';
 import {
   sessionDocumentSchema,
   stationDocumentSchema,
+  type SessionDocument,
   type StationDocument,
 } from '../src/lib/station/domain';
-import { createInitialStationLayout, placePieceAt } from '../src/lib/station/layout';
+import {
+  createInitialStationLayout,
+  expandStationLayout,
+  placePieceAt,
+} from '../src/lib/station/layout';
 
 async function main() {
   const db = await getMongoDb();
@@ -41,11 +46,11 @@ async function main() {
           },
           createdAt: now,
           updatedAt: now,
-        }),
+        }) as StationDocument,
       };
     });
     const [a, b] = endpoints;
-    await db.collection('sessions').insertOne(
+    await db.collection<SessionDocument>('sessions').insertOne(
       sessionDocumentSchema.parse({
         _id: sessionId,
         status: 'active',
@@ -70,9 +75,13 @@ async function main() {
     await db
       .collection<StationDocument>('stations')
       .insertMany(endpoints.map((endpoint) => endpoint.station));
-    const layout = structuredClone(a.station.layout);
-    layout.width += 1;
-    layout.map.forEach((row) => row.push(null));
+    const layout = expandStationLayout(
+      structuredClone(a.station.layout),
+      'right',
+      1,
+      tiles,
+      stateGroups,
+    );
     a.station.layout.pieces[a.pieceId].state.groups.lineblock.state = 'receivingFree';
     b.station.layout.pieces[b.pieceId].state.groups.lineblock.state = 'sendingFree';
     await db.collection<StationDocument>('stations').replaceOne({ _id: a.station._id }, a.station);

@@ -8,21 +8,24 @@ import { useTranslation } from '@/lib/i18n/client';
 
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import TileSvg from '@/app/components/tiles/TileSvg';
 import { boardColors } from '@/app/data/_tiles/shared-styles';
 import { stateGroups, tiles } from '@/app/data/tiles';
 import type { LineblockActionType, StationDocument, SwitchPosition } from '@/lib/station/domain';
 import {
-  getPieceAnchor,
   getRenderablePieces,
   isAhLineblockPieceType,
   isLineblockPieceType,
   parseCellRef,
 } from '@/lib/station/layout';
-import { getButtonVisualState } from '@/lib/station/route-button-state';
-import { buildRouteFromSelection } from '@/lib/station/routes';
+import {
+  getButtonVisualState,
+  hasRouteCommandConfirmation,
+} from '@/lib/station/route-button-state';
+import { getPieceAnchor, indexRouteGeometry } from '@/lib/station/route-geometry';
+import { getPremainEntrySignal } from '@/lib/station/routes';
 import {
   getConnectedSwitchControl,
   getDefaultSwitchMotorPositions,
@@ -77,41 +80,26 @@ function getDepartureSignalPieceIdForButton(
 }
 
 function getEntrySignalPieceIdForPremain(station: StationDocument, premainSignalPieceId: string) {
-  const departureButtonPieceIds = Object.entries(station.layout.pieces)
-    .filter(([, piece]) => piece.type === 'departureButton')
-    .map(([pieceId]) => pieceId);
-
-  for (const departureButtonPieceId of departureButtonPieceIds) {
-    try {
-      const route = buildRouteFromSelection(
-        station,
-        premainSignalPieceId,
-        departureButtonPieceId,
-        tiles,
-        'normal',
-        false,
-      );
-      const entrySignalPieceId = route.signalPieceIds.find((pieceId) => {
-        const type = station.layout.pieces[pieceId]?.type;
-        return type === 'entrySignal' || type === 'entrySignalNoOcp';
-      });
-      if (entrySignalPieceId) {
-        return entrySignalPieceId;
-      }
-    } catch {
-      continue;
-    }
-  }
-
-  return null;
+  return getPremainEntrySignal(station, premainSignalPieceId, tiles);
 }
 
 export default function StationRuntimeBoard({
-  station,
+  station: sourceStation,
   onErrorChange,
   onLineblockSnapshots,
   onStationSnapshot,
 }: StationRuntimeBoardProps) {
+  const station = useMemo(
+    () => ({
+      ...sourceStation,
+      layout: indexRouteGeometry(
+        sourceStation.layout,
+        JSON.stringify([sourceStation.sessionId, sourceStation.stationId]),
+        tiles,
+      ),
+    }),
+    [sourceStation],
+  );
   const t = useTranslation();
   const renderablePieces = getRenderablePieces(station.layout);
   const layout = station.layout;
@@ -138,17 +126,56 @@ export default function StationRuntimeBoard({
     sourcePieceId: string;
     control: 'normal' | 'shunt';
     targetSubmitted: boolean;
+    targetCommandId?: string;
   } | null>(null);
+  const pendingRouteCommand = useRef<string | null>(null);
+  const acceptedRouteCommands = useRef(new Set<string>());
   useEffect(() => {
     const pending = routeRequestInFlight.current;
-    if (
-      pending &&
-      !pending.targetSubmitted &&
-      station.runtime.routeSelection?.commandId === pending.id
-    ) {
+    if (pending && hasRouteCommandConfirmation(station, pending.targetCommandId ?? pending.id)) {
+      // A confirmed dependent endpoint also confirms its originating selection.
+      acceptedRouteCommands.current.add(pending.id);
+      if (pending.targetCommandId) acceptedRouteCommands.current.add(pending.targetCommandId);
       routeRequestInFlight.current = null;
     }
-  }, [station.runtime.routeSelection]);
+  }, [station]);
+  const [previewSnapshot, setPreviewSnapshot] = useState(station);
+  if (previewSnapshot !== station) {
+    setPreviewSnapshot(station);
+    if (
+      pendingActionKey &&
+      Object.entries(optimisticRoutes).some(
+        ([pieceId, preview]) =>
+          pendingActionKey.startsWith(`${pieceId}:route:`) &&
+          hasRouteCommandConfirmation(station, preview.commandId),
+      )
+    ) {
+      setPendingActionKey(null);
+    }
+    // Socket confirmation owns the presentation even if the HTTP response is delayed or lost.
+    setOptimisticRoutes((current) => {
+      if (
+        previewSnapshot.sessionId !== station.sessionId ||
+        previewSnapshot.stationId !== station.stationId
+      )
+        return {};
+      const entries = Object.entries(current).filter(
+        ([, preview]) => !hasRouteCommandConfirmation(station, preview.commandId),
+      );
+      return entries.length === Object.keys(current).length ? current : Object.fromEntries(entries);
+    });
+  }
+  useEffect(() => {
+    const confirmedIds = [
+      station.runtime.routeSelection?.commandId,
+      ...Object.keys(station.runtime.pendingActions),
+      ...Object.keys(station.runtime.activeTrainRoutes),
+      station.runtime.lastRouteBuildFailure?.actionId,
+    ];
+    for (const id of confirmedIds) if (id) acceptedRouteCommands.current.add(id);
+    while (acceptedRouteCommands.current.size > 128)
+      acceptedRouteCommands.current.delete(acceptedRouteCommands.current.values().next().value!);
+  }, [station]);
   const partialCancelClick = useRef<{ pieceId: string; routeId: string; at: number } | null>(null);
   const [heldInspectionButtonId, setHeldInspectionButtonId] = useState<string | null>(null);
   const [hoveredTrainPieceId, setHoveredTrainPieceId] = useState<string | null>(null);
@@ -276,6 +303,7 @@ export default function StationRuntimeBoard({
       };
     } else if (pending) {
       pending.targetSubmitted = true;
+      pending.targetCommandId = commandId;
     }
     const selection = station.runtime.routeSelection;
     const sourcePieceId = pending?.sourcePieceId ?? selection?.sourcePieceId;
@@ -303,6 +331,7 @@ export default function StationRuntimeBoard({
       });
     }
     try {
+      pendingRouteCommand.current = commandId;
       setPendingActionKey(`${pieceId}:route:${button}`);
       onErrorChange(null);
 
@@ -363,6 +392,7 @@ export default function StationRuntimeBoard({
         );
       }
     } catch (submitError) {
+      if (acceptedRouteCommands.current.has(commandId)) return;
       setOptimisticRoutes((current) =>
         Object.fromEntries(
           Object.entries(current).filter(([, preview]) => preview.commandId !== commandId),
@@ -375,7 +405,10 @@ export default function StationRuntimeBoard({
       );
     } finally {
       if (pending && routeRequestInFlight.current === pending) routeRequestInFlight.current = null;
-      setPendingActionKey(null);
+      if (pendingRouteCommand.current === commandId) {
+        pendingRouteCommand.current = null;
+        setPendingActionKey(null);
+      }
     }
   }
 
@@ -837,16 +870,16 @@ export default function StationRuntimeBoard({
               ? getDepartureSignalPieceIdForButton(station, pieceId)
               : null;
           const hasServerPendingAction = Object.values(station.runtime.pendingActions).some(
-            (action) => action.payload.pieceId === pieceId,
+            (action) =>
+              action.payload.pieceId === pieceId ||
+              (action.type.startsWith('route:build-') &&
+                [action.payload.sourcePieceId, action.payload.targetPieceId].includes(pieceId)),
           );
           const isPiecePending =
             (pendingActionKey?.startsWith(`${pieceId}:`) ?? false) || hasServerPendingAction;
           const routePreview = optimisticRoutes[pieceId];
           const previewObserved =
-            routePreview &&
-            (station.runtime.routeSelection?.commandId === routePreview.commandId ||
-              !!station.runtime.pendingActions[routePreview.commandId] ||
-              !!station.runtime.activeTrainRoutes[routePreview.commandId]);
+            routePreview && hasRouteCommandConfirmation(station, routePreview.commandId);
           const showRoutePreview =
             routePreview &&
             !previewObserved &&

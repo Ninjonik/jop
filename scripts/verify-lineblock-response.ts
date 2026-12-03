@@ -1,3 +1,5 @@
+import type { RuntimeInvalidation } from '../src/lib/server/roblox/runtime-interpreter';
+import type { SessionDocument } from '../src/lib/station/domain';
 /** Verify dispatcher responses do not wait for downstream interpreter work. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -26,20 +28,24 @@ async function main() {
   const allNotificationsStarted = new Promise<void>((resolve) => {
     notificationsStarted = resolve;
   });
-  const notification = mock.method(mockRuntimeInterpreter, 'sessionChanged', async (event) => {
-    if (event.sessionId === sessionId) {
-      // Read Mongo during publication to prove both endpoints were written first.
-      const stations = await db
-        .collection<StationDocument>('stations')
-        .find({ sessionId })
-        .toArray();
-      assert.equal(stations.length, 2);
-      assert.ok(stations.every((station) => station.revision > 0));
-      notificationCount++;
-      if (notificationCount === 2) notificationsStarted();
-      await notificationGate;
-    }
-  });
+  const notification = mock.method(
+    mockRuntimeInterpreter,
+    'sessionChanged',
+    async (event: RuntimeInvalidation) => {
+      if (event.sessionId === sessionId) {
+        // Read Mongo during publication to prove both endpoints were written first.
+        const stations = await db
+          .collection<StationDocument>('stations')
+          .find({ sessionId })
+          .toArray();
+        assert.equal(stations.length, 2);
+        assert.ok(stations.every((station) => station.revision > 0));
+        notificationCount++;
+        if (notificationCount === 2) notificationsStarted();
+        await notificationGate;
+      }
+    },
+  );
   try {
     const endpoints = ['a', 'b'].map((stationId) => {
       const layout = createInitialStationLayout(4, 3, tiles, stateGroups);
@@ -67,7 +73,7 @@ async function main() {
       };
     });
     const [a, b] = endpoints;
-    await db.collection('sessions').insertOne(
+    await db.collection<SessionDocument>('sessions').insertOne(
       sessionDocumentSchema.parse({
         _id: sessionId,
         status: 'active',

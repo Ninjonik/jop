@@ -337,3 +337,151 @@ test('subsequent shunting route starting from btn2 can be built while route 1 te
   assert.ok(route2.reservedOccupations.some((occ) => occ.pieceId === trk2));
   assert.ok(!route2.reservedOccupations.some((occ) => occ.pieceId === btn3));
 });
+
+test('incremental and cached search preserve the ordered route and check fresh occupancy', async () => {
+  const { searchRouteFromSelection } = await import('../routes');
+  const station = createTestStation();
+  station.layout = createInitialStationLayout(104, 1, tiles, stateGroups);
+  const source = placePieceAt(station.layout, 'departureButton', 0, 0, tiles, stateGroups)!;
+  const signal = placePieceAt(station.layout, 'departureSignal', 1, 0, tiles, stateGroups)!;
+  station.layout.pieces[signal].rotation = 180;
+  const trackIds: string[] = [];
+  for (let x = 2; x < 102; x++)
+    trackIds.push(placePieceAt(station.layout, 'track', x, 0, tiles, stateGroups)!);
+  placePieceAt(station.layout, 'premainSignal', 102, 0, tiles, stateGroups);
+  const target = placePieceAt(station.layout, 'shuntButton', 103, 0, tiles, stateGroups)!;
+  const expected = buildRouteFromSelection(station, source, target, tiles);
+  for (let pass = 0; pass < 2; pass++) {
+    const search = searchRouteFromSelection(
+      structuredClone(station),
+      source,
+      target,
+      tiles,
+      'normal',
+      true,
+      'normal',
+      true,
+    );
+    let yields = 0;
+    let step = search.next();
+    while (!step.done) {
+      yields++;
+      step = search.next();
+    }
+    assert.ok(yields >= 3, 'a long search provides event-loop yield points');
+    assert.deepEqual(step.value, expected);
+  }
+  station.layout.pieces[trackIds[50]].state.groups.occupation = {
+    state: 'occupied',
+    variant: 'normal',
+  };
+  assert.throws(
+    () => buildRouteFromSelection(station, source, target, tiles, 'normal', true, 'normal', true),
+    /No valid route/,
+  );
+});
+
+test('cached endpoint candidate falls back around occupation and fixed switches, then restores the preferred route', () => {
+  const station = createTestStation();
+  station.sessionId = 'candidate-fallback';
+  station.layout = createInitialStationLayout(10, 7, tiles, stateGroups);
+  const put = (type: string, x: number, y: number) => placePieceAt(station.layout, type, x, y, tiles, stateGroups)!;
+  const source = put('departureButton', 0, 1);
+  station.layout.pieces[put('departureSignal', 1, 1)].rotation = 180;
+  const split = put('singleSwitch', 2, 0);
+  const upper = put('track', 3, 0);
+  const lower = put('track', 3, 1);
+  station.layout.pieces[put('singleSwitch', 4, 0)].rotation = 180;
+  const premain = put('premainSignal', 5, 0);
+  const target = put('shuntButton', 6, 0);
+  const button = put('switchButton', 0, 3);
+  station.layout.connections[button] = `${split}:main`;
+  const lineblock = put('lineblock', 2, 3);
+  station.runtime.premainSignalStates[premain] = { linkedLineblockPieceId: lineblock, canBuildPath: true };
+  station.layout.pieces[lineblock].state.groups.lineblock.state = 'sendingFree';
+  const search = (cache: boolean) => buildRouteFromSelection(station, source, target, tiles, 'normal', true, 'normal', cache);
+  const preferred = search(false);
+  assert.deepEqual(search(true), preferred);
+  const preferredTrack = preferred.path.some((step) => step.pieceId === lower) ? lower : upper;
+  const alternativeTrack = preferredTrack === lower ? upper : lower;
+  station.layout.pieces[preferredTrack].state.groups.occupation = { state: 'occupied', variant: 'normal' };
+  const alternative = search(false);
+  assert.ok(alternative.path.some((step) => step.pieceId === alternativeTrack));
+  assert.deepEqual(search(true), alternative);
+  station.layout.pieces[preferredTrack].state.groups.occupation = { state: 'default', variant: 'normal' };
+  assert.deepEqual(search(true), preferred, 'a previous alternative must not replace the static preferred route');
+  for (const state of ['rightSet', 'leftSet', 'rightSetting', 'default']) {
+    station.layout.pieces[button].state.groups.switch.state = state;
+    if (state === 'rightSetting') {
+      assert.throws(() => search(false), /No valid route/);
+      assert.throws(() => search(true), /No valid route/);
+    } else assert.deepEqual(search(true), search(false), `fresh fixed handle state ${state}`);
+  }
+  station.layout.pieces[lineblock].state.groups.lineblock.state = 'sending';
+  assert.throws(() => search(true), /lineblock does not currently allow/);
+  station.layout.pieces[lineblock].state.groups.lineblock.state = 'sendingFree';
+  assert.deepEqual(search(true), preferred);
+  const result = search(true);
+  result.debugSteps[0].cells.push('corrupted');
+  result.debugSteps[0].entry = 'corrupted';
+  result.reservedOccupations[0].state = 'occupied';
+  result.path[0].pieceId = 'corrupted';
+  result.signalPieceIds.length = 0;
+  assert.deepEqual(search(true), preferred, 'returned records never mutate static cache entries');
+  station.layout.pieces[split].mirrored = true;
+  try { const expected = search(false); assert.deepEqual(search(true), expected); }
+  catch (error) { assert.throws(() => search(true), { message: (error as Error).message }); }
+});
+
+test('cached structural errors preserve live validation ordering and recover after layout repair', () => {
+  const station = createTestStation();
+  station.sessionId = 'cache-error-ordering';
+  station.layout = createInitialStationLayout(8, 3, tiles, stateGroups);
+  const put = (type: string, x: number) => placePieceAt(station.layout, type, x, 1, tiles, stateGroups)!;
+  const source = put('premainSignal', 0);
+  station.layout.pieces[source].rotation = 180;
+  const entrance = put('entrySignal', 1);
+  put('departureSignal', 2);
+  const target = put('departureButton', 3);
+  put('shuntButton', 4);
+  const search = (cache: boolean) => buildRouteFromSelection(station, source, target, tiles, 'normal', true, 'normal', cache);
+  assert.throws(() => search(true), /must not pass a shunt control/);
+  station.layout.pieces[entrance].state.groups.occupation = { state: 'occupied', variant: 'normal' };
+  assert.throws(() => search(false), /No valid route/);
+  assert.throws(() => search(true), /No valid route/, 'cached geometry errors must not bypass earlier live blockage');
+  station.layout.pieces[entrance].state.groups.occupation = { state: 'default', variant: 'normal' };
+  assert.throws(() => search(true), /must not pass a shunt control/);
+
+  const disconnected = createTestStation();
+  disconnected.sessionId = 'cache-unreachable';
+  disconnected.layout = createInitialStationLayout(6, 1, tiles, stateGroups);
+  const start = placePieceAt(disconnected.layout, 'departureButton', 0, 0, tiles, stateGroups)!;
+  disconnected.layout.pieces[placePieceAt(disconnected.layout, 'departureSignal', 1, 0, tiles, stateGroups)!].rotation = 180;
+  placePieceAt(disconnected.layout, 'premainSignal', 3, 0, tiles, stateGroups);
+  const end = placePieceAt(disconnected.layout, 'shuntButton', 4, 0, tiles, stateGroups)!;
+  for (let i=0; i<2; i++) assert.throws(() => buildRouteFromSelection(disconnected, start, end, tiles, 'normal', true, 'normal', true), /No valid route/);
+  placePieceAt(disconnected.layout, 'track', 2, 0, tiles, stateGroups);
+  assert.deepEqual(buildRouteFromSelection(disconnected, start, end, tiles, 'normal', true, 'normal', true), buildRouteFromSelection(disconnected, start, end, tiles));
+});
+
+test('cached shunt-tail geometry filters current occupations without retaining stale reservations', () => {
+  const station = createTestStation();
+  station.sessionId = 'cached-shunt-tail';
+  station.layout = createInitialStationLayout(9, 3, tiles, stateGroups);
+  const put = (type: string, x: number) => placePieceAt(station.layout, type, x, 1, tiles, stateGroups)!;
+  const source = put('shuntButton', 1);
+  put('shuntSignal', 2);
+  put('track', 3);
+  const target = put('shuntButton', 4);
+  const tail = put('track', 5);
+  put('shuntSignal', 6);
+  const search = (cache: boolean) => buildRouteFromSelection(station, source, target, tiles, 'shunt', true, 'shunt', cache);
+  const free = search(false);
+  assert.deepEqual(search(true), free);
+  station.layout.pieces[tail].state.groups.occupation = { state: 'occupied', variant: 'normal' };
+  const occupiedTail = search(false);
+  assert.ok(!occupiedTail.reservedOccupations.some((occupation) => occupation.pieceId === tail));
+  assert.deepEqual(search(true), occupiedTail);
+  station.layout.pieces[tail].state.groups.occupation = { state: 'default', variant: 'normal' };
+  assert.deepEqual(search(true), free);
+});

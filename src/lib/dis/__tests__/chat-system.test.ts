@@ -10,7 +10,7 @@ import {
 import { chatSystemText } from '../chat-system';
 
 test('driver contact names prefer active trains, deduplicate and fall back after release', () => {
-  const trains = [
+  const trains: Parameters<typeof driverChatDisplayName>[1] = [
     { userId: 'driver', trainType: 'R', trainNumber: '4984', expiresAt: 2000 },
     { userId: 'driver', trainType: 'Os', trainNumber: '10', expiresAt: 2000 },
     { userId: 'driver', trainType: 'R', trainNumber: '4984', expiresAt: 2000 },

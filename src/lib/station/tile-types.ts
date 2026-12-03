@@ -43,7 +43,7 @@ export interface ComponentGroups {
 }
 
 export interface TileData {
-  component: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  component: React.ComponentType<React.SVGProps<SVGSVGElement> & { title?: string }>;
   space: Space;
   usedSpace: [number, number][];
   traversable: false | TraversableStateMap;
