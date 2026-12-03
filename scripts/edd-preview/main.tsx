@@ -13,6 +13,7 @@ import {
 import { DisClockOffsetButton } from '@/app/components/dis/DisClock';
 import { EddMessageComposer } from '@/app/components/dis/EddMessageComposer';
 import { EddTableView } from '@/app/components/dis/EddTableView';
+import { EmergencyAudio } from '@/app/components/dis/EmergencyAudio';
 import { GvdDialog } from '@/app/components/dis/GvdDialog';
 import { ModuleArrowNavigation } from '@/app/components/dis/ModuleArrowNavigation';
 import { SettingsView } from '@/app/components/dis/SettingsView';
@@ -23,15 +24,17 @@ import '@/app/globals.css';
 import { useDisAuth } from '@/lib/dis/auth-context';
 import {
   chatEndpointKey,
+  globalChatContact,
   mergeChatMessages,
   type ChatContact,
   type ChatMessage,
 } from '@/lib/dis/chat';
 import type { EddEntry, EddReply } from '@/lib/dis/edd';
+import { emptyRadioTerminal } from '@/lib/dis/radio';
 import { useEddOutbox } from '@/lib/dis/use-edd-outbox';
 import { I18nProvider, setLocale, useTranslation } from '@/lib/i18n/client';
 import type { StationDocument } from '@/lib/station/domain';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import {
@@ -263,6 +266,7 @@ function PreviewChat({
     const timer = setInterval(() => refresh((n) => n + 1), 500);
     return () => clearInterval(timer);
   }, []);
+  const terminal = useRef(emptyRadioTerminal);
   const sampleContacts: ChatContact[] = [
     {
       kind: 'station',
@@ -282,7 +286,7 @@ function PreviewChat({
       operatorName: 'R. Kováč',
     },
   ];
-  const [openTabs, setOpenTabs] = useState(sampleContacts);
+  const [openTabs, setOpenTabs] = useState([globalChatContact, ...sampleContacts]);
   const tabs = openTabs.map(
     (tab) => sampleContacts.find((contact) => contact.id === tab.id) ?? tab,
   );
@@ -292,7 +296,9 @@ function PreviewChat({
     );
     onTarget(contact.id);
   };
-  const activeContact = sampleContacts.find((c) => c.id === target) || sampleContacts[0];
+  const activeContact =
+    sampleContacts.find((c) => c.id === target) ||
+    (target === globalChatContact.id ? globalChatContact : sampleContacts[0]);
   const saved = previewChatHistory(stationId, target);
   useEffect(() => {
     for (const message of saved) onConfirm(message);
@@ -310,6 +316,14 @@ function PreviewChat({
         target={chatEndpointKey(activeContact)}
         unread={{}}
         onSelect={selectContact}
+        headerAction={
+          <EmergencyAudio
+            socket={null}
+            enabled={false}
+            terminal={terminal.current}
+            terminalRef={terminal}
+          />
+        }
       />
       <ConversationTabs
         contacts={tabs}
@@ -326,7 +340,7 @@ function PreviewChat({
         onMove={(from, to) => setOpenTabs(reorderConversationTabs(tabs, from, to))}
       />
       <ConversationHeading
-        name={contactTitle(activeContact)}
+        name={activeContact.kind === 'session' ? t('Celá relácia') : contactTitle(activeContact)}
         detail={contactEmployee(activeContact)}
       />
       <div className="session-chat-log" role="log" aria-label={t('Správy vo vybranom rozhovore')}>

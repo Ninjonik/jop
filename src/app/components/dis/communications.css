@@ -344,3 +344,25 @@
   outline: 2px solid var(--grid-row-selected-border);
   outline-offset: -2px;
 }
+
+.comms-directory-frame {
+  position: relative;
+  flex: 0 0 auto;
+}
+.comms-directory-action {
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  right: 27px;
+}
+.comms-directory-frame:has(.comms-directory-action) summary {
+  padding-right: 61px;
+}
+.comms-radiostop-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 23px;
+  padding: 1px 3px;
+}

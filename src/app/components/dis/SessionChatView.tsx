@@ -102,7 +102,10 @@ export function SessionChatView({
       .map((message) => ({ ...message, delivery: 'failed' })),
   );
   const [target, setTarget] = useState(restored.target || chatEndpointKey(globalChatContact));
-  const [tabs, setTabs] = useState<ChatContact[]>(restored.tabs || [globalChatContact]);
+  const [tabs, setTabs] = useState<ChatContact[]>(() => [
+    globalChatContact,
+    ...(restored.tabs || []).filter((contact) => contact.kind !== 'session'),
+  ]);
   const [activeCall, setActiveCall] = useState<ChatContact | null>(null);
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>(restored.drafts || {});
@@ -493,12 +496,6 @@ export function SessionChatView({
         </span>
         <RadioTerminalControls terminal={terminal} connected={connected} />
       </div>
-      <EmergencyAudio
-        socket={voiceSocket}
-        enabled={terminal.isOwner}
-        terminal={terminal.state}
-        terminalRef={terminal.current}
-      />
       {activeCall && (!expanded || chatEndpointKey(activeCall) !== target) && (
         <button
           type="button"
@@ -517,6 +514,14 @@ export function SessionChatView({
             target={target}
             unread={unread}
             onSelect={openConversation}
+            headerAction={
+              <EmergencyAudio
+                socket={voiceSocket}
+                enabled={terminal.isOwner && connected}
+                terminal={terminal.state}
+                terminalRef={terminal.current}
+              />
+            }
           />
           <div className="session-chat-toolbar">
             {!connected && (

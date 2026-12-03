@@ -7,6 +7,7 @@ import type { ChatClientEvents, ChatServerEvents } from '@/lib/dis/chat';
 import type { RadioTerminalState } from '@/lib/dis/radio';
 import { useTranslation } from '@/lib/i18n/client';
 import { voiceReconnectPolicy } from '@/lib/reconnect';
+import * as Dialog from '@radix-ui/react-dialog';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Socket } from 'socket.io-client';
@@ -168,75 +169,106 @@ export function EmergencyAudio({
     };
   }, []);
   return (
-    <div
-      className="radiostop-controls border-b border-[var(--aero-panel-border)] px-2 py-1"
-      aria-live="polite"
-    >
+    <>
       <div ref={audio} />
-      {outgoing ? (
-        <button
-          className="aero-btn"
-          disabled={!enabled}
-          onClick={() => socket?.emit('radio:emergency-stop')}
-        >
-          <AeroIcon name="close" /> {t('Ukončiť tiesňové vysielanie')}
-        </button>
-      ) : (
-        <div className="radiostop-actions">
+      <Dialog.Root>
+        <Dialog.Trigger asChild>
           <button
-            className="aero-btn"
-            disabled={!enabled}
-            onClick={() => socket?.emit('radio:emergency-start', 'session')}
+            type="button"
+            className="aero-btn comms-radiostop-trigger"
+            aria-label="RADIOSTOP"
+            title="RADIOSTOP"
           >
-            <AeroIcon name="warning" /> {t('RADIOSTOP: celá relácia')}
+            <AeroIcon name="warning" />
+            {terminal.emergencies.length > 0 && (
+              <span className="comms-unread">{terminal.emergencies.length}</span>
+            )}
           </button>
-          <button
-            className="aero-btn"
-            disabled={!enabled}
-            onClick={() => socket?.emit('radio:emergency-start', 'station')}
+        </Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Overlay className="dis-dialog-overlay" />
+          <Dialog.Content
+            className="dis-train-dialog !w-[min(440px,95vw)]"
+            aria-describedby={undefined}
           >
-            <AeroIcon name="warning" /> {t('RADIOSTOP: miestna oblasť')}
-          </button>
-        </div>
-      )}
-      {terminal.emergencies.map((call) => (
-        <div key={call.id} className="flex flex-wrap items-center gap-2 font-semibold">
-          {call.outgoing
-            ? tracks[call.id]
-              ? t('Vysielate')
-              : t('Pripájam…')
-            : t('Príjem tiesňového vysielania')}
-          : {call.origin.name} · {call.scope === 'session' ? t('Celá relácia') : t('Stanica')}
-          <VoiceLevelMeter
-            key={tracks[call.id]?.id || call.id}
-            label={t(call.outgoing ? 'Mikrofón' : 'Príjem')}
-            track={tracks[call.id] ?? null}
-          />
-          {!call.outgoing && (
-            <ChannelVolume
-              value={volumes[call.id] ?? 1}
-              onChange={(value) => {
-                volumeRef.current[call.id] = value;
-                setVolumes({ ...volumeRef.current });
-                window.dispatchEvent(new Event('dis-audio-settings'));
-              }}
-            />
-          )}
-        </div>
-      ))}
-      {blocked && (
-        <button
-          className="aero-btn"
-          onClick={() => {
-            void Promise.all([...rooms.current.values()].map(({ voice }) => voice.startAudio()))
-              .then(() => setBlocked(false))
-              .catch(() => setNotice('Povoľte prehrávanie zvuku v prehliadači.'));
-          }}
-        >
-          {t('Povoliť zvuk')}
-        </button>
-      )}
+            <Dialog.Title className="authoring-caption">
+              <AeroIcon name="warning" /> RADIOSTOP
+              <Dialog.Close className="aero-btn ml-auto" aria-label={t('Zavrieť')}>
+                <AeroIcon name="close" />
+              </Dialog.Close>
+            </Dialog.Title>
+            <div className="radiostop-controls px-3 py-3" aria-live="polite">
+              {outgoing ? (
+                <button
+                  className="aero-btn"
+                  disabled={!enabled}
+                  onClick={() => socket?.emit('radio:emergency-stop')}
+                >
+                  <AeroIcon name="close" /> {t('Ukončiť tiesňové vysielanie')}
+                </button>
+              ) : (
+                <div className="radiostop-actions">
+                  <button
+                    className="aero-btn"
+                    disabled={!enabled}
+                    onClick={() => socket?.emit('radio:emergency-start', 'session')}
+                  >
+                    <AeroIcon name="warning" /> {t('RADIOSTOP: celá relácia')}
+                  </button>
+                  <button
+                    className="aero-btn"
+                    disabled={!enabled}
+                    onClick={() => socket?.emit('radio:emergency-start', 'station')}
+                  >
+                    <AeroIcon name="warning" /> {t('RADIOSTOP: miestna oblasť')}
+                  </button>
+                </div>
+              )}
+              {terminal.emergencies.map((call) => (
+                <div key={call.id} className="flex flex-wrap items-center gap-2 font-semibold">
+                  {call.outgoing
+                    ? tracks[call.id]
+                      ? t('Vysielate')
+                      : t('Pripájam…')
+                    : t('Príjem tiesňového vysielania')}
+                  : {call.origin.name} ·{' '}
+                  {call.scope === 'session' ? t('Celá relácia') : t('Stanica')}
+                  <VoiceLevelMeter
+                    key={tracks[call.id]?.id || call.id}
+                    label={t(call.outgoing ? 'Mikrofón' : 'Príjem')}
+                    track={tracks[call.id] ?? null}
+                  />
+                  {!call.outgoing && (
+                    <ChannelVolume
+                      value={volumes[call.id] ?? 1}
+                      onChange={(value) => {
+                        volumeRef.current[call.id] = value;
+                        setVolumes({ ...volumeRef.current });
+                        window.dispatchEvent(new Event('dis-audio-settings'));
+                      }}
+                    />
+                  )}
+                </div>
+              ))}
+              {blocked && (
+                <button
+                  className="aero-btn"
+                  onClick={() => {
+                    void Promise.all(
+                      [...rooms.current.values()].map(({ voice }) => voice.startAudio()),
+                    )
+                      .then(() => setBlocked(false))
+                      .catch(() => setNotice('Povoľte prehrávanie zvuku v prehliadači.'));
+                  }}
+                >
+                  {t('Povoliť zvuk')}
+                </button>
+              )}
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
       <ActionFeedback message={t(notice)} />
-    </div>
+    </>
   );
 }

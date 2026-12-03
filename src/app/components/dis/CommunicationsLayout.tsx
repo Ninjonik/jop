@@ -31,11 +31,13 @@ export function ContactDirectory({
   target,
   unread,
   onSelect,
+  headerAction,
 }: {
   contacts: ChatContact[];
   target: string;
   unread: Record<string, number>;
   onSelect: (contact: ChatContact) => void;
+  headerAction?: ReactNode;
 }) {
   const t = useTranslation();
   const [height, splitter] = useCommsHeight('contacts', 132, 1);
@@ -69,78 +71,83 @@ export function ContactDirectory({
     },
   ] as const;
   return (
-    <details
-      className="comms-directory"
-      style={{ '--comms-contacts-height': height + 'px' } as CSSProperties}
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary>
-        <AeroIcon name="staff" /> {t('Kontakty')}{' '}
-        <span>{contacts.filter((c) => c.kind !== 'session').length}</span>
-      </summary>
-      <div className="comms-directory-body">
-        <input
-          className="aero-input"
-          aria-label={t('Vyhľadať kontakt')}
-          placeholder={t('Vyhľadať kontakt')}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <div className="session-chat-contacts">
-          {groups.map((group) => {
-            const members = visible.filter(group.matches);
-            if (!members.length) return null;
-            return (
-              <section key={group.label} className="session-chat-contact-group">
-                <strong>{t(group.label)}</strong>
-                {members.map((contact) => {
-                  const key = chatEndpointKey(contact);
-                  const location = contact.location?.stationName;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      className="session-chat-contact"
-                      aria-pressed={key === target}
-                      onClick={() => {
-                        onSelect(contact);
-                        setOpen(false);
-                        setQuery('');
-                      }}
-                    >
-                      <AeroIcon name={group.icon} />
-                      <span>
-                        {contactTitle(contact)}
-                        {(location || contactEmployee(contact) || !!contact.trainsHere?.length) && (
-                          <small>
-                            {[
-                              contactEmployee(contact),
-                              location,
-                              contact.location?.trackLabel,
-                              ...(contact.trainsHere || []).map(
-                                (train) => train.trainNumber + ' · ' + train.name,
-                              ),
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </small>
-                        )}
-                      </span>
-                      {!!unread[key] && <strong className="comms-unread">{unread[key]}</strong>}
-                    </button>
-                  );
-                })}
-              </section>
-            );
-          })}
-          {!visible.some((c) => c.kind !== 'session') && (
-            <p className="session-chat-empty">{t('Žiadne kontakty')}</p>
-          )}
+    <div className="comms-directory-frame">
+      {headerAction && <div className="comms-directory-action">{headerAction}</div>}
+      <details
+        className="comms-directory"
+        style={{ '--comms-contacts-height': height + 'px' } as CSSProperties}
+        open={open}
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+      >
+        <summary>
+          <AeroIcon name="staff" /> {t('Kontakty')}{' '}
+          <span>{contacts.filter((c) => c.kind !== 'session').length}</span>
+        </summary>
+        <div className="comms-directory-body">
+          <input
+            className="aero-input"
+            aria-label={t('Vyhľadať kontakt')}
+            placeholder={t('Vyhľadať kontakt')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <div className="session-chat-contacts">
+            {groups.map((group) => {
+              const members = visible.filter(group.matches);
+              if (!members.length) return null;
+              return (
+                <section key={group.label} className="session-chat-contact-group">
+                  <strong>{t(group.label)}</strong>
+                  {members.map((contact) => {
+                    const key = chatEndpointKey(contact);
+                    const location = contact.location?.stationName;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        className="session-chat-contact"
+                        aria-pressed={key === target}
+                        onClick={() => {
+                          onSelect(contact);
+                          setOpen(false);
+                          setQuery('');
+                        }}
+                      >
+                        <AeroIcon name={group.icon} />
+                        <span>
+                          {contactTitle(contact)}
+                          {(location ||
+                            contactEmployee(contact) ||
+                            !!contact.trainsHere?.length) && (
+                            <small>
+                              {[
+                                contactEmployee(contact),
+                                location,
+                                contact.location?.trackLabel,
+                                ...(contact.trainsHere || []).map(
+                                  (train) => train.trainNumber + ' · ' + train.name,
+                                ),
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </small>
+                          )}
+                        </span>
+                        {!!unread[key] && <strong className="comms-unread">{unread[key]}</strong>}
+                      </button>
+                    );
+                  })}
+                </section>
+              );
+            })}
+            {!visible.some((c) => c.kind !== 'session') && (
+              <p className="session-chat-empty">{t('Žiadne kontakty')}</p>
+            )}
+          </div>
         </div>
-      </div>
-      <div {...splitter} aria-label={t('Zmeniť veľkosť panela {0}', t('Kontakty'))} />
-    </details>
+        <div {...splitter} aria-label={t('Zmeniť veľkosť panela {0}', t('Kontakty'))} />
+      </details>
+    </div>
   );
 }
 

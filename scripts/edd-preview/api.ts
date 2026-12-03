@@ -160,6 +160,7 @@ export function previewChatHistory(stationId: string, target: string): ChatMessa
   ]
     .filter(
       (message) =>
+        (target === 'all' && message.recipient.kind === 'session') ||
         (message.sender.id === stationId && message.recipient.id === target) ||
         (message.sender.id === target && message.recipient.id === stationId),
     )
@@ -170,7 +171,10 @@ export function previewPlainMessage(stationId: string, target: string, content: 
     _id: crypto.randomUUID(),
     sessionId,
     sender: { kind: 'station', id: stationId, name: stationId },
-    recipient: { kind: 'station', id: target, name: target },
+    recipient:
+      target === 'all'
+        ? { kind: 'session', id: 'all', name: 'Celá relácia' }
+        : { kind: 'station', id: target, name: target },
     senderName: stationId === 'kolarovo' ? 'Novák' : 'Kováč',
     senderUserId: stationId,
     content,
