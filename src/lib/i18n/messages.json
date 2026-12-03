@@ -3729,5 +3729,13 @@
   "Uveďte dôvod telefonického dorozumievania.": ["Uveďte dôvod telefonického dorozumievania.","Enter the reason for telephone working."],
   "Prijatie je čas výslovného prijatia pri telefonickej výmene. Traťový súhlas nie je prijatím konkrétneho vlaku. Pri normálnom TZZ sa prijatie automaticky nevymýšľa.": ["Prijatie je čas výslovného prijatia pri telefonickej výmene. Traťový súhlas nie je prijatím konkrétneho vlaku. Pri normálnom TZZ sa prijatie automaticky nevymýšľa.","Acceptance records an explicit acceptance during a telephone exchange. Directional block consent does not accept an individual train. Normal block working does not invent an acceptance."],
   "RPB: po vykonanom uvoľnení zariadenia na pulte. AH: po automatickom uvoľnení. Telefonicky: výslovná správa s potvrdením úplného uvoľnenia oddielu. Samotný príchod vlaku nestačí.": ["RPB: po vykonanom uvoľnení zariadenia na pulte. AH: po automatickom uvoľnení. Telefonicky: výslovná správa s potvrdením úplného uvoľnenia oddielu. Samotný príchod vlaku nestačí.","RPB: after the completed block-release action on the panel. AH: after automatic release. Telephone working: an explicit report confirming that the whole train has cleared the section. Arrival alone is insufficient."],
-  "Žiadny ďalší dopravný bod": ["Žiadny ďalší dopravný bod", "No remaining cancellation point"]
+  "Žiadny ďalší dopravný bod": ["Žiadny ďalší dopravný bod", "No remaining cancellation point"],
+  "Mimoriadne vlaky v relácii": ["Mimoriadne vlaky v relácii","Extra trains for this session"],
+  "Vyberte aktívnu reláciu.": ["Vyberte aktívnu reláciu.","Select an active session."],
+  "Smer od prvého bodu k druhému": ["Smer od prvého bodu k druhému","Direction from the first point to the second"],
+  "Nepárny smer": ["Nepárny smer","Odd direction"],
+  "Párny smer": ["Párny smer","Even direction"],
+  "Číslo traťovej koľaje": ["Číslo traťovej koľaje","Line track number"],
+  "Koľaj v nepárnom smere": ["Koľaj v nepárnom smere","Track in the odd direction"],
+  "Koľaj v párnom smere": ["Koľaj v párnom smere","Track in the even direction"]
 }

@@ -26,6 +26,7 @@ export type EddAudit = {
 };
 export type EddEntry = EddRecord & {
   journal?: import('./edd-journal').JournalCells;
+  suggestedLineTracks?: Partial<Record<'arrival' | 'departure', string>>;
   neighbourStations?: Partial<Record<'arrival' | 'departure', string>>;
   blockWorking?: Partial<Record<'arrival' | 'departure', import('./edd-block').BlockMethod>>;
   journalStartedAt?: string;

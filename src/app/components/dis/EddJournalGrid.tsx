@@ -42,6 +42,7 @@ function cellValue(r: EddEntry, side: JournalSide, field: Field) {
   if (field === 'movement')
     return (side === 'arrival' ? r.actualArrival : r.actualDeparture)?.slice(0, 5) || '';
   if (r.journal?.[side]?.[field]) return r.journal[side]![field]!.value;
+  if (field === 'lineTrack') return r.suggestedLineTracks?.[side] || '';
   return field === 'stationTrack' ? r.track : '';
 }
 const isTrack = (field: Field) => field === 'lineTrack' || field === 'stationTrack';
@@ -174,7 +175,7 @@ export function EddJournalGrid({
       record,
       side,
       field,
-      original,
+      original: field === 'lineTrack' ? record.journal?.[side]?.lineTrack?.value || '' : original,
       value: initial ?? original,
       date:
         record.eventDates[side] || record.journal?.[side]?.[field as JournalColumn]?.date || date,

@@ -56,6 +56,8 @@ function Preview() {
               <DisClock sessionId="fixture-session" />
             </div>
             <GvdWorkstation
+              sessionId="fixture-session"
+              forceSession={new URLSearchParams(location.search).has('shift')}
               place={{
                 placeId: '113144512557419',
                 name: 'Kameňansko',

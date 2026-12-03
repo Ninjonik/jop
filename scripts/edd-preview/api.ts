@@ -262,7 +262,11 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
       operator: stationId === 'kolarovo' ? 'Novák' : 'Kováč',
       records: rows
         .filter((r) => r.stationId === stationId)
-        .map((r) => ({ ...r, blockWorking: { arrival: blockMode, departure: blockMode } })),
+        .map((r) => ({
+          ...r,
+          blockWorking: { arrival: blockMode, departure: blockMode },
+          suggestedLineTracks: { arrival: '1', departure: '2' },
+        })),
       messages: messages
         .filter((m) => m.fromStation === stationId || m.toStation === stationId)
         .slice()

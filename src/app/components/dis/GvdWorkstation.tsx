@@ -97,9 +97,11 @@ function persistDraft(key: string, current: Omit<DraftBackup, 'version'> & { dir
 export function GvdWorkstation({
   place: inputPlace,
   sessionId = '',
+  forceSession = false,
 }: {
   place: Place;
   sessionId?: string;
+  forceSession?: boolean;
 }) {
   const t = useTranslation();
   const place = useMemo(
@@ -109,36 +111,45 @@ export function GvdWorkstation({
     }),
     [inputPlace],
   );
-  const [sessionOnly, setSessionOnly] = useState(false);
+  const [sessionScope, setSessionOnly] = useState(false);
+  const sessionOnly = forceSession || sessionScope;
   return (
     <div className="gvd-editor gvd-workstation workspace-page">
-      <WorkspacePageHeader title={t('Tvorba cestovných poriadkov')} icon="table">
+      <WorkspacePageHeader
+        title={t(forceSession ? 'Mimoriadne vlaky v relácii' : 'Tvorba cestovných poriadkov')}
+        icon="table"
+      >
         <span>{place.name}</span>
       </WorkspacePageHeader>
-      <GvdWorkspace
-        key={`${place.placeId}:${sessionOnly ? sessionId : 'daily'}`}
-        place={place}
-        sessionId={sessionOnly ? sessionId : ''}
-        scopeControl={
-          sessionId && (
-            <label className="gvd-scope">
-              <input
-                type="checkbox"
-                checked={sessionOnly}
-                onChange={(e) => {
-                  if (
-                    window.confirm(
-                      t('Zmeniť rozsah GVD? Rozpracovaný návrh zostane v obnove návrhov.'),
+      {forceSession && !sessionId ? (
+        <p>{t('Vyberte aktívnu reláciu.')}</p>
+      ) : (
+        <GvdWorkspace
+          key={`${place.placeId}:${sessionOnly ? sessionId : 'daily'}`}
+          place={place}
+          sessionId={sessionOnly ? sessionId : ''}
+          scopeControl={
+            !forceSession &&
+            sessionId && (
+              <label className="gvd-scope">
+                <input
+                  type="checkbox"
+                  checked={sessionOnly}
+                  onChange={(e) => {
+                    if (
+                      window.confirm(
+                        t('Zmeniť rozsah GVD? Rozpracovaný návrh zostane v obnove návrhov.'),
+                      )
                     )
-                  )
-                    setSessionOnly(e.target.checked);
-                }}
-              />
-              {t('Mimoriadny vlak iba pre túto reláciu')}
-            </label>
-          )
-        }
-      />
+                      setSessionOnly(e.target.checked);
+                  }}
+                />
+                {t('Mimoriadny vlak iba pre túto reláciu')}
+              </label>
+            )
+          }
+        />
+      )}
     </div>
   );
 }
