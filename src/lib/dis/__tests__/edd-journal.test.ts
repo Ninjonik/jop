@@ -82,7 +82,7 @@ test('message-derived acceptance uses acceptance time, not offered departure tim
   assert.deepEqual(journalMessageUpdates({ ...message, kind: 'arrival' }, 'kolarovo'), []);
   assert.deepEqual(journalMessageUpdates(message, 'other'), []);
 });
-test('inline entry retains a failed draft and original revision through refresh; duplicate Enter is locked', async (context) => {
+test('inline entry retains a failed draft and safely updates its revision through refresh; duplicate Enter is locked', async (context) => {
   const win = new Window({ url: 'http://localhost' });
   const old = new Map<string, PropertyDescriptor | undefined>();
   for (const [key, value] of Object.entries({
@@ -216,7 +216,7 @@ test('inline entry retains a failed draft and original revision through refresh;
     input().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   });
   assert.equal(commands.length, 2);
-  assert.equal(commands[1].expectedRevision, 0);
+  assert.equal(commands[1].expectedRevision, 8);
   await act(async () => finish(false));
   await act(async () =>
     input().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),

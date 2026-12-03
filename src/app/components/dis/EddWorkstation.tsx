@@ -104,7 +104,7 @@ export function EddWorkstation({
     const cutoff = train.stops.findIndex((s) => s.station === cancellation.fromStation);
     return cutoff >= 0 && train.stops.findIndex((s) => s.station === record.stationId) >= cutoff;
   }
-  async function command(payload: object) {
+  async function command(payload: object, reportError?: (message: string) => void) {
     if (commandLock.current) return false;
     commandLock.current = true;
     setBusy(true);
@@ -136,7 +136,10 @@ export function EddWorkstation({
       void refresh();
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Úkon zlyhal.');
+      const message = e instanceof Error ? e.message : 'Úkon zlyhal.';
+      setError(message);
+      reportError?.(message);
+      void refresh();
       return false;
     } finally {
       commandLock.current = false;
@@ -280,6 +283,8 @@ export function EddWorkstation({
             busy={busy || !clock || !!clockError}
             writable={writable}
             onCommand={command}
+            messages={value.messages}
+            stationId={stationId}
             isCancelled={cancelledAt}
             onOpen={(record) => traffic.openTrain(record.trainNumber)}
             onDetails={(record) => choose(record)}

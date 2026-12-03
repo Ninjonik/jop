@@ -67,11 +67,28 @@ export function SessionChatView({
   const terminal = useRadioTerminal(voiceSocket, connected);
   const [contacts, setContacts] = useState<ChatContact[]>([globalChatContact]);
   const [receivedMessages, setMessages] = useState<DisplayMessage[]>([]);
-  const [target, setTarget] = useState(chatEndpointKey(globalChatContact));
-  const [tabs, setTabs] = useState<ChatContact[]>([globalChatContact]);
+  const storageKey = JSON.stringify(['dis-chat', profile?.userId, sessionId, stationId]);
+  const [restored] = useState<{
+    target?: string;
+    tabs?: ChatContact[];
+    drafts?: Record<string, string>;
+  }>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(storageKey) || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [target, setTarget] = useState(restored.target || chatEndpointKey(globalChatContact));
+  const [tabs, setTabs] = useState<ChatContact[]>(restored.tabs || [globalChatContact]);
   const [activeCall, setActiveCall] = useState<ChatContact | null>(null);
   const [unread, setUnread] = useState<Record<string, number>>({});
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, string>>(restored.drafts || {});
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify({ target, tabs, drafts }));
+    } catch {}
+  }, [storageKey, target, tabs, drafts]);
   const text = drafts[target] ?? '';
   const [error, setError] = useState('');
   const [selfName, setSelfName] = useState('');
@@ -147,7 +164,8 @@ export function SessionChatView({
       if (message.clientMessageId) confirmed.current.add(message.clientMessageId);
       setMessages((previous) => mergeChatMessages(previous, [message]));
       if (alreadySeen) return;
-      if (message.senderUserId !== profile.userId && !message.system) playMessageSound('incoming');
+      if (message.senderUserId !== profile.userId && !message.system)
+        playMessageSound(message.edd?.kind === 'expected' ? 'departureOffer' : 'incoming');
       if (
         message.senderUserId !== profile.userId &&
         (chatEndpointKey(message.recipient) === endpointKey || message.recipient.kind === 'session')
@@ -667,38 +685,42 @@ export function SessionChatView({
               ))
             )}
           </div>
-          {operatingMessages}
-          <form className="flex gap-2 flex-wrap" onSubmit={send}>
-            {profile && canPublishAnnouncements(profile.role) && recipient?.kind === 'session' && (
-              <select
-                aria-label={t('Druh oznamu')}
-                className="aero-select"
-                value={announcement}
-                onChange={(e) => setAnnouncement(e.target.value as typeof announcement)}
-              >
-                <option value="">{t('Bežná správa')}</option>
-                <option value="info">{t('Oznam')}</option>
-                <option value="warning">{t('Upozornenie')}</option>
-                <option value="alarm">{t('Poplach')}</option>
-              </select>
-            )}
-            <input
-              className="aero-input min-w-0 flex-1"
-              aria-label={t('Text správy')}
-              placeholder={t('Napíšte správu…')}
-              required
-              maxLength={1000}
-              disabled={!recipient}
-              value={text}
-              onChange={(event) => {
-                const value = event.target.value;
-                setDrafts((previous) => ({ ...previous, [target]: value }));
-              }}
-            />
-            <button className="aero-btn" disabled={!recipient || !text.trim() || !endpointId}>
-              <AeroIcon name="send" /> {t('Odoslať')}{' '}
-            </button>
-          </form>
+          <div className="session-chat-composer">
+            {operatingMessages}
+            <form className="flex gap-2 flex-wrap" onSubmit={send}>
+              {profile &&
+                canPublishAnnouncements(profile.role) &&
+                recipient?.kind === 'session' && (
+                  <select
+                    aria-label={t('Druh oznamu')}
+                    className="aero-select"
+                    value={announcement}
+                    onChange={(e) => setAnnouncement(e.target.value as typeof announcement)}
+                  >
+                    <option value="">{t('Bežná správa')}</option>
+                    <option value="info">{t('Oznam')}</option>
+                    <option value="warning">{t('Upozornenie')}</option>
+                    <option value="alarm">{t('Poplach')}</option>
+                  </select>
+                )}
+              <input
+                className="aero-input min-w-0 flex-1"
+                aria-label={t('Text správy')}
+                placeholder={t('Napíšte správu…')}
+                required
+                maxLength={1000}
+                disabled={!recipient}
+                value={text}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDrafts((previous) => ({ ...previous, [target]: value }));
+                }}
+              />
+              <button className="aero-btn" disabled={!recipient || !text.trim() || !endpointId}>
+                <AeroIcon name="send" /> {t('Odoslať')}{' '}
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     </section>

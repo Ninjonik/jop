@@ -88,6 +88,8 @@ export function movementPatch(entry: EddEntry, event: EddEvent, time: string, co
 
 export const messageKinds = [
   'offer',
+  'telephone-start',
+  'telephone-end',
   'accept',
   'wait',
   'expected',
@@ -103,6 +105,8 @@ export const messageKinds = [
 export type EddMessageKind = (typeof messageKinds)[number];
 export const messageLabels: Record<EddMessageKind, string> = {
   offer: 'Ponuka vlaku',
+  'telephone-start': 'Zaviesť telefonické dorozumievanie',
+  'telephone-end': 'Ukončiť telefonické dorozumievanie',
   accept: 'Prijatie vlaku',
   wait: 'Čakajte',
   expected: 'Predvídaný odchod',
@@ -135,6 +139,7 @@ export type EddMessage = {
   deliveredAt?: string;
   acknowledgedAt?: string;
   acknowledgedBy?: string;
+  expectedDepartureReply?: boolean;
   telephoneWorking?: boolean;
   sentOperatingDate?: string;
   sentOperatingTime?: string;
@@ -183,8 +188,15 @@ export function formatEddMessage(
       ? `Rozumel: ${formatEddMessage(m, locale)} — ${who}.`
       : `Understood: ${formatEddMessage(m, locale)} — ${who}.`;
   }
+  if (m.expectedDepartureReply) {
+    return locale === 'en'
+      ? `Expected departure for train ${n} ${m.kind === 'accept' ? 'acknowledged' : 'declined'}. ${who}.`
+      : `Predvídaný odchod vlaku ${n} ${m.kind === 'accept' ? 'potvrdený' : 'odmietnutý'}. ${who}.`;
+  }
   if (locale === 'en') {
     const messages: Record<EddMessageKind, string> = {
+      'telephone-start': 'Telephone working started.',
+      'telephone-end': 'Telephone working ended.',
       offer: `Will you accept train ${n} departing ${m.stationName} at ${t}?`,
       accept: `Yes, I accept train ${n} departing ${m.stationName} at ${t}.`,
       wait: 'No, wait.',
@@ -201,6 +213,8 @@ export function formatEddMessage(
     return `${messages[m.kind]} ${who}.${m.text && !['note', 'correction'].includes(m.kind) ? ` ${m.text}` : ''}`;
   }
   const messages: Record<EddMessageKind, string> = {
+    'telephone-start': 'Zavedené telefonické dorozumievanie.',
+    'telephone-end': 'Ukončené telefonické dorozumievanie.',
     offer: `Prijmete vlak ${n} s odchodom z ${m.stationGenitive} o ${t}?`,
     accept: `Áno, prijímam vlak ${n} s odchodom z ${m.stationGenitive} o ${t}.`,
     wait: 'Nie, čakajte.',

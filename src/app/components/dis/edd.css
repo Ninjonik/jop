@@ -1255,3 +1255,12 @@
 .edd-chat-presets .edd-composer-fields label:has(.edd-message-time) { grid-column: 1 / -1; }
 .edd-chat-presets .edd-global-composer .edd-composer-fields .edd-offset { width:100%; }
 .edd-chat-presets .edd-global-composer .edd-composer > button { grid-column: 1/-1; }
+.edd-journal-workspace td { position: relative; }
+.edd-offer-mark { position:absolute; top:0; right:0; z-index:1; pointer-events:none; }
+.edd-offer-mark.pending { border-top:8px solid #3476cf; border-left:8px solid transparent; }
+.edd-offer-mark.accepted,.edd-offer-mark.refused { width:10px; height:3px; }
+.edd-offer-mark.accepted { background:#35a65b; }
+.edd-offer-mark.refused { background:#dc5350; }
+.session-chat-composer { flex: 0 0 auto; min-width: 0; border-top: 1px solid var(--aero-panel-border); }
+.session-chat-composer:has(.edd-chat-presets[open]) > form { display: none; }
+.session-chat-composer .edd-chat-presets > .edd-global-composer { max-height: min(320px, 42vh); overscroll-behavior: contain; }

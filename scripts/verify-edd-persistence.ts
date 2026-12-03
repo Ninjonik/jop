@@ -530,16 +530,24 @@ async function main() {
     });
     await assert.rejects(sendDiaryMessage({ ...offer, requestId: randomUUID() }, a), /TZZ/);
     await assert.rejects(
-      sendDiaryMessage({ ...offer, requestId: randomUUID(), telephoneWorking: true, text: '' }, a),
+      sendDiaryMessage({ ...offer, requestId: randomUUID(), kind: 'telephone-start', text: '' }, a),
       /dôvod/,
+    );
+    await sendDiaryMessage(
+      {
+        ...offer,
+        requestId: randomUUID(),
+        kind: 'telephone-start',
+        text: 'Skúška telefonického dorozumievania',
+      },
+      a,
     );
     const telephone = (
       await sendDiaryMessage(
         {
           ...offer,
           requestId: randomUUID(),
-          telephoneWorking: true,
-          text: 'Skúška telefonického dorozumievania',
+          text: '',
         },
         a,
       )
@@ -558,6 +566,23 @@ async function main() {
       )
     ).message;
     assert.equal(accepted.telephoneWorking, true);
+    const expected = (
+      await sendDiaryMessage({ ...offer, requestId: randomUUID(), kind: 'expected' }, a)
+    ).message;
+    const expectedReply = (
+      await sendDiaryMessage(
+        {
+          ...offer,
+          requestId: randomUUID(),
+          stationId: 'vesele',
+          toStation: stationId,
+          kind: 'accept',
+          replyToId: expected.id,
+        },
+        b,
+      )
+    ).message;
+    assert.equal(expectedReply.expectedDepartureReply, true);
     const [phoneSeed] = await projectDiary([
       { ...legacy, $id: 'telephone-fixture', trainNumber: offer.trainNumber },
     ]);
@@ -570,6 +595,21 @@ async function main() {
     assert.equal(phone[0].journal?.departure?.acceptedAt?.value, accepted.sentOperatingTime);
     assert.equal(phone[0].journal?.departure?.acceptedAt?.date, accepted.sentOperatingDate);
     assert.match(phone[0].journal?.departure?.acceptedAt?.source || '', /^telephone:/);
+    const afterExpected = await projectJournalAnnouncements(
+      phone,
+      [expectedReply],
+      sessionId,
+      stationId,
+    );
+    assert.deepEqual(
+      afterExpected[0].journal?.departure?.acceptedAt,
+      phone[0].journal?.departure?.acceptedAt,
+    );
+    await sendDiaryMessage(
+      { ...offer, requestId: randomUUID(), kind: 'telephone-end', trainNumber: '' },
+      a,
+    );
+    await assert.rejects(sendDiaryMessage({ ...offer, requestId: randomUUID() }, a), /TZZ/);
     console.log(
       'PASS: isolated EDD persistence, concurrent edits, midnight, corrections, offset preservation, idempotent messages, ownership, receipt vs acknowledgment, reply race and odhlaska prerequisites.',
     );

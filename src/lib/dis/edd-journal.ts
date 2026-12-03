@@ -68,7 +68,7 @@ export function journalMessageUpdates(message: EddMessage, stationId: string) {
   if (message.kind === 'expected')
     facts.push({ side, column: 'expectedDeparture', value: message.time });
   // Acceptance repeats the offered departure in its body; that is NOT its acceptance time.
-  if (message.kind === 'accept' && message.sentOperatingTime)
+  if (message.kind === 'accept' && !message.expectedDepartureReply && message.sentOperatingTime)
     facts.push({
       side: sent ? 'arrival' : 'departure',
       column: 'acceptedAt',

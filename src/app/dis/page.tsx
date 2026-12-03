@@ -743,7 +743,7 @@ function DisPortalShell() {
                         ['runtime', 'edd', 'tpv', 'mock', 'recovery'].includes(activeTab) && (
                           <p className="p-4">{t('Najprv vyberte reláciu pre vybranú sieť.')}</p>
                         )}
-                      {visitedViews.runtime &&
+                      {(visitedViews.runtime || (workingMode === 'dispatcher' && ownsStation)) &&
                         current.sessionId &&
                         canOperateStation &&
                         (workingMode === 'dispatcher' ||

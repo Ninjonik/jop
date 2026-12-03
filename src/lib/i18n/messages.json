@@ -3737,5 +3737,13 @@
   "Párny smer": ["Párny smer","Even direction"],
   "Číslo traťovej koľaje": ["Číslo traťovej koľaje","Line track number"],
   "Koľaj v nepárnom smere": ["Koľaj v nepárnom smere","Track in the odd direction"],
-  "Koľaj v párnom smere": ["Koľaj v párnom smere","Track in the even direction"]
+  "Koľaj v párnom smere": ["Koľaj v párnom smere","Track in the even direction"],
+  "Údaj sa medzitým zmenil. Zrušte úpravu a otvorte bunku znova.": ["Údaj sa medzitým zmenil. Zrušte úpravu a otvorte bunku znova.","This value changed while you were editing. Cancel the edit and reopen the cell."],
+  "Zaviesť telefonické dorozumievanie": ["Zaviesť telefonické dorozumievanie","Start telephone working"],
+  "Ukončiť telefonické dorozumievanie": ["Ukončiť telefonické dorozumievanie","End telephone working"],
+  "Archivácia": ["Archivácia","Archive completed trains"],
+  "Zobraziť archivované": ["Zobraziť archivované","Show archived trains"],
+  "Ponúknuté predvídané odchody": ["Ponúknuté predvídané odchody","Incoming expected departures"],
+  "Odmietnuté": ["Odmietnuté","Declined"],
+  "Čaká na potvrdenie": ["Čaká na potvrdenie","Awaiting response"]
 }

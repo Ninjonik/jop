@@ -49,7 +49,7 @@ export function EddMessageComposer({
   }, [incomingReply, expand]);
   const { clock, now, error: clockError } = useSessionClock(sessionId);
   const panel = useRef<HTMLDetailsElement>(null);
-  const [telephoneWorking, setTelephoneWorking] = useState(false);
+
   useEffect(() => {
     if ((incomingReply || selected) && panel.current) panel.current.open = true;
   }, [incomingReply, selected]);
@@ -139,14 +139,21 @@ export function EddMessageComposer({
     operator: profile?.name || '',
     userId: profile?.userId || '',
     text,
-    telephoneWorking: telephoneWorking || !!original?.telephoneWorking,
+
     stationName: kind === 'accept' && original ? original.stationName : ownName,
     stationLocative: kind === 'accept' && original ? original.stationLocative : locative,
     stationGenitive: kind === 'accept' && original ? original.stationGenitive : genitive,
   };
 
   const equipment = value.contacts.find((c) => c.stationId === toStation)?.blockMethod;
-  const telephone = telephoneWorking || !!original?.telephoneWorking;
+  const mode = value.messages?.find(
+    (m) =>
+      ['telephone-start', 'telephone-end'].includes(m.kind) &&
+      [m.fromStation, m.toStation].includes(toStation) &&
+      [m.fromStation, m.toStation].includes(stationId),
+  );
+  const telephone = mode?.kind === 'telephone-start';
+  const modeChange = kind === 'telephone-start' || kind === 'telephone-end';
   const equipmentOnly = equipment && equipment !== 'telephone';
   const operationalExchange = ['offer', 'accept', 'wait', 'cancel', 'odhlaska'].includes(kind);
   return (
@@ -220,7 +227,6 @@ export function EddMessageComposer({
                     value={toStation}
                     onChange={(e) => {
                       setToStation(e.target.value);
-                      setTelephoneWorking(false);
                       onOpenChat?.(e.target.value);
                       setReplyToId('');
                     }}
@@ -238,7 +244,8 @@ export function EddMessageComposer({
                   {t('Číslo vlaku')}
                   <input
                     className="aero-input"
-                    required
+                    required={!modeChange}
+                    disabled={modeChange}
                     maxLength={32}
                     value={trainNumber}
                     onChange={(e) => {
@@ -328,16 +335,10 @@ export function EddMessageComposer({
                   />
                 </label>
               </div>
-              {equipmentOnly && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={telephone}
-                    disabled={!!original?.telephoneWorking}
-                    onChange={(e) => setTelephoneWorking(e.target.checked)}
-                  />{' '}
-                  {t('Telefonické dorozumievanie (mimoriadny postup)')}
-                </label>
+              {telephone && (
+                <p>
+                  {t('Telefonické dorozumievanie (mimoriadny postup)')} · {mode.text}
+                </p>
               )}
               {equipmentOnly && !telephone && operationalExchange && (
                 <p>
@@ -415,7 +416,7 @@ export function EddMessageComposer({
                 className="aero-btn"
                 disabled={
                   (equipmentOnly && operationalExchange && !telephone) ||
-                  (telephone && ['offer', 'odhlaska'].includes(kind) && !text.trim()) ||
+                  (kind === 'telephone-start' && !text.trim()) ||
                   busy ||
                   !clock ||
                   !!clockError ||

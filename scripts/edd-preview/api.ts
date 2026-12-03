@@ -405,28 +405,38 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     r.revision++;
   } else if (c.command === 'send') {
     const source = messages.find((m) => m.id === c.replyToId);
+    const mode = messages
+      .filter(
+        (m) =>
+          ['telephone-start', 'telephone-end'].includes(m.kind) &&
+          [m.fromStation, m.toStation].includes(stationId) &&
+          [m.fromStation, m.toStation].includes(c.toStation),
+      )
+      .at(-1);
+    const telephoneWorking = mode?.kind === 'telephone-start';
     if (
       blockMode !== 'telephone' &&
       ['offer', 'accept', 'wait', 'cancel', 'odhlaska'].includes(c.kind) &&
-      !c.telephoneWorking &&
-      !source?.telephoneWorking
+      !telephoneWorking &&
+      source?.kind !== 'expected'
     )
       throw new Error(
         'Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.',
       );
-    if (c.telephoneWorking && ['offer', 'odhlaska'].includes(c.kind) && !c.text?.trim())
+    if (c.kind === 'telephone-start' && !c.text?.trim())
       throw new Error('Uveďte dôvod telefonického dorozumievania.');
     if (requests.has(c.requestId)) return { message: requests.get(c.requestId) } as T;
     if (c.kind === 'odhlaska' && !c.wholeTrainConfirmed)
       throw new Error('Potvrďte, že celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.');
-    if (['wait', 'cancel', 'correction', 'note'].includes(c.kind) && !c.text)
+    if (['cancel', 'correction', 'note'].includes(c.kind) && !c.text)
       throw new Error('Doplňte text alebo dôvod správy.');
     const original = messages.find((m) => m.id === c.replyToId);
     if (c.kind === 'accept' && !original) throw new Error('Vyberte pôvodnú správu.');
     const forms = stationForms(stationId === 'kolarovo' ? 'Kolárovo' : 'Veselé');
     const m: EddMessage = {
       ...c,
-      telephoneWorking: c.telephoneWorking || source?.telephoneWorking,
+      telephoneWorking,
+      expectedDepartureReply: source?.kind === 'expected' && ['accept', 'wait'].includes(c.kind),
       id: crypto.randomUUID(),
       fromStation: stationId,
       createdAt: new Date().toISOString(),
