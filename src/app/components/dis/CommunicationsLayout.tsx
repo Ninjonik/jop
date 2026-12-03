@@ -342,7 +342,7 @@ export function ConversationTabs({
                         title={t('Zavrieť rozhovor')}
                         onClick={() => onClose(key)}
                       >
-                        <AeroIcon name="close" />
+                        <span aria-hidden="true">×</span>
                       </button>
                     )}
                   </div>
