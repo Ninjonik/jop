@@ -280,3 +280,14 @@ The disconnected Kolárovo preview supports `clock-forward` (+1 hour),
 `clock-midnight` (23:59:58) and `clock-reset` in `PreviewAction`, allowing the
 same receiver/rendering path to be checked without connecting the test place to
 production. `reset` restores both preview trains and the initial noon clock.
+
+## Current renderer: native text only
+
+Train fields now use native Roblox RobotoMono text at every distance. The older
+matrix/atlas styling description above is historical. No dot images, unlit grid,
+asset preload or camera-dependent representation switching runs. Existing yellow
+colour, category underline, paging, clock styling and stepped transitions remain.
+
+Category underlines follow the current native text bounds rather than the whole
+category field. IC, EC and SC use bold italic RobotoMono; other higher categories
+use italic. Underline width refreshes after text bounds and field-size changes.

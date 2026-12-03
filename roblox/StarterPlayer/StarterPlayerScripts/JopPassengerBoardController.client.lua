@@ -6,23 +6,17 @@ local folder = ReplicatedStorage:WaitForChild("JopPassengerBoards")
 local templates = ReplicatedStorage:WaitForChild("JopPassengerBoardTemplates")
 local boards, stations, valueConnections = {}, {}, {}
 
--- Pragotron-style lamps: original bitmap glyph atlas, not antialiased font outlines.
+-- Train fields use native text at every distance; fixed fields retain authored styling.
 local green = Color3.fromRGB(228, 215, 12) -- #E4D70CFF (opaque RGBA)
 local red = Color3.fromRGB(255, 0, 0)
 local regularFont, boldFont, expressFont = "regular", "bold", "italic"
+local premiumFont = "boldItalic"
+local premiumCategory = { IC = true, EC = true, SC = true }
 -- ŽSR GVD 2025/26 §3.1: Ex/R families; REX and Zr belong to Os.
 local higherCategory = { SC = true, EC = true, EN = true, IC = true, Ex = true,
 	R = true, RR = true, ER = true, railjet = true, rj = true, rjx = true,
 	RJ = true, IN = true, NJ = true }
-local dottedAtlas = "rbxassetid://136460140753043"
-local filledAtlas = "rbxassetid://98193815321687"
-local unlitLamp = "rbxassetid://114976165959980"
--- Warm both sampling representations, so walking towards a panel does not
--- first replace its text with an image that still needs to download.
-task.spawn(function()
-	pcall(function() game:GetService("ContentProvider"):PreloadAsync({dottedAtlas, filledAtlas, unlitLamp}) end)
-end)
-local matrixRows, atlasColumns, tileSize, styleRows = 12, 20, 48, 7
+local matrixRows = 12
 local atlasCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz :.,-–—/?!()+%&'\"=°ÁÄČĎÉÍĹĽŇÓÔÖŔŘŠŤÚŮÜÝŽáäčďéíĺľňóôöŕřšťúůüýž"
 local glyphWidths = { 6, 6, 6, 6, 6, 6, 6, 6, 4, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 6, 6, 2, 3, 6, 3, 6, 6, 6, 6, 6, 5, 6, 5, 6, 6, 6, 6, 6, 6, 4, 2, 2, 3, 4, 4, 4, 6, 6, 2, 4, 4, 6, 6, 6, 2, 4, 6, 4, 6, 6, 6, 7, 6, 4, 6, 7, 6, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 6, 6, 7, 6, 4, 4, 4, 6, 6, 6, 6, 5, 5, 6, 6, 6, 6, 6, 6, 6 }
 local glyphs = {}
@@ -80,21 +74,14 @@ local function normalizeText(value)
 	return value:gsub("\194\160", " ") -- Non-breaking spaces from imported timetables.
 end
 local textStates = {}
-local samplingVersion = 0
-local surfaceSamples = setmetatable({}, { __mode = "k" })
-local function opacity(layer, transparency)
-	layer.opacity = transparency
-	for _, image in ipairs(layer.frame:GetChildren()) do
-		if image:IsA("ImageLabel") then image.ImageTransparency = transparency end
-	end
-end
 local function nativeOpacity(native, transparency)
 	if native then native.TextTransparency = transparency end
 end
 local function nativeStyle(native, style)
-	-- Native text is the long-distance representation. Roblox's text renderer
-	-- retains legibility far better than a downsampled bitmap lamp atlas.
-	native.Font = Enum.Font.RobotoMono
+	-- One native representation at every viewing distance.
+	native.FontFace = Font.new("rbxasset://fonts/families/RobotoMono.json",
+		(style == boldFont or style == premiumFont) and Enum.FontWeight.Bold or Enum.FontWeight.Regular,
+		(style == expressFont or style == premiumFont) and Enum.FontStyle.Italic or Enum.FontStyle.Normal)
 	native.TextXAlignment = Enum.TextXAlignment.Left
 	native.TextYAlignment = Enum.TextYAlignment.Center
 	native.TextScaled = true
@@ -104,57 +91,6 @@ local function nativeStyle(native, style)
 	native.TextStrokeColor3 = Color3.fromRGB(19, 18, 4)
 	native.TextStrokeTransparency = 0.75
 end
-local function nativeVisible(label, state, visible)
-	if state.nativeCurrent then state.nativeCurrent.Visible = visible end
-	if state.nativePrevious then state.nativePrevious.Visible = visible and state.nativePrevious.Text ~= "" end
-	for _, layer in ipairs(state.layers or {}) do
-		if layer.frame then layer.frame.Visible = not visible end
-	end
-	label:SetAttribute("JOPDistanceRendering", visible and "native" or "matrix")
-end
--- Keep resolved lamps near the camera; use the same opaque glyph silhouette once
--- individual lamps are sub-pixel. Neither mode changes tint or transition opacity.
-local function sampling(label, layer)
-	local camera = workspace.CurrentCamera
-	local state = textStates[label]
-	if not camera or not state or not layer.pitch then return end
-	local surface = state.surface or label:FindFirstAncestorWhichIsA("SurfaceGui")
-	if not surface then return end
-	state.surface = surface
-	if surface.LightInfluence ~= 0 then surface.LightInfluence = 0 end
-	if surface.Brightness ~= 1 then surface.Brightness = 1 end
-	local sample = surfaceSamples[surface]
-	if not sample or sample.version ~= samplingVersion then
-		local part = surface.Adornee or surface.Parent
-		if not part or not part:IsA("BasePart") then return end
-		local pixelsPerStud = surface.PixelsPerStud
-		if surface.SizingMode == Enum.SurfaceGuiSizingMode.FixedSize then
-			local faceWidth = (surface.Face == Enum.NormalId.Left or surface.Face == Enum.NormalId.Right) and part.Size.Z or part.Size.X
-			pixelsPerStud = surface.CanvasSize.X / faceWidth
-		end
-		local axis = (surface.Face == Enum.NormalId.Top or surface.Face == Enum.NormalId.Bottom) and part.CFrame.LookVector or part.CFrame.UpVector
-		local center = camera:WorldToViewportPoint(part.Position)
-		local unit = camera:WorldToViewportPoint(part.Position + axis)
-		local projectedUnit = Vector2.new(unit.X - center.X, unit.Y - center.Y).Magnitude
-		sample = { version = samplingVersion, scale = center.Z > 0 and projectedUnit / pixelsPerStud or 0 }
-		surfaceSamples[surface] = sample
-	end
-	local projectedPitch = sample.scale * layer.pitch
-	local detailed = projectedPitch >= 2.5
-	-- Switch while matrix cells still have enough screen area to avoid a visible
-	-- darkening cliff. The native text follows the same field geometry.
-	local useNative = projectedPitch < 3.6
-	nativeVisible(label, state, useNative)
-	-- Filter the filled silhouette instead of dropping entire sub-pixel lamp rows.
-	if state.grid then state.grid.Visible = projectedPitch >= 1.8 end
-	if layer.detailed == detailed then return end
-	layer.detailed = detailed
-	for _, glyph in ipairs(layer.characters) do
-		glyph.image.Image = detailed and dottedAtlas or filledAtlas
-		glyph.image.ResampleMode = detailed and Enum.ResamplerMode.Pixelated or Enum.ResamplerMode.Default
-	end
-	label:SetAttribute("JOPMatrixSampling", detailed and "dots" or "filled")
-end
 local function matrixGeometry(label)
 	local pitch = label.AbsoluteSize.Y * 0.94 / matrixRows
 	if pitch <= 0 then return 0, 0, 1 end
@@ -163,94 +99,26 @@ local function matrixGeometry(label)
 	local start = phase > 0.001 and pitch - phase or 0
 	return pitch, phase, math.max(1, math.floor((label.AbsoluteSize.X - start) / pitch))
 end
-local function layoutGrid(label, state)
-	if not state.grid then return end
-	local pitch, phase = matrixGeometry(label)
-	if pitch <= 0 then return end
-	local height = matrixRows * pitch
-	state.grid.Position = UDim2.fromOffset(-phase, (label.AbsoluteSize.Y - height) / 2)
-	state.grid.Size = UDim2.fromOffset(math.ceil((label.AbsoluteSize.X + phase) / pitch) * pitch, height)
-	state.grid.TileSize = UDim2.fromOffset(pitch, pitch)
-	state.gridLayer.pitch = pitch
-	sampling(label, state.gridLayer)
-end
-local function layoutLayer(label, layer)
-	local width, height = label.AbsoluteSize.X, label.AbsoluteSize.Y
-	if width < 1 or height < 1 then return end
-	-- Hardware pitch is independent of the string length and glyph style.
-	local pitch, phase, capacity = matrixGeometry(label)
-	local drawWidth, drawHeight = layer.columns * pitch, matrixRows * pitch
-	label:SetAttribute("JOPMatrixRows", matrixRows)
-	label:SetAttribute("JOPMatrixColumns", capacity)
-	local x = label.TextXAlignment == Enum.TextXAlignment.Left and 0
-		or label.TextXAlignment == Enum.TextXAlignment.Right and width - drawWidth
-		or (width - drawWidth) / 2
-	x = math.ceil((x + phase) / pitch) * pitch - phase
-	local y = (height - drawHeight) / 2
-	local state = textStates[label]
-	if state then layoutGrid(label, state) end
-	for _, glyph in ipairs(layer.characters) do
-		glyph.image.Position = UDim2.fromOffset(x + glyph.column * pitch, y)
-		glyph.image.Size = UDim2.fromOffset(glyph.width * pitch, drawHeight)
-	end
-	layer.left, layer.width, layer.height, layer.top, layer.pitch = x, drawWidth, drawHeight, y, pitch
-	sampling(label, layer)
-end
-local function drawLayer(label, value, style, underlined)
-	local frame = Instance.new("Frame")
-	frame.Name = "PragotronPixels" frame.BackgroundTransparency = 1
-	frame.Size = UDim2.fromScale(1, 1) frame.ClipsDescendants = true frame.ZIndex = label.ZIndex + 2
-	frame.Visible = label:GetAttribute("JOPDistanceRendering") ~= "native"
-	local layer = { frame = frame, characters = {}, columns = 0, opacity = 1, underlined = underlined }
-	local styleIndex = style == "italic" and 2 or style == "bold" and 1 or 0
-	for _, codepoint in utf8.codes(value) do
-		local glyph = glyphs[codepoint] or glyphs[string.byte("?")]
-		local glyphWidth = glyph.width + (styleIndex == 2 and 2 or 0)
-		if codepoint ~= 32 then
-			local image = Instance.new("ImageLabel")
-			image.Name = "LampGlyph" image.BackgroundTransparency = 1 image.ImageTransparency = 1
-			image.Image = filledAtlas image.ImageColor3 = green image.ResampleMode = Enum.ResamplerMode.Default
-			image.ImageRectOffset = Vector2.new((glyph.index % atlasColumns) * tileSize, (math.floor(glyph.index / atlasColumns) + styleIndex * styleRows) * tileSize)
-			image.ImageRectSize = Vector2.new(glyphWidth * 4, tileSize)
-			image.ZIndex = label.ZIndex + 2 image.Parent = frame
-			table.insert(layer.characters, { image = image, column = layer.columns, width = glyphWidth })
-		end
-		layer.columns += glyphWidth
-	end
-	layer.columns = math.max(0, layer.columns)
-	frame.Parent = label
-	layoutLayer(label, layer)
-	return layer
-end
 local function underline(label, state)
 	local line = label:FindFirstChild("CategoryUnderline")
 	if not line then return end
-	local brightest, selected = 0, nil
-	for _, layer in ipairs(state.layers or {}) do
-		if layer.underlined and 1 - layer.opacity > brightest then brightest, selected = 1 - layer.opacity, layer end
-	end
-	line.Visible = selected ~= nil
-	line.BackgroundColor3 = red line.BackgroundTransparency = 1 - brightest
+	local current, previous = state.nativeCurrent, state.nativePrevious
+	local brightness = math.max(current and 1 - current.TextTransparency or 0,
+		previous and previous.Visible and 1 - previous.TextTransparency or 0)
+	line.Visible = state.underlined == true and state.value ~= ""
+	line.BackgroundColor3 = red line.BackgroundTransparency = 1 - brightness
 	line.ZIndex = label.ZIndex + 5
-	if selected and selected.width and selected.left then
-		local thickness = math.max(3, math.round(label.AbsoluteSize.Y * 0.055))
-		local lineWidth = math.max(0, math.round(selected.width - (selected.pitch or 0)))
-		line.AnchorPoint = Vector2.new(0, 1)
-		line.Position = UDim2.new(0, math.round(selected.left), 0.93, 0)
-		line.Size = UDim2.new(0, lineWidth, 0, thickness)
-	end
+	-- Train text is left aligned. Follow its rendered bounds, not its field width.
+	local width = current and math.min(current.TextBounds.X, label.AbsoluteSize.X) or 0
+	line.AnchorPoint = Vector2.new(0, 1)
+	line.Position = UDim2.fromScale(0, 0.93)
+	line.Size = UDim2.fromOffset(width, math.max(3, math.round(label.AbsoluteSize.Y * 0.055)))
 end
 local function stateFor(label)
 	local state = textStates[label]
 	if state then return state end
-	state = { generation = 0, layers = {} }
+	state = { generation = 0 }
 	if label:GetAttribute("JOPDotMatrix") then
-		local grid = Instance.new("ImageLabel")
-		grid.Name = "UnlitLampGrid" grid.BackgroundTransparency = 1
-		grid.Image = unlitLamp grid.ImageColor3 = Color3.fromRGB(65, 62, 35) grid.ImageTransparency = 0.8
-		grid.Size = UDim2.fromOffset(0, 0) grid.Visible = false
-		grid.ScaleType = Enum.ScaleType.Tile grid.ZIndex = label.ZIndex + 1
-		grid.Parent = label state.grid = grid state.gridLayer = { characters = {} }
 		local function makeNative(name)
 			local native = Instance.new("TextLabel")
 			native.Name = name native.BackgroundTransparency = 1
@@ -264,15 +132,18 @@ local function stateFor(label)
 		state.nativeCurrent = makeNative("PragotronNativeCurrent")
 	end
 	textStates[label] = state
-	layoutGrid(label, state)
+	if state.nativeCurrent then
+		state.textBoundsChanged = state.nativeCurrent:GetPropertyChangedSignal("TextBounds"):Connect(function()
+			underline(label, state)
+		end)
+	end
 	state.resized = label:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		layoutGrid(label, state)
-		for _, layer in ipairs(state.layers) do layoutLayer(label, layer) end
 		underline(label, state)
 	end)
 	state.destroying = label.Destroying:Connect(function()
 		state.generation += 1
 		state.resized:Disconnect()
+		if state.textBoundsChanged then state.textBoundsChanged:Disconnect() end
 		textStates[label] = nil
 	end)
 	return state
@@ -308,45 +179,27 @@ local function text(label, value, style, underlined)
 	state.value, state.style, state.underlined = value, style, underlined
 	state.generation += 1
 	local generation = state.generation
-	-- Keep at most one visible predecessor when an update interrupts a transition.
-	local old
-	for _, layer in ipairs(state.layers) do
-		if not old or layer.opacity <= old.opacity then old = layer end
-	end
-	for _, layer in ipairs(state.layers) do if layer ~= old then layer.frame:Destroy() end end
-	local incoming = value ~= "" and drawLayer(label, value, style, underlined) or nil
-	state.layers = {}
-	if old then table.insert(state.layers, old) end
-	if incoming then table.insert(state.layers, incoming) end
-	label.TextTransparency = 1 label.TextColor3 = green label.Text = value
-	label:SetAttribute("JOPDotMatrixStyle", style)
 	local current, previous = state.nativeCurrent, state.nativePrevious
-	if current and previous then
-		previous.Text, previous.TextTransparency = current.Text, current.TextTransparency
-		nativeStyle(previous, state.nativeStyle or style)
-		current.Text, current.TextTransparency = value, 1
-		nativeStyle(current, style)
-		local useNative = label:GetAttribute("JOPDistanceRendering") == "native"
-		current.Visible = useNative
-		previous.Visible = useNative and previous.Text ~= ""
-		state.nativeStyle = style
-	end
-	local oldOpacity = old and old.opacity or 1
+	previous.Text, previous.TextTransparency = current.Text, current.TextTransparency
+	nativeStyle(previous, state.nativeStyle or style)
+	current.Text, current.TextTransparency = value, 1
+	nativeStyle(current, style)
+	current.Visible = true
+	previous.Visible = previous.Text ~= ""
+	state.nativeStyle = style
+	label.TextTransparency = 1 label.Text = value
+	label:SetAttribute("JOPDistanceRendering", "native")
+	local oldOpacity = previous.TextTransparency
 	task.spawn(function()
-		-- Five discrete lamp-brightness levels overlap old and new dot patterns.
 		for _, progress in ipairs({0.2, 0.4, 0.6, 0.8, 1}) do
 			if state.generation ~= generation or not label.Parent then return end
-			if old then opacity(old, oldOpacity + (1 - oldOpacity) * progress) end
-			if incoming then opacity(incoming, 1 - progress) end
-			if previous then nativeOpacity(previous, old and oldOpacity + (1 - oldOpacity) * progress or 1) end
-			if current then nativeOpacity(current, 1 - progress) end
+			nativeOpacity(previous, oldOpacity + (1 - oldOpacity) * progress)
+			nativeOpacity(current, 1 - progress)
 			underline(label, state)
 			task.wait(0.085)
 		end
 		if state.generation ~= generation or not label.Parent then return end
-		if old then old.frame:Destroy() end
-		if previous then previous.Text, previous.TextTransparency, previous.Visible = "", 1, false end
-		state.layers = incoming and {incoming} or {}
+		previous.Text, previous.TextTransparency, previous.Visible = "", 1, false
 		underline(label, state)
 	end)
 end
@@ -474,7 +327,7 @@ end
 local function textColumns(value, style)
 	local columns = 0
 	for _, codepoint in utf8.codes(value) do
-		columns += (glyphs[codepoint] or glyphs[string.byte("?")]).width + (style == expressFont and 2 or 0)
+		columns += (glyphs[codepoint] or glyphs[string.byte("?")]).width + ((style == expressFont or style == premiumFont) and 2 or 0)
 	end
 	return columns
 end
@@ -488,7 +341,7 @@ local function matrixPages(value, capacity, style)
 		end
 		if page ~= "" then page ..= " " columns += space end
 		for _, codepoint in utf8.codes(word) do
-			local glyphWidth = (glyphs[codepoint] or glyphs[string.byte("?")]).width + (style == expressFont and 2 or 0)
+			local glyphWidth = (glyphs[codepoint] or glyphs[string.byte("?")]).width + ((style == expressFont or style == premiumFont) and 2 or 0)
 			if columns + glyphWidth > capacity and page ~= "" then
 				table.insert(pages, page) page, columns = "", 0
 			end
@@ -533,9 +386,9 @@ local function renderTrain(root, train, seconds, platform)
 	end
 	local category = train and train.category or ""
 	local higher = higherCategory[category] == true
-	display("Category", category, higher and expressFont or boldFont, higher)
+	display("Category", category, premiumCategory[category] and premiumFont or higher and expressFont or boldFont, higher)
 	display("Operator", train and "ZSSK" or "")
-	display("Departure", train and train.time:sub(1, 5) or "", boldFont)
+	display("Departure", train and train.time:sub(1, 5) or "", regularFont)
 	display("Destination", train and train.destination or "", boldFont)
 	display("Track", train and train.track or "")
 	display("Delay", train and (not train.cancelled and train.delay > 0 and tostring(train.delay) or "") or "")
@@ -620,49 +473,12 @@ renderBoard = function(board, state, seconds)
 		if index > limit then row:Destroy() state.rows[index] = nil end
 	end
 end
-local cameraConnections = {}
-local sampledCameraFrame
-local function refreshSampling(force)
-	local camera = workspace.CurrentCamera
-	if not camera then return end
-	local frame = camera.CFrame
-	if not force and sampledCameraFrame and (frame.Position - sampledCameraFrame.Position).Magnitude < 0.25
-		and frame.LookVector:Dot(sampledCameraFrame.LookVector) > 0.9995 then return end
-	sampledCameraFrame = frame
-	samplingVersion += 1
-	for label, state in pairs(textStates) do
-		if label:GetAttribute("JOPDotMatrix") then
-			if state.gridLayer then sampling(label, state.gridLayer) end
-			for _, layer in ipairs(state.layers) do sampling(label, layer) end
-		end
-	end
-end
-local function watchCamera()
-	for _, connection in ipairs(cameraConnections) do connection:Disconnect() end
-	cameraConnections = {} sampledCameraFrame = nil
-	local camera = workspace.CurrentCamera
-	if not camera then return end
-	table.insert(cameraConnections, camera:GetPropertyChangedSignal("CFrame"):Connect(function() refreshSampling(false) end))
-	for _, property in ipairs({"FieldOfView", "ViewportSize"}) do
-		table.insert(cameraConnections, camera:GetPropertyChangedSignal(property):Connect(function() refreshSampling(true) end))
-	end
-	refreshSampling(true)
-end
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
-watchCamera()
 -- Two updates per second serve every board; no per-train tasks or server GUI ticking.
 while true do
 	local seconds = clockSeconds()
 	if seconds then
 		for board, state in pairs(boards) do
 			if board:IsDescendantOf(workspace) then renderBoard(board, state, seconds) end
-		end
-	end
-	samplingVersion += 1
-	for label, state in pairs(textStates) do
-		if label:GetAttribute("JOPDotMatrix") then
-			if state.gridLayer then sampling(label, state.gridLayer) end
-			for _, layer in ipairs(state.layers) do sampling(label, layer) end
 		end
 	end
 	local current = clockSeconds()
