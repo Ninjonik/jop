@@ -398,19 +398,17 @@ export function EddMessageComposer({
                     }}
                   />
                 </label>
-                {!text &&
-                  !modeChange &&
-                  !['cancel', 'correction', 'note', 'wait'].includes(kind) && (
-                    <textarea
-                      rows={1}
-                      className="aero-input"
-                      aria-label={t('Doplňujúci text alebo dôvod')}
-                      placeholder={t('Doplňujúci text alebo dôvod')}
-                      maxLength={500}
-                      value={text}
-                      onChange={(e) => setText(e.target.value)}
-                    />
-                  )}
+                {!modeChange && !['cancel', 'correction', 'note', 'wait'].includes(kind) && (
+                  <textarea
+                    rows={1}
+                    className="aero-input"
+                    aria-label={t('Doplňujúci text alebo dôvod')}
+                    placeholder={t('Doplňujúci text alebo dôvod')}
+                    maxLength={500}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                  />
+                )}
               </details>
               {kind === 'odhlaska' && (
                 <label>
