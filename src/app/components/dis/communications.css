@@ -22,13 +22,15 @@
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
-  padding: 9px 10px;
+  padding: 5px 8px;
   border-bottom: 1px solid var(--aero-panel-border);
 }
 .comms-heading-name {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   min-width: 0;
-  gap: 2px;
+  gap: 2px 8px;
 }
 .comms-heading-name strong {
   font-size: 15px;
@@ -266,4 +268,58 @@
 }
 .comms-redesign .edd-chat-presets > .edd-global-composer {
   max-height: min(var(--comms-composer-height, 215px), 48vh);
+}
+
+.comms-redesign .session-chat-tabs {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  max-height: 96px;
+}
+.comms-tab-group {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 3px;
+  min-width: 0;
+}
+.comms-tab-group:has(> .comms-tab-items:first-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.comms-tab-label {
+  align-self: center;
+  color: var(--aero-text-muted);
+  font-weight: 600;
+}
+.comms-tab-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.comms-redesign .session-chat-tab > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 5px;
+}
+.comms-tab-title {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.comms-tab-title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.comms-tab-title small {
+  color: var(--aero-text-muted);
+}
+.comms-tab-title strong {
+  flex-shrink: 0;
+}
+.comms-redesign .session-chat-tab.is-drop-target {
+  outline: 2px solid var(--grid-row-selected-border);
+  outline-offset: -2px;
 }

@@ -111,18 +111,12 @@ export function ContactDirectory({
                     >
                       <AeroIcon name={group.icon} />
                       <span>
-                        {contact.kind === 'driver' && contact.operatorName
-                          ? contact.operatorName
-                          : contact.name}
-                        {contact.trainNumber && (
-                          <b className="comms-train-number">{contact.trainNumber}</b>
-                        )}
-                        {(location ||
-                          (contact.operatorName && contact.kind === 'station') ||
-                          !!contact.trainsHere?.length) && (
+                        {contactTitle(contact)}
+                        {(location || contactEmployee(contact) || !!contact.trainsHere?.length) && (
                           <small>
                             {[
-                              contact.kind === 'station' ? contact.operatorName : location,
+                              contactEmployee(contact),
+                              location,
                               contact.location?.trackLabel,
                               ...(contact.trainsHere || []).map(
                                 (train) => train.trainNumber + ' · ' + train.name,
@@ -216,4 +210,165 @@ export function CommunicationsComposer({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
+}
+
+export function contactTitle(contact: ChatContact) {
+  return contact.kind === 'driver' ? contact.trainNumber || contact.name : contact.name;
+}
+
+export function contactEmployee(contact: ChatContact) {
+  return contact.kind === 'station'
+    ? contact.operatorName
+    : contact.kind === 'driver' && contact.trainNumber
+      ? contact.operatorName || contact.robloxUsername
+      : undefined;
+}
+
+export function ConversationTabs({
+  contacts,
+  target,
+  unread = {},
+  activeCallKey,
+  onSelect,
+  onClose,
+  onMove,
+}: {
+  contacts: ChatContact[];
+  target: string;
+  unread?: Record<string, number>;
+  activeCallKey?: string;
+  onSelect: (key: string) => void;
+  onClose: (key: string) => void;
+  onMove: (from: string, to: string) => void;
+}) {
+  const t = useTranslation();
+  const dragging = useRef<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const groups = [
+    { kind: 'session', label: 'Celá relácia' },
+    { kind: 'station', label: 'Stanice' },
+    { kind: 'driver', label: 'Rušňovodiči' },
+  ] as const;
+  return (
+    <div className="session-chat-tabs" aria-label={t('Rozhovory')}>
+      {groups.map(({ kind, label }) => {
+        const members = contacts.filter((contact) => contact.kind === kind);
+        if (!members.length) return null;
+        return (
+          <section className="comms-tab-group" key={kind} aria-label={t(label)}>
+            {kind !== 'session' && <small className="comms-tab-label">{t(label)}</small>}
+            <div className="comms-tab-items">
+              {members.map((contact, index) => {
+                const key = chatEndpointKey(contact);
+                const name = kind === 'session' ? t(label) : contactTitle(contact);
+                const employee = contactEmployee(contact);
+                return (
+                  <div
+                    key={key}
+                    className={[
+                      'session-chat-tab',
+                      key === target && 'is-selected',
+                      dropTarget === key && 'is-drop-target',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    draggable={kind !== 'session'}
+                    onDragStart={(event) => {
+                      dragging.current = key;
+                      event.dataTransfer.setData('text/plain', key);
+                      event.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragOver={(event) => {
+                      if (!dragging.current?.startsWith(kind + ':') || dragging.current === key)
+                        return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                      if (dropTarget !== key) setDropTarget(key);
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      if (dragging.current) onMove(dragging.current, key);
+                      dragging.current = null;
+                      setDropTarget(null);
+                    }}
+                    onDragEnd={() => {
+                      dragging.current = null;
+                      setDropTarget(null);
+                    }}
+                    onContextMenu={
+                      kind === 'session'
+                        ? undefined
+                        : (event) => {
+                            event.preventDefault();
+                            onClose(key);
+                          }
+                    }
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={key === target}
+                      title={
+                        contact.robloxUsername ? t('Roblox: {0}', contact.robloxUsername) : name
+                      }
+                      onClick={() => onSelect(key)}
+                      onKeyDown={(event) => {
+                        if (kind === 'session' || !event.altKey) return;
+                        const step =
+                          event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+                        const destination = members[index + step];
+                        if (step && destination) {
+                          event.preventDefault();
+                          onMove(key, chatEndpointKey(destination));
+                        }
+                      }}
+                    >
+                      <AeroIcon
+                        name={
+                          kind === 'driver' ? 'train' : kind === 'station' ? 'station' : 'staff'
+                        }
+                      />
+                      <span className="comms-tab-title">
+                        <strong>{name}</strong>
+                        {employee && <small>{employee}</small>}
+                      </span>
+                      {unread[key] ? <span className="comms-unread">{unread[key]}</span> : null}
+                      {activeCallKey === key ? ' •' : ''}
+                    </button>
+                    {kind !== 'session' && (
+                      <button
+                        type="button"
+                        className="session-chat-tab-close"
+                        aria-label={t('Zavrieť rozhovor {0}', name)}
+                        title={t('Zavrieť rozhovor')}
+                        onClick={() => onClose(key)}
+                      >
+                        <AeroIcon name="close" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+export function reorderConversationTabs(tabs: ChatContact[], from: string, to: string) {
+  const source = tabs.findIndex((tab) => chatEndpointKey(tab) === from);
+  const destination = tabs.findIndex((tab) => chatEndpointKey(tab) === to);
+  if (
+    source < 0 ||
+    destination < 0 ||
+    source === destination ||
+    tabs[source].kind === 'session' ||
+    tabs[source].kind !== tabs[destination].kind
+  )
+    return tabs;
+  const ordered = [...tabs];
+  ordered.splice(source, 1);
+  ordered.splice(destination, 0, tabs[source]);
+  return ordered;
 }

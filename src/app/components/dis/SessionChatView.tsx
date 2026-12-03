@@ -33,6 +33,10 @@ import {
   CommunicationsComposer,
   ContactDirectory,
   ConversationHeading,
+  ConversationTabs,
+  contactEmployee,
+  contactTitle,
+  reorderConversationTabs,
 } from './CommunicationsLayout';
 import { playMessageSound } from './message-sounds';
 
@@ -71,12 +75,12 @@ export function SessionChatView({
   );
   const terminal = useRadioTerminal(voiceSocket, connected);
   const [contacts, setContacts] = useState<ChatContact[]>([globalChatContact]);
-  const [receivedMessages, setMessages] = useState<DisplayMessage[]>([]);
   const storageKey = JSON.stringify(['dis-chat', profile?.userId, sessionId, stationId]);
   const [restored] = useState<{
     target?: string;
     tabs?: ChatContact[];
     drafts?: Record<string, string>;
+    unfinished?: DisplayMessage[];
   }>(() => {
     try {
       return JSON.parse(sessionStorage.getItem(storageKey) || '{}');
@@ -84,6 +88,19 @@ export function SessionChatView({
       return {};
     }
   });
+  const [receivedMessages, setMessages] = useState<DisplayMessage[]>(() =>
+    (restored.unfinished || [])
+      .filter(
+        (message) =>
+          message.sessionId === sessionId &&
+          message.sender.kind === mode &&
+          message.sender.id === (mode === 'station' ? stationId : profile?.userId) &&
+          message.senderUserId === profile?.userId &&
+          message._id.startsWith('pending-') &&
+          message.clientMessageId,
+      )
+      .map((message) => ({ ...message, delivery: 'failed' })),
+  );
   const [target, setTarget] = useState(restored.target || chatEndpointKey(globalChatContact));
   const [tabs, setTabs] = useState<ChatContact[]>(restored.tabs || [globalChatContact]);
   const [activeCall, setActiveCall] = useState<ChatContact | null>(null);
@@ -91,9 +108,12 @@ export function SessionChatView({
   const [drafts, setDrafts] = useState<Record<string, string>>(restored.drafts || {});
   useEffect(() => {
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify({ target, tabs, drafts }));
+      const unfinished = receivedMessages
+        .filter((message) => message.delivery && message._id.startsWith('pending-'))
+        .slice(-20);
+      sessionStorage.setItem(storageKey, JSON.stringify({ target, tabs, drafts, unfinished }));
     } catch {}
-  }, [storageKey, target, tabs, drafts]);
+  }, [storageKey, target, tabs, drafts, receivedMessages]);
   const text = drafts[target] ?? '';
   const [error, setError] = useState('');
   const [selfName, setSelfName] = useState('');
@@ -513,57 +533,30 @@ export function SessionChatView({
               </button>
             )}
           </div>
-          <div className="session-chat-tabs" role="group" aria-label={t('Rozhovory')}>
-            {tabs.map((tab) => {
-              const key = chatEndpointKey(tab);
-              const currentContact =
-                contacts.find((contact) => chatEndpointKey(contact) === key) ?? tab;
-              const name =
-                currentContact.kind === 'session' ? t('Celá relácia') : currentContact.name;
-              return (
-                <div
-                  key={key}
-                  className={`session-chat-tab ${key === target ? 'is-selected' : ''}`}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={key === target}
-                    title={
-                      currentContact.robloxUsername
-                        ? t('Roblox: {0}', currentContact.robloxUsername)
-                        : name
-                    }
-                    onClick={() => chooseTarget(key)}
-                  >
-                    <span>{name}</span>
-                    {currentContact.robloxUsername && (
-                      <small className="chat-roblox-name">
-                        {t('Roblox: {0}', currentContact.robloxUsername)}
-                      </small>
-                    )}
-                    {unread[key] ? ` (${unread[key]})` : ''}
-                    {activeCall && chatEndpointKey(activeCall) === key ? ' •' : ''}
-                  </button>
-                  {tab.kind !== 'session' && (
-                    <button
-                      type="button"
-                      className="session-chat-tab-close"
-                      aria-label={t('Zavrieť rozhovor {0}', name)}
-                      title={t('Zavrieť rozhovor')}
-                      onClick={() => closeTab(key)}
-                    >
-                      <AeroIcon name="close" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <ConversationTabs
+            contacts={tabs.map(
+              (tab) =>
+                contacts.find((contact) => chatEndpointKey(contact) === chatEndpointKey(tab)) ??
+                tab,
+            )}
+            target={target}
+            unread={unread}
+            activeCallKey={activeCall ? chatEndpointKey(activeCall) : undefined}
+            onSelect={chooseTarget}
+            onClose={closeTab}
+            onMove={(from, to) =>
+              setTabs((previous) => reorderConversationTabs(previous, from, to))
+            }
+          />
           <ConversationHeading
             name={
-              recipient?.kind === 'session' ? t('Celá relácia') : recipient?.name || t('Rozhovory')
+              recipient?.kind === 'session'
+                ? t('Celá relácia')
+                : recipient
+                  ? contactTitle(recipient)
+                  : t('Rozhovory')
             }
-            detail={recipient?.robloxUsername}
+            detail={recipient && (contactEmployee(recipient) || recipient.robloxUsername)}
           />
           <div
             className="session-chat-voice"

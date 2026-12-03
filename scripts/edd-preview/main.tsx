@@ -5,6 +5,10 @@ import {
   CommunicationsComposer,
   ContactDirectory,
   ConversationHeading,
+  ConversationTabs,
+  contactEmployee,
+  contactTitle,
+  reorderConversationTabs,
 } from '@/app/components/dis/CommunicationsLayout';
 import { DisClockOffsetButton } from '@/app/components/dis/DisClock';
 import { EddMessageComposer } from '@/app/components/dis/EddMessageComposer';
@@ -278,6 +282,16 @@ function PreviewChat({
       operatorName: 'R. Kováč',
     },
   ];
+  const [openTabs, setOpenTabs] = useState(sampleContacts);
+  const tabs = openTabs.map(
+    (tab) => sampleContacts.find((contact) => contact.id === tab.id) ?? tab,
+  );
+  const selectContact = (contact: ChatContact) => {
+    setOpenTabs((previous) =>
+      previous.some((item) => item.id === contact.id) ? previous : [...previous, contact],
+    );
+    onTarget(contact.id);
+  };
   const activeContact = sampleContacts.find((c) => c.id === target) || sampleContacts[0];
   const saved = previewChatHistory(stationId, target);
   useEffect(() => {
@@ -295,25 +309,26 @@ function PreviewChat({
         contacts={sampleContacts}
         target={chatEndpointKey(activeContact)}
         unread={{}}
-        onSelect={(contact) => onTarget(contact.id)}
+        onSelect={selectContact}
       />
-      <div className="session-chat-tabs">
-        {sampleContacts.map((contact) => (
-          <div
-            key={contact.id}
-            className={'session-chat-tab' + (contact.id === target ? ' is-selected' : '')}
-          >
-            <button
-              type="button"
-              aria-pressed={contact.id === target}
-              onClick={() => onTarget(contact.id)}
-            >
-              {contact.name}
-            </button>
-          </div>
-        ))}
-      </div>
-      <ConversationHeading name={activeContact.name} detail={activeContact.robloxUsername} />
+      <ConversationTabs
+        contacts={tabs}
+        target={chatEndpointKey(activeContact)}
+        onSelect={(key) => {
+          const contact = tabs.find((item) => chatEndpointKey(item) === key);
+          if (contact) selectContact(contact);
+        }}
+        onClose={(key) => {
+          const remaining = tabs.filter((tab) => chatEndpointKey(tab) !== key);
+          setOpenTabs(remaining);
+          if (key === chatEndpointKey(activeContact)) onTarget(remaining.at(-1)?.id || '');
+        }}
+        onMove={(from, to) => setOpenTabs(reorderConversationTabs(tabs, from, to))}
+      />
+      <ConversationHeading
+        name={contactTitle(activeContact)}
+        detail={contactEmployee(activeContact)}
+      />
       <div className="session-chat-log" role="log" aria-label={t('Správy vo vybranom rozhovore')}>
         {!messages.length && <p className="comms-empty">{t('Zatiaľ žiadne správy.')}</p>}
         {messages.map((message) => (

@@ -146,9 +146,9 @@ function DisPortalShell() {
   );
   const placeId = singlePlaceSessionMode
     ? places.defaultPlaceId || places.places[0]?.placeId || ''
-    : placeChoice === null
+    : !places.places.some((place) => place.placeId === placeChoice)
       ? places.defaultPlaceId
-      : placeChoice;
+      : placeChoice || '';
   const selectedPlace = places.places.find((place) => place.placeId === placeId);
   const { value: networkResult, error: networkError } = useDisResource<Network>(
     user && selectedPlace
@@ -175,6 +175,53 @@ function DisPortalShell() {
     setTab(next);
   }
   const [scope, setScope] = useState<Scope | null>(null);
+  const workspaceKey = profile ? 'dis-workspace:' + profile.userId : '';
+  const [restoredWorkspace, setRestoredWorkspace] = useState('');
+  useEffect(() => {
+    if (!profile || !workspaceKey || restoredWorkspace === workspaceKey) return;
+    if (restoredWorkspace) {
+      setWorkingMode(null);
+      setPlaceChoice(null);
+      setScope(null);
+      setTab('sessions');
+      setVisitedViews({ sessions: true });
+    }
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(workspaceKey) || 'null');
+      if (
+        saved &&
+        ['admin', 'dispatcher', 'driver'].includes(saved.mode) &&
+        canUseWorkingMode(profile.role, saved.mode)
+      ) {
+        setWorkingMode(saved.mode);
+        if (typeof saved.place === 'string') setPlaceChoice(saved.place);
+        if (
+          typeof saved.scope?.sessionId === 'string' &&
+          typeof saved.scope?.stationId === 'string'
+        )
+          setScope(saved.scope);
+        if (['sessions', 'runtime', 'edd', 'tpv', 'driver', 'settings'].includes(saved.tab)) {
+          setTab(saved.tab);
+          setVisitedViews({ sessions: true, [saved.tab]: true });
+        }
+      }
+    } catch {}
+    setRestoredWorkspace(workspaceKey);
+  }, [profile, restoredWorkspace, workspaceKey]);
+  useEffect(() => {
+    if (!workspaceKey || restoredWorkspace !== workspaceKey) return;
+    try {
+      sessionStorage.setItem(
+        workspaceKey,
+        JSON.stringify({
+          mode: workingMode,
+          place: placeChoice,
+          scope,
+          tab,
+        }),
+      );
+    } catch {}
+  }, [workspaceKey, restoredWorkspace, workingMode, placeChoice, scope, tab]);
   const [tool, setTool] = useState<{ url: string; title: string } | null>(null);
   const [appearance, setAppearance] = useUserPreference<{ dark: boolean }>('appearance', {
     dark: false,
@@ -195,7 +242,11 @@ function DisPortalShell() {
       ? scope
       : null;
   // Remember the automatic choice so later polling cannot replace it with another session.
-  if (!selectedScope?.sessionId && network.sessions.length === 1) {
+  if (
+    restoredWorkspace === workspaceKey &&
+    !selectedScope?.sessionId &&
+    network.sessions.length === 1
+  ) {
     const sessionId = network.sessions[0].sessionId;
     setScope({
       sessionId,
@@ -948,7 +999,7 @@ function DisPortalShell() {
               responsive
             >
               <SessionChatView
-                key={`${current.sessionId}/${workingMode}/${workingMode === 'dispatcher' && ownsStation ? current.stationId : 'self'}`}
+                key={`${profile.userId}/${current.sessionId}/${workingMode}/${workingMode === 'dispatcher' && ownsStation ? current.stationId : 'self'}`}
                 sessionId={current.sessionId}
                 stationId={workingMode === 'dispatcher' && ownsStation ? current.stationId : ''}
                 contactToOpen={chatToOpen}
