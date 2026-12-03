@@ -147,6 +147,17 @@ test('inline entry retains a failed draft and safely updates its revision throug
     records: [{ ...entry, journalStartedAt: '2005-06-01T10:00:00Z' }],
     timetables: [],
     controlledStations: ['kolarovo'],
+    stationId: 'kolarovo',
+    messages: [
+      {
+        id: 'offer',
+        kind: 'expected',
+        trainNumber: entry.trainNumber,
+        fromStation: 'vesele',
+        toStation: 'kolarovo',
+        time: '14:54',
+      } as EddMessage,
+    ],
     date: '2005-06-01',
     now: '14:55',
     busy: false,
@@ -169,7 +180,11 @@ test('inline entry retains a failed draft and safely updates its revision throug
     }
   });
   await render();
-  const plainCell = container.querySelector('tbody tr td')!;
+  assert.ok(container.querySelector('tbody tr:first-child .edd-offer-mark.pending'));
+  assert.equal(container.querySelector('tbody tr:nth-child(2) .edd-offer-mark'), null);
+  const plainCell = container
+    .querySelector('.edd-offer-mark.pending')!
+    .closest('tr')!.firstElementChild!;
   await act(async () => {
     plainCell.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
     plainCell.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
@@ -271,4 +286,45 @@ test('inline entry retains a failed draft and safely updates its revision throug
     ).disabled,
     true,
   );
+
+  const [offer] = props.messages;
+  for (const [stationId, movement, side] of [
+    ['kolarovo', 'terminus', 'arrival'],
+    ['vesele', 'origin', 'departure'],
+  ] as const) {
+    for (const [kind, mark] of [
+      [null, 'pending'],
+      ['accept', 'accepted'],
+      ['wait', 'refused'],
+    ] as const) {
+      const messages: EddMessage[] = [offer];
+      if (kind)
+        messages.unshift({
+          ...offer,
+          id: 'reply',
+          kind,
+          fromStation: offer.toStation,
+          toStation: offer.fromStation,
+          replyToId: offer.id,
+          expectedDepartureReply: true,
+        });
+      await act(async () =>
+        root.render(
+          createElement(EddJournalGrid, {
+            ...props,
+            stationId,
+            messages,
+            records: [{ ...props.records[0], stationId, movement }],
+          }),
+        ),
+      );
+      const marker = container.querySelector('.edd-offer-mark');
+      assert.ok(marker?.classList.contains(mark), stationId + ' ' + mark);
+      assert.ok(
+        marker
+          .closest('td')
+          ?.querySelector('[data-edd-cell="train:' + side + ':expectedDeparture"]'),
+      );
+    }
+  }
 });

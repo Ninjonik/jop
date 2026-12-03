@@ -611,16 +611,21 @@ export function EddJournalGrid({
                       draft.side === side &&
                       draft.field === field;
                     const value = cellValue(record, side, field);
+                    const neighbour = record.neighbourStations?.[side];
                     const offer =
-                      field === 'expectedDeparture' && side === 'departure'
-                        ? messages.find(
-                            (m) =>
-                              m.kind === 'expected' &&
-                              m.fromStation === stationId &&
-                              m.trainNumber === record.trainNumber &&
-                              (!record.neighbourStations?.departure ||
-                                record.neighbourStations.departure === m.toStation),
-                          )
+                      field === 'expectedDeparture'
+                        ? messages.find((message) => {
+                            if (
+                              message.kind !== 'expected' ||
+                              message.trainNumber !== record.trainNumber
+                            )
+                              return false;
+                            const local =
+                              side === 'arrival' ? message.toStation : message.fromStation;
+                            const remote =
+                              side === 'arrival' ? message.fromStation : message.toStation;
+                            return local === stationId && (!neighbour || neighbour === remote);
+                          })
                         : undefined;
                     const answer = offer && responses.get(offer.id);
                     const offerStatus =
