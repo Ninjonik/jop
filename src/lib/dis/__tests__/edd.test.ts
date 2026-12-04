@@ -170,7 +170,7 @@ test('Z1 presets distinguish passage, alternate track, acknowledgement and arriv
   );
   assert.match(
     formatEddMessage({ ...report, kind: 'offer' }, 'sk'),
-    /po 2\. koľaji vlak 3150 s prechodom v Veselom/,
+    /po 2\. koľaji vlak 3150 s prechodom vo Veselom/,
   );
   assert.match(
     formatEddMessage({ ...report, kind: 'query', destinationGenitive: 'Kolárova' }, 'sk'),
