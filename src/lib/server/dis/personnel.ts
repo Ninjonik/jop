@@ -7,11 +7,29 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { databaseId, disDatabase, DisError, listDocuments } from './appwrite';
 import { ensurePersonnelCallsigns } from './callsigns';
+import { importRobloxPersonnel } from './import-personnel';
 import { readShiftPlan } from './shift-planning';
 
 type StoredShift = Models.Document & Omit<PlannedShift, 'plan'> & { planJson?: string };
 
+let rosterRefreshedAt = 0;
+let rosterRefresh: Promise<unknown> | undefined;
 export async function loadStaff() {
+  let syncWarning: string | undefined;
+  if (process.env.ROBLOX_GROUP_ID && Date.now() - rosterRefreshedAt > 300000) {
+    rosterRefresh ??= importRobloxPersonnel(process.env.ROBLOX_GROUP_ID, true)
+      .then(() => {
+        rosterRefreshedAt = Date.now();
+      })
+      .finally(() => {
+        rosterRefresh = undefined;
+      });
+    try {
+      await rosterRefresh;
+    } catch {
+      syncWarning = 'Roblox skupinu sa nepodarilo obnoviť. Zobrazený je uložený personál.';
+    }
+  }
   let profiles = await listDocuments<Models.Document & UserProfile>('profiles');
   const numbers = new Set<string>();
   const needsRepair = profiles.some((profile) => {
@@ -21,7 +39,7 @@ export async function loadStaff() {
     return false;
   });
   if (needsRepair) profiles = await ensurePersonnelCallsigns();
-  return { profiles: profiles.sort((a, b) => a.name.localeCompare(b.name)) };
+  return { profiles: profiles.sort((a, b) => a.name.localeCompare(b.name)), syncWarning };
 }
 export async function assessStaff(body: unknown) {
   const { id, ...assessment } = z
