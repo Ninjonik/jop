@@ -19,8 +19,10 @@ import {
 import type { BlockMethod } from '@/lib/dis/edd-block';
 import {
   canEditJournalColumn,
+  confirmedTelephoneMode,
   journalEditSchema,
   journalMessageUpdates,
+  telephoneProcedureApplies,
 } from '@/lib/dis/edd-journal';
 import { seedRailwayNetwork } from '@/lib/dis/railway-network';
 import { invalidateDisReads } from '@/lib/dis/read-cache';
@@ -439,15 +441,18 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     r.revision++;
   } else if (c.command === 'send') {
     const source = messages.find((m) => m.id === c.replyToId);
-    const mode = messages
-      .filter(
-        (m) =>
-          ['telephone-start', 'telephone-end'].includes(m.kind) &&
-          [m.fromStation, m.toStation].includes(stationId) &&
-          [m.fromStation, m.toStation].includes(c.toStation),
-      )
-      .at(-1);
-    const telephoneWorking = mode?.kind === 'telephone-start';
+    const mode = confirmedTelephoneMode(
+      messages,
+      stationId,
+      c.toStation,
+      source?.lineTrack || c.lineTrack,
+    );
+    const telephoneWorking =
+      telephoneProcedureApplies(
+        mode,
+        c.kind === 'odhlaska' ? 'clearanceAt' : 'acceptedAt',
+        c.kind === 'odhlaska' || ['accept', 'wait'].includes(c.kind) ? c.toStation : stationId,
+      ) || blockMode === 'telephone';
     if (
       blockMode !== 'telephone' &&
       ['offer', 'accept', 'wait', 'cancel', 'odhlaska'].includes(c.kind) &&
@@ -479,6 +484,18 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
       operator: stationId === 'kolarovo' ? 'Novák' : 'Kováč',
       userId: stationId,
       ...forms,
+      ...((c.telephoneScope || c.kind === 'query' || c.alternateConnection) && {
+        receivingStation:
+          c.toStation === 'vesele' ? 'Veselé' : c.toStation === 'kolarovo' ? 'Kolárovo' : 'Lubina',
+      }),
+      ...(c.kind === 'query' && {
+        destinationGenitive:
+          c.toStation === 'vesele'
+            ? 'Veselého'
+            : c.toStation === 'kolarovo'
+              ? 'Kolárova'
+              : 'Lubiny',
+      }),
       ...(c.kind === 'accept' && original
         ? {
             time: original.time,
@@ -511,6 +528,14 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     return { message: m } as T;
   } else if (c.command === 'receive') {
     const m = messages.find((m) => m.id === c.id && m.toStation === stationId)!;
+    if (
+      c.acknowledge &&
+      m.telephoneScope &&
+      !m.trainNumber &&
+      !m.acknowledgedAt &&
+      m.date + 'T' + m.time > clock().date + 'T' + clock().minuteTime
+    )
+      throw new Error('Potvrďte zmenu až po dosiahnutí času účinnosti.');
     m.deliveredAt ||= new Date().toISOString();
     if (c.acknowledge) {
       m.acknowledgedAt ||= new Date().toISOString();
@@ -530,6 +555,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
         record.revision++;
       }
     }
+    invalidateDisReads(['/api/dis/edd']);
     return { message: m } as T;
   }
   return {} as T;

@@ -155,6 +155,10 @@ export type EddMessage = {
   expectedDepartureReply?: boolean;
   passage?: boolean;
   lineTrack?: string;
+  expectedWaitMinutes?: number;
+  alternateConnection?: string;
+  telephoneScope?: 'full' | 'clearance' | 'directional';
+  telephoneDirection?: 'towards-recipient' | 'towards-sender';
   destinationGenitive?: string;
   receivingStation?: string;
   telephoneWorking?: boolean;
@@ -196,6 +200,87 @@ export function formatEddMessage(
   const n = m.trainNumber,
     t = m.time.slice(0, 5),
     who = acknowledgement ? m.acknowledgedBy || '' : m.operator;
+  if (m.telephoneScope && (m.kind === 'telephone-start' || m.kind === 'telephone-end')) {
+    const start = m.kind === 'telephone-start';
+    const at = m.trainNumber
+      ? (locale === 'sk' ? 'Vlakom ' : 'From train ') + n
+      : (locale === 'sk' ? 'Od ' : 'From ') + t;
+    const pair =
+      locale === 'sk'
+        ? 'medzi stanicami ' + m.stationName + ' a ' + m.receivingStation
+        : 'between ' + m.stationName + ' and ' + m.receivingStation;
+    const track = m.lineTrack
+      ? locale === 'sk'
+        ? ' po ' + m.lineTrack + '. traťovej koľaji'
+        : ' on line track ' + m.lineTrack
+      : '';
+    const towardsSender = m.telephoneDirection === 'towards-sender';
+    const directionFrom = towardsSender ? m.receivingStation || '' : m.stationName;
+    const directionTo = towardsSender ? m.stationName : m.receivingStation || '';
+    const direction =
+      locale === 'sk'
+        ? 'z ' +
+          stationForms(directionFrom).stationGenitive +
+          ' do ' +
+          stationForms(directionTo).stationGenitive
+        : 'from ' + directionFrom + ' to ' + directionTo;
+    const instruction =
+      locale === 'sk'
+        ? start
+          ? m.telephoneScope === 'clearance'
+            ? 'dávajte ' + pair + track + ' telefonické odhlášky v smere ' + direction
+            : 'zavádzam ' +
+              pair +
+              track +
+              ' telefonické dorozumievanie' +
+              (m.telephoneScope === 'directional'
+                ? ', telefonické odhlášky dávajte len v smere ' + direction
+                : '')
+          : 'je ' +
+            pair +
+            track +
+            ' obnovená jazda vlakov podľa traťového zabezpečovacieho zariadenia'
+        : start
+          ? m.telephoneScope === 'clearance'
+            ? 'give telephone clearances ' + pair + track + ' towards ' + direction
+            : 'I am introducing telephone working ' +
+              pair +
+              track +
+              (m.telephoneScope === 'directional'
+                ? ', give telephone clearances only towards ' + direction
+                : '')
+          : 'working under the line-block equipment is restored ' + pair + track;
+    const wording = at + ' ' + instruction + '.';
+    return (
+      wording +
+      (acknowledgement ? (locale === 'sk' ? ' Rozumiem, ' : ' Understood, ') : ' ') +
+      who +
+      '.' +
+      (!acknowledgement && m.text ? ' ' + m.text : '')
+    );
+  }
+  if (m.kind === 'odhlaska' && m.alternateConnection) {
+    const receiver = m.receivingStation || m.toStation;
+    const identity =
+      locale === 'sk'
+        ? 'Tu stanica ' + (acknowledgement ? receiver : m.stationName) + ', výpravca ' + who + '. '
+        : 'This is ' +
+          (acknowledgement ? receiver : m.stationName) +
+          ' station, dispatcher ' +
+          who +
+          '. ';
+    const report =
+      locale === 'sk'
+        ? 'Vlak ' + n + ' v ' + m.stationLocative + ' o ' + t
+        : 'Train ' + n + ' at ' + m.stationName + ' at ' + t;
+    return (
+      identity +
+      report +
+      (acknowledgement ? (locale === 'sk' ? ', rozumel ' : ', understood ') : '. ') +
+      who +
+      '.'
+    );
+  }
   if (acknowledgement) {
     if (m.kind === 'odhlaska')
       return locale === 'sk'
@@ -263,10 +348,13 @@ export function formatEddMessage(
         t +
         track +
         '.',
-      wait: 'No, wait.',
+      wait:
+        'No, wait.' +
+        (m.expectedWaitMinutes ? ' Expected wait: ' + m.expectedWaitMinutes + ' min.' : ''),
       expected: report,
       arrival: `Train ${n} arrived at ${m.stationName} at ${t}.`,
-      departure: `Train ${n} departed ${m.stationName} at ${t}.`,
+      departure:
+        'Train ' + n + (m.passage ? ' passed ' : ' departed ') + m.stationName + ' at ' + t + '.',
       odhlaska: `Train ${n} at ${m.stationName}.`,
       query:
         'Has train ' +
@@ -285,10 +373,18 @@ export function formatEddMessage(
     'telephone-end': 'Ukončené telefonické dorozumievanie.',
     offer: 'Prijmete' + track + ' vlak ' + n + movement + ' o ' + t + '?',
     accept: 'Áno, prijímam' + track + ' vlak ' + n + movement + ' o ' + t + '.',
-    wait: 'Nie, čakajte.',
+    wait:
+      'Nie, čakajte.' +
+      (m.expectedWaitMinutes ? ' Predpokladané čakanie: ' + m.expectedWaitMinutes + ' min.' : ''),
     expected: report,
     arrival: `Vlak ${n} prišiel do stanice ${m.stationName} o ${t}.`,
-    departure: `Vlak ${n} odišiel zo stanice ${m.stationName} o ${t}.`,
+    departure:
+      'Vlak ' +
+      n +
+      (m.passage ? ' prešiel ' + atStation : ' odišiel zo stanice ' + m.stationName) +
+      ' o ' +
+      t +
+      '.',
     odhlaska: `Vlak ${n} v ${m.stationLocative}.`,
     query: 'Došiel vlak ' + n + (m.destinationGenitive ? ' do ' + m.destinationGenitive : '') + '?',
     occupied: 'Trať obsadená.',
@@ -329,6 +425,10 @@ export function offsetEddTime(planned: string, date: string, offsetMinutes: numb
 
 /** Explicit preset submission; requestId is retained for retries of this exact message. */
 export type EddSendCommand = {
+  expectedWaitMinutes?: number;
+  alternateConnection?: string;
+  telephoneScope?: EddMessage['telephoneScope'];
+  telephoneDirection?: EddMessage['telephoneDirection'];
   passage?: boolean;
   lineTrack?: string;
   sessionId: string;

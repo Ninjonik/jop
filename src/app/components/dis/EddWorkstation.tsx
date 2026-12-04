@@ -120,13 +120,14 @@ export function EddWorkstation({
     setError('');
     setNotice('');
     try {
-      const result = await disFetch<{ record?: EddEntry; handovers?: EddHandover[] }>(
-        '/api/dis/edd',
-        {
-          method: 'POST',
-          body: JSON.stringify({ ...scope, ...payload }),
-        },
-      );
+      const result = await disFetch<{
+        record?: EddEntry;
+        handovers?: EddHandover[];
+        message?: EddMessage;
+      }>('/api/dis/edd', {
+        method: 'POST',
+        body: JSON.stringify({ ...scope, ...payload }),
+      });
       if (
         result.record?.$id === selectedId &&
         (payload as { expectedRevision?: number }).expectedRevision === editRevision
@@ -136,6 +137,16 @@ export function EddWorkstation({
       if ((payload as { command?: string }).command === 'send') playMessageSound('outgoing');
       if (result.handovers)
         applyConfirmed((previous) => ({ ...previous, handovers: result.handovers }));
+      if (result.message) {
+        const updated = result.message;
+        applyConfirmed((previous) => ({
+          ...previous,
+          messages: [
+            updated,
+            ...previous.messages.filter((message) => message.id !== updated.id),
+          ].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        }));
+      }
       if (result.record) {
         const saved = result.record;
         traffic.applyRecord(saved);

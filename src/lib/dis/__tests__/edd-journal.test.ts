@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import type { EddEntry, EddMessage } from '../edd';
 import {
   canEditJournalColumn,
+  confirmedTelephoneMode,
   isJournalEntry,
   journalClearanceActive,
   journalDeviation,
@@ -14,6 +15,7 @@ import {
   journalMessageUpdates,
   journalRows,
   parseJournalTime,
+  telephoneProcedureApplies,
 } from '../edd-journal';
 const entry: EddEntry = {
   $id: 'train',
@@ -365,4 +367,36 @@ test('inline entry retains a failed draft and safely updates its revision throug
   assert.equal(commands.at(-1)?.kind, 'expected');
   assert.equal(commands.at(-1)?.toStation, 'kolarovo');
   assert.equal(commands.at(-1)?.time, '14:55');
+});
+
+test('telephone scope stays pending until confirmed and only affects the selected track and direction', () => {
+  const change = {
+    fromStation: 'kolarovo',
+    toStation: 'vesele',
+    kind: 'telephone-start',
+    telephoneScope: 'clearance',
+    telephoneDirection: 'towards-recipient',
+    lineTrack: '2',
+    createdAt: '2026-12-04T15:00:00Z',
+  } as EddMessage;
+  assert.equal(confirmedTelephoneMode([change], 'kolarovo', 'vesele', '2'), undefined);
+  const confirmed = { ...change, acknowledgedAt: '2026-12-04T15:02:00Z' };
+  assert.equal(confirmedTelephoneMode([confirmed], 'kolarovo', 'vesele', '1'), undefined);
+  const mode = confirmedTelephoneMode([confirmed], 'vesele', 'kolarovo', '2');
+  assert.equal(telephoneProcedureApplies(mode, 'clearanceAt', 'kolarovo'), true);
+  assert.equal(telephoneProcedureApplies(mode, 'clearanceAt', 'vesele'), false);
+  assert.equal(telephoneProcedureApplies(mode, 'acceptedAt', 'kolarovo'), false);
+  const restoration = {
+    ...confirmed,
+    kind: 'telephone-end' as const,
+    createdAt: '2026-12-04T15:03:00Z',
+  };
+  assert.equal(
+    telephoneProcedureApplies(
+      confirmedTelephoneMode([confirmed, restoration], 'kolarovo', 'vesele', '2'),
+      'clearanceAt',
+      'kolarovo',
+    ),
+    false,
+  );
 });

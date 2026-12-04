@@ -1439,3 +1439,15 @@
 .edd-chat-presets .edd-composer-send {
   justify-self: end;
 }
+
+.edd-telephone-agreement {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.edd-telephone-journal td {
+  padding: 5px 8px;
+  color: light-dark(#a5222b, #ff9a9f);
+  text-align: start;
+  white-space: normal;
+}

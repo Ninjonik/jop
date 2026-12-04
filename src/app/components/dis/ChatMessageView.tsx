@@ -132,12 +132,12 @@ export function ChatMessageView({
               <small>{formatEddMessage(edd, locale, true)}</small>
             </details>
           )}
-          {actionsVisible &&
+          {(actionsVisible || edd.telephoneScope) &&
             stationId === edd.toStation &&
             !edd.acknowledgedAt &&
             onAcknowledge && (
               <button className="aero-btn" onClick={() => onAcknowledge(edd.id)}>
-                {t('Potvrdiť príjem')}
+                {t(edd.telephoneScope ? 'Potvrdiť účinnosť' : 'Potvrdiť príjem')}
               </button>
             )}
           {stationId === edd.toStation && edd.kind === 'offer' && !offerAnswered && onEddReply && (

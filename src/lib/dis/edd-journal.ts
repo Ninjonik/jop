@@ -115,3 +115,35 @@ export function journalClearanceActive(entry: EddEntry, side: JournalSide, telep
     !entry.journal?.[side]?.clearanceAt
   );
 }
+
+/** New changes apply only after the receiving dispatcher confirms their effective boundary. */
+export function confirmedTelephoneMode(
+  messages: EddMessage[],
+  station: string,
+  neighbour: string,
+  track?: string,
+) {
+  return messages
+    .filter(
+      (message) =>
+        (message.kind === 'telephone-start' || message.kind === 'telephone-end') &&
+        ((message.fromStation === station && message.toStation === neighbour) ||
+          (message.fromStation === neighbour && message.toStation === station)) &&
+        (!message.telephoneScope || !!message.acknowledgedAt) &&
+        (!message.lineTrack || message.lineTrack === track),
+    )
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+}
+
+export function telephoneProcedureApplies(
+  mode: EddMessage | undefined,
+  column: 'acceptedAt' | 'clearanceAt',
+  trainFrom: string,
+) {
+  if (mode?.kind !== 'telephone-start') return false;
+  if (column === 'acceptedAt') return mode.telephoneScope !== 'clearance';
+  if (!mode.telephoneScope || mode.telephoneScope === 'full') return true;
+  return (
+    trainFrom === (mode.telephoneDirection === 'towards-sender' ? mode.toStation : mode.fromStation)
+  );
+}
