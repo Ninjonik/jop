@@ -1452,3 +1452,51 @@
   text-align: start;
   white-space: normal;
 }
+
+.edd-offer-dialog {
+  display: grid;
+  gap: 12px;
+}
+.edd-offer-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.edd-offer-heading strong {
+  font-size: 15px;
+}
+.edd-offer-heading span,
+.edd-offer-times dt,
+.edd-offer-actions span {
+  color: var(--aero-text-muted);
+}
+.edd-offer-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+.edd-offer-times > div {
+  background: var(--aero-ribbon-bg);
+  border: 1px solid var(--aero-panel-border);
+  padding: 6px 8px;
+}
+.edd-offer-times dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.edd-offer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.edd-offer-actions span {
+  margin-inline-end: auto;
+}
+.edd-offer-confirm {
+  font-weight: 600;
+}

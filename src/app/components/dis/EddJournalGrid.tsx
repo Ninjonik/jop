@@ -21,6 +21,7 @@ import { getStationDisplayName } from '@/lib/station/display-name';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { EddHelp } from './EddHelp';
 import { GvdDialog } from './GvdDialog';
+import { playDepartureOfferSound } from './message-sounds';
 
 type Field = JournalColumn | 'movement';
 type Draft = {
@@ -52,6 +53,7 @@ function cellValue(r: EddEntry, side: JournalSide, field: Field) {
 }
 const isTrack = (field: Field) => field === 'lineTrack' || field === 'stationTrack';
 export function EddJournalGrid({
+  active = true,
   records,
   timetables,
   controlledStations,
@@ -68,6 +70,7 @@ export function EddJournalGrid({
   onDetails,
   isCancelled,
 }: {
+  active?: boolean;
   records: EddEntry[];
   timetables: Timetable[];
   controlledStations: string[];
@@ -156,6 +159,18 @@ export function EddJournalGrid({
   const incoming = messages
     .filter((m) => m.kind === 'expected' && m.toStation === stationId && !responses.has(m.id))
     .reverse();
+  const [dismissedOffers, setDismissedOffers] = useState<Set<string>>(() => new Set());
+  const offer = incoming[0];
+  const offerId = offer?.id;
+  useEffect(() => {
+    if (active && writable && offerId) playDepartureOfferSound(offerId);
+  }, [active, writable, offerId]);
+  const showOffers =
+    active &&
+    writable &&
+    !notes &&
+    !menu &&
+    incoming.some((message) => !dismissedOffers.has(message.id));
   function telephoneNeighbour(record: EddEntry, side: JournalSide, field: Field = 'clearanceAt') {
     const neighbour = record.neighbourStations?.[side];
     if (!neighbour) return undefined;
@@ -171,6 +186,7 @@ export function EddJournalGrid({
       : undefined;
   }
   function answerOffer(message: (typeof messages)[number], accept: boolean) {
+    setError('');
     void onCommand(
       {
         command: 'send',
@@ -441,53 +457,76 @@ export function EddJournalGrid({
               </button>
             </div>
           ))}
-      {incoming.length > 0 && (
-        <section aria-label={t('Ponúknuté predvídané odchody')} className="edd-toolbar">
-          <strong>{t('Ponúknuté predvídané odchody')}</strong>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('Číslo vlaku')}</th>
-                <th>{t('Predv. odchod')}</th>
-                <th>{t('Plán')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {incoming.map((message) => (
-                <tr key={message.id}>
-                  <td>{message.trainNumber}</td>
-                  <td>{message.time}</td>
-                  <td>
-                    {timetables
-                      .find((train) => train.trainNumber === message.trainNumber)
+      {!showOffers && active && writable && incoming.length > 0 && (
+        <div className="edd-toolbar edd-offer-reopen">
+          <button type="button" className="aero-btn" onClick={() => setDismissedOffers(new Set())}>
+            {t('Ponúknuté predvídané odchody')} ({incoming.length})
+          </button>
+        </div>
+      )}
+      {showOffers && offer && (
+        <GvdDialog
+          compact
+          title={t('Ponúknuté predvídané odchody')}
+          onClose={() => setDismissedOffers(new Set(incoming.map((message) => message.id)))}
+        >
+          <div className="edd-offer-dialog">
+            <div className="edd-offer-heading">
+              <strong>
+                {t('Vlak')} {offer.trainNumber}
+              </strong>
+              <span>
+                {getStationDisplayName(offer.fromStation)} → {getStationDisplayName(stationId)}
+              </span>
+            </div>
+            <dl className="edd-offer-times">
+              <div>
+                <dt>{t(offer.passage ? 'Predvídaný prechod' : 'Predv. odchod')}</dt>
+                <dd>{eddClock(offer.time)}</dd>
+              </div>
+              <div>
+                <dt>{t('Plán')}</dt>
+                <dd>
+                  {eddClock(
+                    timetables
+                      .find((train) => train.trainNumber === offer.trainNumber)
                       ?.stops.find(
-                        (stop) => stationKey(stop.station) === stationKey(message.fromStation),
-                      )
-                      ?.departure?.slice(0, 5) || '—'}
-                  </td>
-                  <td>
-                    <button
-                      className="aero-btn"
-                      disabled={busy || !writable}
-                      onClick={() => answerOffer(message, true)}
-                    >
-                      {t('Potvrdiť')}
-                    </button>
-                  </td>
-                  <td>
-                    <button
-                      className="aero-btn"
-                      disabled={busy || !writable}
-                      onClick={() => answerOffer(message, false)}
-                    >
-                      {t('Odmietnuť')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+                        (stop) =>
+                          stationKey(stop.station) ===
+                            stationKey(getStationDisplayName(offer.fromStation)) ||
+                          stationKey(stop.station) === stationKey(offer.fromStation),
+                      )?.departure,
+                  )}
+                </dd>
+              </div>
+            </dl>
+            {offer.text && <p>{offer.text}</p>}
+            {error && <p role="alert">{error}</p>}
+            <div className="edd-offer-actions">
+              {incoming.length > 1 && (
+                <span>
+                  {t('Čakajúce hlásenia')} ({incoming.length})
+                </span>
+              )}
+              <button
+                type="button"
+                className="aero-btn"
+                disabled={busy}
+                onClick={() => answerOffer(offer, false)}
+              >
+                {t('Odmietnuť')}
+              </button>
+              <button
+                type="button"
+                className="aero-btn edd-offer-confirm"
+                disabled={busy}
+                onClick={() => answerOffer(offer, true)}
+              >
+                {t('Potvrdiť')}
+              </button>
+            </div>
+          </div>
+        </GvdDialog>
       )}
       {menu && (
         <GvdDialog compact title={menu.trainNumber} onClose={() => setMenu(null)}>

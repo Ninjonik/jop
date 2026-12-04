@@ -3776,6 +3776,8 @@
   "Ukončiť telefonické dorozumievanie": ["Ukončiť telefonické dorozumievanie","End telephone working"],
   "Archivácia": ["Archivácia","Archive completed trains"],
   "Zobraziť archivované": ["Zobraziť archivované","Show archived trains"],
+  "Predvídaný prechod": ["Predvídaný prechod", "Expected passage"],
+  "Čakajúce hlásenia": ["Čakajúce hlásenia", "Pending reports"],
   "Ponúknuté predvídané odchody": ["Ponúknuté predvídané odchody","Incoming expected departures"],
   "Odmietnuté": ["Odmietnuté","Declined"],
   "Čaká na potvrdenie": ["Čaká na potvrdenie","Awaiting response"],

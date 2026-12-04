@@ -308,7 +308,7 @@ function PreviewChat({
       (message) => message.sender.id === stationId && message.recipient.id === target,
     ),
     saved,
-  );
+  ).filter((message) => !message.edd?.expectedDepartureReply);
   return (
     <aside className="edd-preview-chat comms-redesign">
       <ContactDirectory

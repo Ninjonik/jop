@@ -146,6 +146,7 @@ test('inline entry retains a failed draft and safely updates its revision throug
       : Promise.resolve(false);
   };
   const props = {
+    active: false,
     records: [{ ...entry, journalStartedAt: '2005-06-01T10:00:00Z' }],
     timetables: [],
     controlledStations: ['kolarovo'],
@@ -367,6 +368,24 @@ test('inline entry retains a failed draft and safely updates its revision throug
   assert.equal(commands.at(-1)?.kind, 'expected');
   assert.equal(commands.at(-1)?.toStation, 'kolarovo');
   assert.equal(commands.at(-1)?.time, '14:55');
+
+  props.active = true;
+  props.stationId = 'kolarovo';
+  props.messages = [offer];
+  await render();
+  assert.match(container.querySelector('[role="dialog"]')?.textContent || '', /6206/);
+  await act(async () =>
+    win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+  );
+  assert.equal(container.querySelector('[role="dialog"]'), null);
+  const reopen = container.querySelector(
+    '.edd-offer-reopen button',
+  ) as unknown as HTMLButtonElement;
+  await act(async () => reopen.click());
+  const confirm = container.querySelector('.edd-offer-confirm') as unknown as HTMLButtonElement;
+  await act(async () => confirm.click());
+  assert.equal(commands.at(-1)?.replyToId, offer.id);
+  assert.equal(commands.at(-1)?.kind, 'accept');
 });
 
 test('telephone scope stays pending until confirmed and only affects the selected track and direction', () => {

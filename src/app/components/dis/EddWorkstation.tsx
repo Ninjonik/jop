@@ -341,6 +341,7 @@ export function EddWorkstation({
         <main className="edd-diary">
           {loading && <p className="p-3">{t('Načítavam denník...')}</p>}
           <EddJournalGrid
+            active={active}
             records={records}
             timetables={traffic.value.timetables}
             controlledStations={[stationId, ...value.contacts.map((c) => c.stationId)]}

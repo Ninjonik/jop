@@ -131,7 +131,10 @@ export async function loadChat(body: unknown, profile: UserProfile) {
   const [stations, messages, selectedTrains, stationClaims, locations] = await Promise.all([
     loadSessionStationIds(scope.sessionId),
     (await chatMessagesCollection())
-      .find(chatHistoryFilter(scope.sessionId, scope.endpoint))
+      .find({
+        ...chatHistoryFilter(scope.sessionId, scope.endpoint),
+        'edd.expectedDepartureReply': { $ne: true },
+      })
       .sort({ createdAt: -1, _id: -1 })
       .limit(200)
       .toArray(),
