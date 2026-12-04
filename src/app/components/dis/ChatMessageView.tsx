@@ -81,14 +81,19 @@ export function ChatMessageView({
               data-role={message.senderRole || message.sender.kind}
             >
               <span className="chat-role-dot" aria-hidden="true" />
-              {t(message.senderRole || message.sender.kind)} ·{' '}
+              {t(
+                message.senderRole ||
+                  (message.sender.kind === 'station' ? 'Stanica' : 'Rušňovodič'),
+              )}{' '}
+              ·{' '}
               {message.sender.kind === 'station'
                 ? getStationDisplayName(message.sender.id)
                 : message.sender.name}
             </strong>
-            {(message.sender.kind === 'station' || message.sender.name !== message.senderName) && (
-              <span> ({message.senderName})</span>
-            )}
+            {message.senderName &&
+              (message.sender.kind === 'station' || message.sender.name !== message.senderName) && (
+                <span> ({message.senderName})</span>
+              )}
             {message.senderRobloxUsername && (
               <small className="chat-roblox-name">
                 {t('Roblox: {0}', message.senderRobloxUsername)}
