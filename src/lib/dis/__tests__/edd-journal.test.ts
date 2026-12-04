@@ -366,6 +366,7 @@ test('inline entry retains a failed draft and safely updates its revision throug
     input().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),
   );
   assert.equal(commands.at(-1)?.kind, 'expected');
+  assert.equal(commands.at(-1)?.eddOnly, true);
   assert.equal(commands.at(-1)?.toStation, 'kolarovo');
   assert.equal(commands.at(-1)?.time, '14:55');
 

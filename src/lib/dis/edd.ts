@@ -153,6 +153,7 @@ export type EddMessage = {
   acknowledgedAt?: string;
   acknowledgedBy?: string;
   expectedDepartureReply?: boolean;
+  eddOnly?: boolean;
   passage?: boolean;
   lineTrack?: string;
   expectedWaitMinutes?: number;

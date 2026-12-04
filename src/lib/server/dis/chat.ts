@@ -134,6 +134,7 @@ export async function loadChat(body: unknown, profile: UserProfile) {
       .find({
         ...chatHistoryFilter(scope.sessionId, scope.endpoint),
         'edd.expectedDepartureReply': { $ne: true },
+        'edd.eddOnly': { $ne: true },
       })
       .sort({ createdAt: -1, _id: -1 })
       .limit(200)

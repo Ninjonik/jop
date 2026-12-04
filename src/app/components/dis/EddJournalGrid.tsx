@@ -304,6 +304,7 @@ export function EddJournalGrid({
         const offer = {
           command: 'send',
           kind: 'expected',
+          eddOnly: true,
           passage: d.record.movement === 'pass' && !d.record.actualArrival,
           toStation,
           trainNumber: d.record.trainNumber,

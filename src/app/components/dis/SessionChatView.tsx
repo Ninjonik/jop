@@ -139,7 +139,7 @@ export function SessionChatView({
         message.sessionId === sessionId && message.sender.id === endpointId && mode === 'station',
     ),
     receivedMessages,
-  ).filter((message) => !message.edd?.expectedDepartureReply);
+  ).filter((message) => !message.edd?.expectedDepartureReply && !message.edd?.eddOnly);
   useEffect(() => {
     current.current = { expanded: expanded && !panelCollapsed, target };
   }, [expanded, panelCollapsed, target]);
@@ -193,6 +193,11 @@ export function SessionChatView({
       if (!active || message.sessionId !== sessionId) return;
       onConfirmPreset?.(message);
       if (message.edd?.expectedDepartureReply) return;
+      if (message.edd?.eddOnly) {
+        if (message.edd.kind === 'expected' && message.senderUserId !== profile.userId)
+          playDepartureOfferSound(message.edd.id);
+        return;
+      }
       const alreadySeen = seen.current.has(message._id);
       seen.current.add(message._id);
       if (message.clientMessageId) confirmed.current.add(message.clientMessageId);
