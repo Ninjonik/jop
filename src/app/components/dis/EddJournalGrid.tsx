@@ -641,7 +641,7 @@ export function EddJournalGrid({
                   .reverse()
                   .map((message) => (
                     <tr key={message.id}>
-                      <td colSpan={99}>
+                      <td colSpan={columns.length + 8}>
                         {message.date} · {formatEddMessage(message, locale)}
                         {' · '}
                         {t('Potvrdené')}: {message.acknowledgedBy}
@@ -658,7 +658,7 @@ export function EddJournalGrid({
                 .filter((handover) => handover.to)
                 .map((handover) => (
                   <tr key={handover.id}>
-                    <td colSpan={99}>
+                    <td colSpan={columns.length + 8}>
                       <details>
                         <summary>
                           {handover.date} · {handover.time} · {t('Odovzdal')} {handover.from} ·{' '}
@@ -949,15 +949,18 @@ export function EddJournalGrid({
             );
           })}
         </table>
-        {!shown.length && (
-          <p className="edd-journal-empty">
-            {t(
-              view === 'journal'
-                ? 'Denník zatiaľ nemá prevádzkové zápisy. Vyberte vlak v Pláne vlakov.'
-                : 'Žiadne ďalšie plánované vlaky.',
-            )}
-          </p>
-        )}
+        {!shown.length &&
+          (view !== 'journal' ||
+            (!handovers.some((handover) => handover.to) &&
+              !messages.some((message) => message.telephoneScope && message.acknowledgedAt))) && (
+            <p className="edd-journal-empty">
+              {t(
+                view === 'journal'
+                  ? 'Denník zatiaľ nemá prevádzkové zápisy. Vyberte vlak v Pláne vlakov.'
+                  : 'Žiadne ďalšie plánované vlaky.',
+              )}
+            </p>
+          )}
       </div>
       {draft && (
         <div

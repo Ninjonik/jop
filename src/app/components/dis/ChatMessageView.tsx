@@ -2,7 +2,7 @@
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 import type { ChatMessage } from '@/lib/dis/chat';
 import { chatSystemText } from '@/lib/dis/chat-system';
-import { formatEddMessage, messageLabels, type EddReply } from '@/lib/dis/edd';
+import { formatEddMessage, type EddReply } from '@/lib/dis/edd';
 import { useLocale, useLocaleTag, useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
 import { useTrainWorkspace } from './TrainWorkspace';
@@ -97,7 +97,6 @@ export function ChatMessageView({
           </>
         )}
       </header>
-      {edd && <div className="comms-message-kind">{t(messageLabels[edd.kind])}</div>}
       <div className="comms-message-body">
         {message.announcement && (
           <strong>

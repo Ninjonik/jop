@@ -1446,6 +1446,7 @@
   gap: 6px;
 }
 .edd-telephone-journal td {
+  overflow-wrap: anywhere;
   padding: 5px 8px;
   color: light-dark(#a5222b, #ff9a9f);
   text-align: start;
