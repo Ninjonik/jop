@@ -102,6 +102,9 @@ export function EddWorkstation({
     movement: 'stop' as EddMovement,
   });
   const [details, setDetails] = useState({ track: '', notes: '', movement: 'stop' as EddMovement });
+  const existingManual = value.records.filter(
+    (record) => record.trainNumber === manual.trainNumber.trim(),
+  );
   const [reason, setReason] = useState('');
   function cancelledAt(record: EddEntry) {
     const train = traffic.value.timetables.find((t) =>
@@ -292,7 +295,26 @@ export function EddWorkstation({
           className="edd-toolbar"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await command({ command: 'create', ...manual })) setCreating(false);
+            if (existingManual.length > 1) {
+              setError(
+                'Vlak s týmto číslom už v stanici existuje. Vyberte ho v Denníku alebo v Pláne vlakov.',
+              );
+              return;
+            }
+            const existing = existingManual[0];
+            if (
+              await command(
+                existing
+                  ? {
+                      command: 'edit',
+                      action: 'start',
+                      id: existing.$id,
+                      expectedRevision: existing.revision,
+                    }
+                  : { command: 'create', ...manual },
+              )
+            )
+              setCreating(false);
           }}
         >
           <input
@@ -307,7 +329,8 @@ export function EddWorkstation({
           <select
             className="aero-select"
             aria-label={t('Kategória')}
-            value={manual.trainType}
+            disabled={existingManual.length > 0}
+            value={existingManual[0]?.trainType || manual.trainType}
             onChange={(e) => setManual({ ...manual, trainType: e.target.value })}
           >
             <TrainCategoryOptions />
@@ -315,7 +338,8 @@ export function EddWorkstation({
           <select
             className="aero-select"
             aria-label={t('Druh pohybu')}
-            value={manual.movement}
+            disabled={existingManual.length > 0}
+            value={existingManual[0]?.movement || manual.movement}
             onChange={(e) => setManual({ ...manual, movement: e.target.value as EddMovement })}
           >
             {Object.entries(movementNames).map(([key, label]) => (
@@ -327,14 +351,18 @@ export function EddWorkstation({
           <input
             className="aero-input edd-track"
             aria-label={t('Koľaj')}
+            disabled={existingManual.length > 0}
             placeholder={t('Koľaj')}
             maxLength={16}
-            value={manual.track}
+            value={existingManual[0]?.track ?? manual.track}
             onChange={(e) => setManual({ ...manual, track: e.target.value })}
           />
           <button className="aero-btn" disabled={busy}>
-            {t('Pridať vlak')}
+            {t(existingManual.length ? 'Zaradiť do Denníka' : 'Pridať vlak')}
           </button>
+          {existingManual.length > 0 && (
+            <span>{t('Vlak už existuje. Použijú sa jeho uložené údaje.')}</span>
+          )}
         </form>
       )}
       <div className="edd-body edd-body-single">
@@ -472,7 +500,11 @@ export function EddWorkstation({
                       <select
                         className="aero-select"
                         aria-label={t('Druh pohybu')}
-                        disabled={!!selected.actualArrival || !!selected.actualDeparture}
+                        disabled={
+                          !!selected.timetableId ||
+                          !!selected.actualArrival ||
+                          !!selected.actualDeparture
+                        }
                         value={details.movement}
                         onChange={(e) =>
                           setDetails({ ...details, movement: e.target.value as EddMovement })
