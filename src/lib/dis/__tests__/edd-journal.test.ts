@@ -314,7 +314,24 @@ test('inline entry retains a failed draft and safely updates its revision throug
             ...props,
             stationId,
             messages,
-            records: [{ ...props.records[0], stationId, movement }],
+            records: [
+              {
+                ...props.records[0],
+                stationId,
+                movement,
+                neighbourStations: { [side]: 'different-neighbour' },
+                journal: {
+                  [side]: {
+                    expectedDeparture: {
+                      value: offer.time,
+                      date: props.date,
+                      at: '2005-06-01T10:00:00Z',
+                      source: offer.id,
+                    },
+                  },
+                },
+              },
+            ],
           }),
         ),
       );
@@ -327,4 +344,25 @@ test('inline entry retains a failed draft and safely updates its revision throug
       );
     }
   }
+
+  deferred = false;
+  props.writable = true;
+  props.stationId = 'vesele';
+  props.messages = [];
+  props.records = [{ ...props.records[0], neighbourStations: { departure: 'kolarovo' } }];
+  await render();
+  const expected = container.querySelector(
+    'button[data-edd-cell="train:departure:expectedDeparture"]',
+  )!;
+  await act(async () =>
+    expected.dispatchEvent(
+      new win.KeyboardEvent('keydown', { key: 't', altKey: true, bubbles: true }),
+    ),
+  );
+  await act(async () =>
+    input().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),
+  );
+  assert.equal(commands.at(-1)?.kind, 'expected');
+  assert.equal(commands.at(-1)?.toStation, 'kolarovo');
+  assert.equal(commands.at(-1)?.time, '14:55');
 });

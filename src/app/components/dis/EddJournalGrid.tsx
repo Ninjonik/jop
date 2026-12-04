@@ -130,6 +130,7 @@ export function EddJournalGrid({
     };
   }, [draft, notes, busy, setDraft]);
   const submitting = useRef(false);
+  const expectedRequest = useRef<{ signature: string; id: string } | null>(null);
   const trains = useMemo(
     () => new Map(timetables.map((train) => [train.$id, train])),
     [timetables],
@@ -272,7 +273,24 @@ export function EddJournalGrid({
         return;
       }
       let payload: object;
-      if (d.field === 'movement') {
+      if (d.field === 'expectedDeparture' && d.side === 'departure') {
+        const toStation = (latest || d.record).neighbourStations?.departure;
+        if (!toStation)
+          throw new Error('Pre tento vlak sa nepodarilo určiť nasledujúcu riadenú dopravňu.');
+        const offer = {
+          command: 'send',
+          kind: 'expected',
+          toStation,
+          trainNumber: d.record.trainNumber,
+          time: parsed.time,
+          date: parsed.date,
+          text: d.reason.trim(),
+        };
+        const signature = JSON.stringify([stationId, d.record.$id, offer]);
+        if (expectedRequest.current?.signature !== signature)
+          expectedRequest.current = { signature, id: crypto.randomUUID() };
+        payload = { ...offer, requestId: expectedRequest.current.id };
+      } else if (d.field === 'movement') {
         const event =
           d.side === 'departure' && d.record.movement === 'pass' && !d.record.actualArrival
             ? 'passage'
@@ -306,6 +324,7 @@ export function EddJournalGrid({
           },
         )
       ) {
+        expectedRequest.current = null;
         setDraft(null);
         setView('journal');
         moveFocus(key, offset);
@@ -612,6 +631,9 @@ export function EddJournalGrid({
                       draft.field === field;
                     const value = cellValue(record, side, field);
                     const neighbour = record.neighbourStations?.[side];
+                    const expectedSource = record.journal?.[
+                      side
+                    ]?.expectedDeparture?.source?.replace(/^telephone:/, '');
                     const offer =
                       field === 'expectedDeparture'
                         ? messages.find((message) => {
@@ -624,7 +646,13 @@ export function EddJournalGrid({
                               side === 'arrival' ? message.toStation : message.fromStation;
                             const remote =
                               side === 'arrival' ? message.fromStation : message.toStation;
-                            return local === stationId && (!neighbour || neighbour === remote);
+                            return (
+                              local === stationId &&
+                              (expectedSource && expectedSource !== 'manual'
+                                ? message.id === expectedSource
+                                : (!neighbour || neighbour === remote) &&
+                                  (!value || message.time.slice(0, 5) === value))
+                            );
                           })
                         : undefined;
                     const answer = offer && responses.get(offer.id);

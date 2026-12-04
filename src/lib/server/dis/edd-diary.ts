@@ -540,8 +540,10 @@ export async function projectJournalAnnouncements(
     for (const fact of facts) {
       const previous = journal[fact.side]?.[fact.column];
       if (
-        (previous?.source === 'manual' && canEditJournalColumn(fact.side, fact.column, false)) ||
-        (previous?.source !== 'manual' && previous && previous.at >= message.createdAt)
+        (previous?.source === 'manual' &&
+          fact.column !== 'expectedDeparture' &&
+          canEditJournalColumn(fact.side, fact.column, false)) ||
+        (previous && previous.at >= message.createdAt)
       )
         continue;
       journal[fact.side] = {
