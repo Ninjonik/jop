@@ -3783,5 +3783,8 @@
   "Odmietnuté": ["Odmietnuté","Declined"],
   "Čaká na potvrdenie": ["Čaká na potvrdenie","Awaiting response"],
   "Vyhľadať kontakt": ["Vyhľadať kontakt", "Find contact"],
-  "Tento údaj je dostupný iba pri telefonickom dorozumievaní.": ["Tento údaj je dostupný iba pri telefonickom dorozumievaní.", "This entry is only available during telephone working."]
+  "Tento údaj je dostupný iba pri telefonickom dorozumievaní.": ["Tento údaj je dostupný iba pri telefonickom dorozumievaní.", "This entry is only available during telephone working."],
+  "Núdzovo obnoviť tento traťový oddiel na oboch staniciach? Zruší sa traťový súhlas aj evidencia rozpracovaných prejazdov. Skutočná obsadenosť koľají sa nezmení.": ["Núdzovo obnoviť tento traťový oddiel na oboch staniciach? Zruší sa traťový súhlas aj evidencia rozpracovaných prejazdov. Skutočná obsadenosť koľají sa nezmení.", "Emergency reset this block at both stations? This clears direction consent and pending crossings. Physical track occupancy is retained."],
+  "Dvojité pravé kliknutie: núdzové obnovenie oddielu": ["Dvojité pravé kliknutie: núdzové obnovenie oddielu", "Double right-click: emergency block reset"],
+  "Odhláška je dostupná po zistení príchodu registrovaného vlaku na staničnú koľaj.": ["Odhláška je dostupná po zistení príchodu registrovaného vlaku na staničnú koľaj.", "A clearance report becomes available when the registered train reaches a station track."]
 }

@@ -176,6 +176,43 @@ export default function StationRuntimeBoard({
     while (acceptedRouteCommands.current.size > 128)
       acceptedRouteCommands.current.delete(acceptedRouteCommands.current.values().next().value!);
   }, [station]);
+  const lineblockRightClick = useRef<{
+    pieceId: string;
+    at: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  const lineblockRequests = useRef(new Set<string>());
+  useEffect(
+    () => () => {
+      if (lineblockRightClick.current) clearTimeout(lineblockRightClick.current.timer);
+      lineblockRightClick.current = null;
+    },
+    [station.sessionId, station.stationId],
+  );
+  function handleLineblockRightClick(pieceId: string, at: number, revokeConsent = false) {
+    const previous = lineblockRightClick.current;
+    if (previous) clearTimeout(previous.timer);
+    lineblockRightClick.current = null;
+    if (previous?.pieceId === pieceId && at - previous.at < 400) {
+      if (
+        window.confirm(
+          t(
+            'Núdzovo obnoviť tento traťový oddiel na oboch staniciach? Zruší sa traťový súhlas aj evidencia rozpracovaných prejazdov. Skutočná obsadenosť koľají sa nezmení.',
+          ),
+        )
+      )
+        void submitLineblockAction(pieceId, 'lineblock:emergency-reset');
+      return;
+    }
+    lineblockRightClick.current = {
+      pieceId,
+      at,
+      timer: setTimeout(() => {
+        lineblockRightClick.current = null;
+        if (revokeConsent) void submitLineblockAction(pieceId, 'lineblock:revoke-consent');
+      }, 400),
+    };
+  }
   const partialCancelClick = useRef<{ pieceId: string; routeId: string; at: number } | null>(null);
   const [heldInspectionButtonId, setHeldInspectionButtonId] = useState<string | null>(null);
   const [hoveredTrainPieceId, setHoveredTrainPieceId] = useState<string | null>(null);
@@ -217,6 +254,9 @@ export default function StationRuntimeBoard({
   }
 
   async function submitLineblockAction(pieceId: string, type: LineblockActionType) {
+    const requestKey = `${station.sessionId}:${station.stationId}:${pieceId}`;
+    if (lineblockRequests.current.has(requestKey) && type !== 'ah:cancel-block-reset') return;
+    lineblockRequests.current.add(requestKey);
     try {
       setPendingActionKey(`${pieceId}:${type}`);
       onErrorChange(null);
@@ -265,6 +305,7 @@ export default function StationRuntimeBoard({
         submitError instanceof Error ? submitError.message : 'Failed to submit lineblock action.',
       );
     } finally {
+      lineblockRequests.current.delete(requestKey);
       setPendingActionKey(null);
     }
   }
@@ -957,6 +998,11 @@ export default function StationRuntimeBoard({
                       aria-label={t('Mark train arrived on {0}', pieceId)}
                       disabled={isPiecePending}
                       onClick={() => void submitLineblockAction(pieceId, 'lineblock:mark-arrived')}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        handleLineblockRightClick(pieceId, event.timeStamp);
+                      }}
+                      title={t('Dvojité pravé kliknutie: núdzové obnovenie oddielu')}
                       className="pointer-events-auto absolute bottom-0 cursor-pointer rounded-sm border border-transparent bg-transparent disabled:cursor-wait"
                       style={{
                         width: tileSize * 0.8,
@@ -998,7 +1044,7 @@ export default function StationRuntimeBoard({
                       onClick={() => void submitLineblockAction(pieceId, 'lineblock:grant-consent')}
                       onContextMenu={(event) => {
                         event.preventDefault();
-                        void submitLineblockAction(pieceId, 'lineblock:revoke-consent');
+                        handleLineblockRightClick(pieceId, event.timeStamp, true);
                       }}
                       className="pointer-events-auto absolute bottom-0 cursor-pointer rounded-sm border border-transparent bg-transparent disabled:cursor-wait"
                       style={{

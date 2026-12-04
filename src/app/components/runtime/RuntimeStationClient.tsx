@@ -53,7 +53,7 @@ export default function RuntimeStationClient({
   stationId,
   embedded = false,
   active = true,
-  approachEnabled = false,
+  approachEnabled = true,
   readOnly = false,
 }: RuntimeStationClientProps) {
   const t = useTranslation();

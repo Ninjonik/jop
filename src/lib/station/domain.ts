@@ -75,6 +75,8 @@ export type SessionLineblockLink = {
 };
 
 export type SessionLineblockRuntimeState = {
+  resetAt?: string;
+  departureSection?: SessionLineblockEndpoint;
   arrivalAcknowledgementEligible: boolean;
   entryPassed: boolean;
   entryReleasePieceIds: string[];
@@ -118,6 +120,7 @@ export type TrainMovement = {
     toStationId: string;
     receivingLineblockPieceId: string;
     receivingRouteId: string;
+    platformPieceId?: string;
     entrySignalPieceId: string;
     protectedPieceIds: string[];
   } | null;
@@ -431,6 +434,7 @@ export type LineblockActionType =
   | 'lineblock:revoke-consent'
   | 'lineblock:mark-departed'
   | 'lineblock:mark-arrived'
+  | 'lineblock:emergency-reset'
   | 'ah:request-consent'
   | 'ah:cancel-consent'
   | 'ah:reset-block-condition'
@@ -726,6 +730,7 @@ export const sessionDocumentSchema = z.object({
             toStationId: stationIdSchema,
             receivingLineblockPieceId: z.string(),
             receivingRouteId: z.string(),
+            platformPieceId: z.string().optional(),
             entrySignalPieceId: z.string(),
             protectedPieceIds: z.array(z.string()).default([]),
           })
@@ -738,6 +743,8 @@ export const sessionDocumentSchema = z.object({
     lineblocks: z.record(
       z.string(),
       z.object({
+        resetAt: z.string().optional(),
+        departureSection: z.object({ stationId: stationIdSchema, pieceId: z.string() }).optional(),
         arrivalAcknowledgementEligible: z.boolean(),
         entryPassed: z.boolean().default(false),
         entryReleasePieceIds: z.array(z.string()).default([]),
@@ -950,6 +957,7 @@ export const lineblockActionCommandSchema = z.object({
     'lineblock:revoke-consent',
     'lineblock:mark-departed',
     'lineblock:mark-arrived',
+    'lineblock:emergency-reset',
     'ah:request-consent',
     'ah:cancel-consent',
     'ah:reset-block-condition',
