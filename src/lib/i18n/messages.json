@@ -3494,6 +3494,8 @@
   "Iná traťová koľaj": ["Iná traťová koľaj", "Alternate line track"],
   "Náhľad správy": ["Náhľad správy", "Message preview"],
   "Táto správa vyžaduje telefonické dorozumievanie.": ["Táto správa vyžaduje telefonické dorozumievanie.", "This report requires telephone working."],
+  "Doplňujúci text (nepovinné)": ["Doplňujúci text (nepovinné)", "Additional text (optional)"],
+  "Zadajte text správy.": ["Zadajte text správy.", "Enter the message text."],
   "Čas účinnosti": ["Čas účinnosti", "Effective time"],
   "Zmenu potvrďte po dohode o vlakoch v medzistaničnom úseku.": ["Zmenu potvrďte po dohode o vlakoch v medzistaničnom úseku.", "Confirm after agreeing on which trains are in the section."],
   "Obnovenie potvrďte po dohode a po overení pripravenosti zariadenia.": ["Obnovenie potvrďte po dohode a po overení pripravenosti zariadenia.", "Confirm restoration after agreement and verification that the equipment is ready."],

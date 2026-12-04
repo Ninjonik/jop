@@ -683,8 +683,6 @@ export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
       (c.telephoneScope !== 'full' && !c.telephoneDirection))
   )
     throw new DisError(400, 'Vyberte režim, smer a čas alebo prvý vlak.');
-  if (c.kind === 'telephone-start' && !c.text)
-    throw new DisError(400, 'Uveďte dôvod telefonického dorozumievania.');
   await requireStationClaim(c.sessionId, c.stationId, profile);
   if (!(await diaryContacts(c.sessionId, c.stationId)).some((s) => s.stationId === c.toStation))
     throw new DisError(400, 'Vyberte platnú cieľovú stanicu.');
@@ -695,8 +693,8 @@ export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
       400,
       'Potvrďte, že celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.',
     );
-  if (['note', 'correction', 'cancel'].includes(c.kind) && !c.text)
-    throw new DisError(400, 'Doplňte text alebo dôvod správy.');
+  if (['note', 'correction'].includes(c.kind) && !c.text)
+    throw new DisError(400, 'Zadajte text správy.');
   const collection = await messages();
   const _id = createHash('sha256')
     .update(JSON.stringify([profile.userId, c.requestId]))

@@ -365,7 +365,9 @@ export function EddMessageComposer({
                     value={kind}
                     onChange={(e) => {
                       setKind(e.target.value as EddMessageKind);
-                      if (selected)
+                      if (['telephone-start', 'telephone-end'].includes(e.target.value))
+                        setMessageTime(current.minuteTime);
+                      else if (selected)
                         setMessageTime(
                           (e.target.value === 'arrival' || e.target.value === 'odhlaska'
                             ? selected.actualArrival || selected.actualDeparture || ''
@@ -481,8 +483,17 @@ export function EddMessageComposer({
                 <textarea
                   rows={1}
                   className="aero-input"
-                  aria-label={t('Doplňujúci text alebo dôvod')}
-                  placeholder={t('Doplňujúci text alebo dôvod')}
+                  required={['note', 'correction'].includes(kind)}
+                  aria-label={t(
+                    ['note', 'correction'].includes(kind)
+                      ? 'Text správy'
+                      : 'Doplňujúci text (nepovinné)',
+                  )}
+                  placeholder={t(
+                    ['note', 'correction'].includes(kind)
+                      ? 'Text správy'
+                      : 'Doplňujúci text (nepovinné)',
+                  )}
                   maxLength={500}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
@@ -565,8 +576,8 @@ export function EddMessageComposer({
                     <textarea
                       rows={1}
                       className="aero-input"
-                      aria-label={t('Doplňujúci text alebo dôvod')}
-                      placeholder={t('Doplňujúci text alebo dôvod')}
+                      aria-label={t('Doplňujúci text (nepovinné)')}
+                      placeholder={t('Doplňujúci text (nepovinné)')}
                       maxLength={500}
                       value={text}
                       onChange={(e) => setText(e.target.value)}
@@ -621,7 +632,7 @@ export function EddMessageComposer({
                     operationalExchange &&
                     !applies &&
                     original?.kind !== 'expected') ||
-                  (kind === 'telephone-start' && !text.trim()) ||
+                  (['note', 'correction'].includes(kind) && !text.trim()) ||
                   busy ||
                   !clock ||
                   !!clockError ||

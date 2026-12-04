@@ -529,26 +529,13 @@ async function main() {
       },
     });
     await assert.rejects(sendDiaryMessage({ ...offer, requestId: randomUUID() }, a), /TZZ/);
-    await assert.rejects(
-      sendDiaryMessage(
-        {
-          ...offer,
-          requestId: randomUUID(),
-          kind: 'telephone-start',
-          telephoneScope: 'full',
-          text: '',
-        },
-        a,
-      ),
-      /dôvod/,
-    );
     const start = await sendDiaryMessage(
       {
         ...offer,
         requestId: randomUUID(),
         kind: 'telephone-start',
         telephoneScope: 'full',
-        text: 'Skúška telefonického dorozumievania',
+        text: '',
       },
       a,
     );

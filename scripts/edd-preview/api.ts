@@ -462,13 +462,10 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
       throw new Error(
         'Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.',
       );
-    if (c.kind === 'telephone-start' && !c.text?.trim())
-      throw new Error('Uveďte dôvod telefonického dorozumievania.');
     if (requests.has(c.requestId)) return { message: requests.get(c.requestId) } as T;
     if (c.kind === 'odhlaska' && !c.wholeTrainConfirmed)
       throw new Error('Potvrďte, že celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.');
-    if (['cancel', 'correction', 'note'].includes(c.kind) && !c.text)
-      throw new Error('Doplňte text alebo dôvod správy.');
+    if (['correction', 'note'].includes(c.kind) && !c.text) throw new Error('Zadajte text správy.');
     const original = messages.find((m) => m.id === c.replyToId);
     if (c.kind === 'accept' && !original) throw new Error('Vyberte pôvodnú správu.');
     const forms = stationForms(stationId === 'kolarovo' ? 'Kolárovo' : 'Veselé');
