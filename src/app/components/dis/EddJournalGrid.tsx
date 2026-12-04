@@ -676,7 +676,7 @@ export function EddJournalGrid({
                   .reverse()
                   .map((message) => (
                     <tr key={message.id}>
-                      <td colSpan={columns.length + 8}>
+                      <td colSpan={columns.slice(0, 6).length + 8}>
                         {message.date} · {formatEddMessage(message, locale)}
                         {' · '}
                         {t('Potvrdené')}: {message.acknowledgedBy}
@@ -693,7 +693,7 @@ export function EddJournalGrid({
                 .filter((handover) => handover.to)
                 .map((handover) => (
                   <tr key={handover.id}>
-                    <td colSpan={columns.length + 8}>
+                    <td colSpan={columns.slice(0, 6).length + 8}>
                       <details>
                         <summary>
                           {handover.date} · {handover.time} · {t('Odovzdal')} {handover.from} ·{' '}

@@ -409,6 +409,23 @@ test('inline entry retains a failed draft and safely updates its revision throug
   assert.equal(selectedNumber(), third.trainNumber);
   await answer('.edd-offer-confirm', third, 'accept');
   assert.equal(dialog(), null);
+  props.messages = [
+    {
+      ...offer,
+      kind: 'telephone-start',
+      telephoneScope: 'full',
+      acknowledgedAt: '2026-12-04T15:00:00Z',
+      acknowledgedBy: 'Kováč',
+    },
+  ];
+  await render();
+  const diary = container.querySelector('.edd-journal-table')!;
+  const columns = diary.querySelectorAll('thead th').length;
+  assert.equal(columns, 14);
+  assert.equal(
+    Number(diary.querySelector('.edd-telephone-journal td')?.getAttribute('colspan')),
+    columns,
+  );
 });
 
 test('telephone scope stays pending until confirmed and only affects the selected track and direction', () => {
