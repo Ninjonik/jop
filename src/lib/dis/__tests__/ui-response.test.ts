@@ -1,3 +1,4 @@
+import { ApproachBell } from '@/app/components/dis/ApproachBell';
 import { DocumentCenterView } from '@/app/components/dis/DocumentCenterView';
 import { PassengerBoardsPanel } from '@/app/components/dis/PassengerBoardsView';
 import { useRadioTerminal } from '@/app/components/dis/RadioTerminal';
@@ -1017,3 +1018,134 @@ for (const outcome of ['completed', 'failed'] as const) {
     );
   });
 }
+
+test('odhlaska bell handles existing requests, browser autoplay recovery, duplicate snapshots and acknowledgement', async (context) => {
+  const layout = createInitialStationLayout(4, 3, tiles, stateGroups);
+  const block = placePieceAt(layout, 'lineblock', 0, 0, tiles, stateGroups)!;
+  layout.pieces[block].state.groups.lineblock.state = 'receivingAwaitingConfirmation';
+  let station = stationDocumentSchema.parse({
+    _id: 'bell-station',
+    sessionId: 'bell-session',
+    stationId: 'a',
+    layout,
+    revision: 1,
+    createdAt: '',
+    updatedAt: '',
+    runtime: {
+      approachBellTokens: { [block + ':odhlaska']: 'crossing-1' },
+      pendingActions: {},
+      lineblockPremainLinks: {},
+      premainSignalStates: {},
+      routeSelection: null,
+      activeTrainRoutes: {},
+      switchAlignments: {},
+    },
+  });
+  let plays = 0,
+    pauses = 0;
+  class TestAudio {
+    volume = 0;
+    loop = false;
+    async play() {
+      if (++plays === 1) throw new Error('Autoplay blocked');
+    }
+    pause() {
+      pauses++;
+    }
+    removeAttribute() {}
+    load() {}
+  }
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'Audio');
+  Object.defineProperty(globalThis, 'Audio', { configurable: true, value: TestAudio });
+  context.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'Audio', descriptor);
+    else Reflect.deleteProperty(globalThis, 'Audio');
+  });
+  const view = await mountHook(
+    context,
+    () => null,
+    () => createElement(ApproachBell, { station, enabled: true }),
+  );
+  assert.equal(plays, 1);
+  assert.match(view.window.document.body.textContent || '', /Odhláška/);
+  assert.match(view.window.document.body.textContent || '', /zablokovaný/);
+  await act(async () => {
+    view.window.dispatchEvent(new view.window.Event('pointerdown'));
+  });
+  assert.equal(plays, 2);
+  assert.doesNotMatch(view.window.document.body.textContent || '', /zablokovaný/);
+  station = structuredClone(station);
+  await view.render();
+  assert.equal(plays, 2, 'duplicate snapshot does not replay audio');
+  station.layout.pieces[block].state.groups.lineblock.state = 'receivingFree';
+  station = structuredClone(station);
+  await view.render();
+  assert.ok(pauses > 0);
+  assert.doesNotMatch(view.window.document.body.textContent || '', /Odhláška/);
+});
+
+test('double right-click submits only emergency reset and suppresses duplicate commands while HTTP is delayed', async (context) => {
+  const layout = createInitialStationLayout(4, 3, tiles, stateGroups);
+  placePieceAt(layout, 'lineblock', 0, 0, tiles, stateGroups);
+  const station = stationDocumentSchema.parse({
+    _id: 'reset-station',
+    sessionId: 'reset-session',
+    stationId: 'a',
+    layout,
+    revision: 1,
+    createdAt: '',
+    updatedAt: '',
+    runtime: {
+      pendingActions: {},
+      lineblockPremainLinks: {},
+      premainSignalStates: {},
+      routeSelection: null,
+      activeTrainRoutes: {},
+      switchAlignments: {},
+    },
+  });
+  const response = deferred<Response>();
+  const commands: { type: string }[] = [];
+  context.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
+    commands.push(JSON.parse(init.body as string));
+    return response.promise;
+  });
+  const view = await mountHook(
+    context,
+    () => null,
+    () =>
+      createElement(StationRuntimeBoard, {
+        station,
+        onErrorChange: () => {},
+        onStationSnapshot: () => {},
+        onLineblockSnapshots: () => {},
+      }),
+  );
+  Object.defineProperty(view.window, 'confirm', { configurable: true, value: () => true });
+  const button = view.container.querySelector<TestButton>('button[title^="Dvojité"]')!;
+  assert.ok(button);
+  const rightClick = () =>
+    button.dispatchEvent(
+      new view.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+    );
+  await act(async () => {
+    rightClick();
+    rightClick();
+  });
+  assert.deepEqual(
+    commands.map((command) => command.type),
+    ['lineblock:emergency-reset'],
+  );
+  await act(async () => {
+    rightClick();
+    rightClick();
+  });
+  assert.equal(commands.length, 1);
+  await act(async () =>
+    response.resolve(Response.json({ localStation: station, remoteStation: station })),
+  );
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 450));
+  });
+  assert.equal(commands.length, 1, 'double right-click cancelled the delayed single-click action');
+});

@@ -292,6 +292,14 @@ export async function startChatRealtime(namespace: ChatNamespace) {
     if (
       ['session_driver_trains', 'session_station_claims', 'gsm_r_vehicles'].includes(change.ns.coll)
     ) {
+      if (change.ns.coll === 'gsm_r_vehicles' && change.operationType === 'update') {
+        const fields = [
+          ...Object.keys(change.updateDescription.updatedFields || {}),
+          ...(change.updateDescription.removedFields || []),
+        ];
+        // Journey bookkeeping does not change chat identities or radio registration.
+        if (!fields.some((field) => field === 'binding' || field.startsWith('binding.'))) return;
+      }
       if (
         change.operationType === 'update' &&
         (change.updateDescription.removedFields?.length ?? 0) === 0 &&

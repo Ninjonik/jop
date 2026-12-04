@@ -1,4 +1,4 @@
-import type { GsmRBinding, GsmRVehicle } from '@/lib/roblox/gsm-r';
+import type { GsmRBinding, GsmRVehicle, RegisteredLineblockTransit } from '@/lib/roblox/gsm-r';
 import { createHash } from 'node:crypto';
 import { getMongoDb } from '../mongo';
 
@@ -6,12 +6,14 @@ const vehicleKey = (sessionId: string, sensorId: string) =>
   createHash('sha256')
     .update(JSON.stringify([sessionId, sensorId]))
     .digest('hex');
+let indexesReady: Promise<unknown> | undefined;
 async function collection() {
   const vehicles = (await getMongoDb()).collection<GsmRVehicle>('gsm_r_vehicles');
   // Partial indexes leave unregistered radios unconstrained. Mongo, rather than
   // the process-local bridge queue, arbitrates simultaneous registrations.
-  await Promise.all([
+  indexesReady ??= Promise.all([
     vehicles.createIndex({ sessionId: 1, sensorId: 1 }, { unique: true }),
+    vehicles.createIndex({ sessionId: 1, 'lineblockTransit.linkId': 1 }),
     vehicles.createIndex(
       { sessionId: 1, 'binding.trainNumber': 1, 'binding.functionCode': 1 },
       { unique: true, partialFilterExpression: { 'binding.trainNumber': { $type: 'string' } } },
@@ -20,12 +22,58 @@ async function collection() {
       { sessionId: 1, 'binding.driverId': 1 },
       { unique: true, partialFilterExpression: { 'binding.driverId': { $type: 'string' } } },
     ),
-  ]);
+  ]).catch((error) => {
+    indexesReady = undefined;
+    throw error;
+  });
+  await indexesReady;
   return vehicles;
 }
 export const gsmRRepository = {
   async list(sessionId: string) {
     return (await collection()).find({ sessionId }).toArray();
+  },
+
+  async listBySensors(sessionId: string, sensorIds: string[]) {
+    if (!sensorIds.length) return [];
+    return (await collection()).find({ sessionId, sensorId: { $in: sensorIds } }).toArray();
+  },
+  async listLineblockTransits(sessionId: string, linkId: string) {
+    return (await collection())
+      .find<Pick<GsmRVehicle, '_id' | 'sensorId' | 'lineblockTransit'>>(
+        { sessionId, 'lineblockTransit.linkId': linkId },
+        { projection: { _id: 1, sensorId: 1, lineblockTransit: 1 } },
+      )
+      .toArray();
+  },
+  async setLineblockTransit(
+    vehicle: Pick<GsmRVehicle, '_id'>,
+    transit: RegisteredLineblockTransit,
+  ) {
+    return (await collection()).findOneAndUpdate(
+      {
+        _id: vehicle._id,
+        $or: [{ lineblockTransit: null }, { 'lineblockTransit.id': transit.id }],
+      },
+      { $set: { lineblockTransit: transit } },
+      { returnDocument: 'after' },
+    );
+  },
+  async clearLineblockTransit(vehicle: Pick<GsmRVehicle, '_id' | 'lineblockTransit'>) {
+    await (
+      await collection()
+    ).updateOne(
+      { _id: vehicle._id, 'lineblockTransit.id': vehicle.lineblockTransit?.id },
+      { $unset: { lineblockTransit: '' } },
+    );
+  },
+  async resetLineblockTransits(sessionId: string, linkId: string) {
+    await (
+      await collection()
+    ).updateMany(
+      { sessionId, 'lineblockTransit.linkId': linkId },
+      { $unset: { lineblockTransit: '' } },
+    );
   },
 
   async listBoardLocations(sessionId: string) {

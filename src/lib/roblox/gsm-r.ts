@@ -39,7 +39,20 @@ export type GsmRBinding = {
   trainType: string;
   functionCode: string;
 };
+export type RegisteredLineblockTransit = {
+  id: string;
+  linkId: string;
+  fromStation: string;
+  toStation: string;
+  receivingPieceId: string;
+  trainNumber: string;
+  timetableId: string | null;
+  enteredAt: string;
+  arrived: boolean;
+};
 export type GsmRVehicle = {
+  /** Physical journey survives radio deregistration and driver claim expiry. */
+  lineblockTransit?: RegisteredLineblockTransit | null;
   _id: string;
   sessionId: string;
   sensorId: string;

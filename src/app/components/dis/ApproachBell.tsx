@@ -17,12 +17,12 @@ export function ApproachBell({
     t = useTranslation();
   const previous = useRef<{ scope: string; keys: Set<string> } | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
-  const [ringing, setRinging] = useState(false),
+  const [ringing, setRinging] = useState<'approach' | 'arrival' | null>(null),
     [blocked, setBlocked] = useState(false);
   useEffect(() => {
     if (!station || !enabled) {
       previous.current = null;
-      queueMicrotask(() => setRinging(false));
+      queueMicrotask(() => setRinging(null));
       return;
     }
     const keys = new Set(
@@ -33,9 +33,26 @@ export function ApproachBell({
     const scope = station.sessionId + ':' + station.stationId,
       old = previous.current;
     previous.current = { scope, keys };
-    if (old && old.scope !== scope) queueMicrotask(() => setRinging(false));
-    if (old?.scope === scope && [...keys].some((k) => !old.keys.has(k)))
-      queueMicrotask(() => setRinging(true));
+    if (old && old.scope !== scope) queueMicrotask(() => setRinging(null));
+    const arrivals = Object.entries(station.runtime.approachBellTokens || {}).filter(([key]) => {
+      if (!key.endsWith(':odhlaska')) return false;
+      const pieceId = key.slice(0, -':odhlaska'.length);
+      return (
+        station.layout.pieces[pieceId]?.state.groups.lineblock?.state ===
+        'receivingAwaitingConfirmation'
+      );
+    });
+    const newArrival = arrivals.some(
+      ([key, token]) => old?.scope !== scope || !old.keys.has(key + ':' + token),
+    );
+    if (newArrival) queueMicrotask(() => setRinging('arrival'));
+    else if (
+      old?.scope === scope &&
+      [...keys].some((key) => !old.keys.has(key) && !key.includes(':odhlaska:'))
+    )
+      queueMicrotask(() => setRinging('approach'));
+    else if (!arrivals.length)
+      queueMicrotask(() => setRinging((current) => (current === 'arrival' ? null : current)));
   }, [station, enabled]);
   useEffect(() => {
     if (!ringing || !enabled) return;
@@ -73,7 +90,8 @@ export function ApproachBell({
       style={{ position: 'fixed', bottom: 24, right: 20, zIndex: 10000 }}
     >
       <strong>
-        {getStationDisplayName(station?.stationId || '')} · {t('Predhláška')}
+        {getStationDisplayName(station?.stationId || '')} ·{' '}
+        {t(ringing === 'arrival' ? 'Odhláška' : 'Predhláška')}
       </strong>
       {blocked && (
         <>
@@ -91,7 +109,7 @@ export function ApproachBell({
           </button>
         </>
       )}
-      <button className="aero-btn" onClick={() => setRinging(false)}>
+      <button className="aero-btn" onClick={() => setRinging(null)}>
         {t('Utíšiť')}
       </button>
     </div>,

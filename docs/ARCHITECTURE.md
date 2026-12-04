@@ -577,15 +577,29 @@ Movement rules:
 - trains stop at the last sensor before a terminal departure/shunt control
 - passed signals return to danger
 - physical switch traversal alignment remains persisted after route cancellation
-- ordinary odhlaska is enabled when the train front passes the entrance signal
-  while the lineblock is receiving; AH retains automatic clearance behavior
+- ordinary odhlaska is enabled when the train front reaches the receiving
+  destination track; mock crossings retain that track sensor in `lineblockTransit`
+- registered Roblox crossings live on the existing `gsm_r_vehicles` record,
+  outside the replaceable radio binding. The stable sensor ID and existing measured
+  front/contact location resolve arrival on an authored, labelled station track;
+  GVD membership and a surviving entrance route are not required
+- identity-only occupation reports also evaluate arrival, without replaying route
+  release or axle-counter transitions; AH retains its existing automatic behavior
 
-Ordinary odhlaska acknowledges one arrival. If occupation remains outside either
-linked entrance signal, both endpoints return to receiving/sending; otherwise
-they return to receivingFree/sendingFree. The interstation section extends from
+Ordinary odhlaska acknowledges one arrival. Registered trains have independent
+pending crossings: another unresolved crossing keeps both endpoints receiving/sending.
+If physical occupation remains outside either linked entrance signal, the block also
+stays held until that occupation clears. Ending a driver claim or deregistering a
+radio never clears its crossing. Unidentified/disappeared trains require recovery;
+there is no timeout that assumes arrival. Double right-click on an ordinary block
+opens a confirmation for the explicit, logged emergency reset of both endpoints,
+consent and pending crossings; physical occupation and routes are preserved.
+Odhlaska availability publishes a token through the existing approach bell, using
+the existing sound and autoplay recovery. Otherwise the endpoints return to
+receivingFree/sendingFree. The interstation section extends from
 each entrance outward toward its linked premain and onward to the layout edge.
 Entrance routes do not require lineblock consent; departure routes still do.
-Verify front passage, repeated reports and both endpoints with
+Verify registered arrivals, repeated reports, recovery and both endpoints with
 `node --env-file=.env.local --import tsx scripts/verify-lineblock-arrival.ts`.
 
 Active routes persist an ordered `path`. `reservedOccupations` is intentionally

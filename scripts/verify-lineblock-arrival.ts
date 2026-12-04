@@ -1,6 +1,7 @@
+import { gsmRRepository } from '../src/lib/server/repositories/gsm-r-repository';
 import type { SessionDocument } from '../src/lib/station/domain';
 import { buildRouteFromSelection, firstDepartureSection } from '../src/lib/station/routes';
-/** Isolated Mongo regression for front passage and paired odhlaska states. */
+/** Isolated Mongo regression for registered crossings, arrival identity and recovery. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mock } from 'node:test';
@@ -34,6 +35,7 @@ async function main() {
     placePieceAt(layout, 'departureSignal', x(3), 2, tiles, stateGroups);
     placePieceAt(layout, 'departureButton', x(4), 2, tiles, stateGroups);
     const platform = placePieceAt(layout, 'track', x(5), 2, tiles, stateGroups)!;
+    layout.pieces[platform].trackLabel = '1';
     placePieceAt(layout, 'departureButton', x(6), 2, tiles, stateGroups);
     placePieceAt(layout, 'departureSignal', x(7), 2, tiles, stateGroups);
     const lineblock = placePieceAt(layout, 'lineblock', 4, 0, tiles, stateGroups)!;
@@ -67,17 +69,25 @@ async function main() {
   const state = (station: StationDocument, endpoint: typeof a) =>
     station.layout.pieces[endpoint.lineblock].state.groups.lineblock.state;
   let observation = Date.now();
-  const occupy = (endpoint: typeof a, pieceId: string, occupied: boolean) =>
+  const sensors = [randomUUID(), randomUUID(), randomUUID()];
+  const occupy = (
+    endpoint: typeof a,
+    pieceId: string,
+    occupied: boolean,
+    sensorIds: string[] = [],
+    distanceToFront = 0,
+  ) =>
     stationService.applyRobloxOccupation(sessionId, {
       eventId: randomUUID(),
       stationId: endpoint.stationId,
       pieceId,
       occupied,
+      vehicles: sensorIds.map((sensorId) => ({ sensorId, distanceToFront })),
       observedAt: new Date(++observation).toISOString(),
     });
-  const acknowledge = () =>
+  const acknowledge = (commandId = randomUUID()) =>
     stationService.submitLineblockAction({
-      commandId: randomUUID(),
+      commandId,
       sessionId,
       stationId: a.stationId,
       type: 'lineblock:mark-arrived',
@@ -152,83 +162,119 @@ async function main() {
         { sessionId, stationId: b.stationId },
         { $set: { 'runtime.activeTrainRoutes.qa-departure': departure } },
       );
-    await occupy(b, b.approach, true);
+    await gsmRRepository.initialize(sessionId, sensors);
+    for (const [index, vehicle] of (await gsmRRepository.list(sessionId)).entries()) {
+      await gsmRRepository.setBinding(vehicle, {
+        userId: 'qa-' + index,
+        driverId: String(100 + index),
+        trainNumber: String(9000 + index),
+        trainType: 'Os',
+        timetableId: null,
+        functionCode: '01',
+      });
+    }
+    await occupy(b, b.approach, true, [sensors[0]]);
     const token = (await read(a))?.runtime.approachBellTokens?.[a.lineblock];
-    assert.ok(token, 'first departure section notifies receiving station');
-    await occupy(b, b.approach, true);
+    assert.ok(token, 'departure rings the existing approach bell');
+    const first = (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0];
+    assert.ok(first.lineblockTransit);
+    await occupy(b, b.approach, true, [sensors[0]]);
     assert.equal(
-      (await read(a))?.runtime.approachBellTokens?.[a.lineblock],
-      token,
-      'duplicate occupancy does not ring again',
+      (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0].lineblockTransit?.id,
+      first.lineblockTransit.id,
+      'duplicate report preserves crossing',
     );
-    assert.equal(
-      (await read(b))?.runtime.approachBellTokens?.[b.lineblock],
-      undefined,
-      'sending station does not ring',
-    );
+    assert.equal((await read(a))?.runtime.approachBellTokens?.[a.lineblock], token);
+    // Another train enters the same occupied section: no axle-counter transition.
+    await occupy(b, b.approach, true, [sensors[0], sensors[1]]);
+    assert.equal((await gsmRRepository.listLineblockTransits(sessionId, 'link')).length, 2);
     await occupy(b, b.approach, false);
-    await db.collection('sessions').updateOne({ _id: sessionId } as never, {
-      $set: {
-        'runtime.blockTrains.link': {
-          trainNumber: '3150',
-          timetableId: 'fixture',
-          fromStation: b.stationId,
-          toStation: a.stationId,
-          enteredAt: now,
-        },
-      },
-    });
     await assert.rejects(acknowledge(), /Arrival acknowledgement/);
-    // Interior occupancy alone is not evidence of a new arrival.
-    await occupy(a, a.platform, true);
+    // Wrong train on the destination track does not qualify either pending crossing.
+    await occupy(a, a.platform, true, [sensors[2]]);
     await assertPair('receiving', 'sending');
-    await occupy(a, a.entry, false);
+    // No receiving route exists. Its cancellation cannot erase the physical journey.
+    await occupy(a, a.entry, true, [sensors[0]], 10);
     await assertPair('receiving', 'sending');
-    await occupy(a, a.approach, true);
-    await occupy(a, a.entry, true);
+    // Identity changes on the already-occupied track, while the rear remains at entry.
+    await occupy(a, a.platform, true, [sensors[0]], -10);
     await assertPair('receivingAwaitingConfirmation', 'sending');
-    // A repeated occupied event must not replay passage or enable another acknowledgement.
-    await acknowledge();
+    const bell = (await read(a))?.runtime.approachBellTokens?.[a.lineblock + ':odhlaska'];
+    assert.equal(bell, first.lineblockTransit.id);
+    // Deregistering the radio must preserve the journey.
+    const registered = (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0];
+    await gsmRRepository.setBinding(registered, null);
+    assert.ok((await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0].lineblockTransit);
+    const firstAcknowledgementId = randomUUID();
+    await acknowledge(firstAcknowledgementId);
     await assertPair('receiving', 'sending');
-    await occupy(a, a.entry, true);
+    assert.equal((await gsmRRepository.listLineblockTransits(sessionId, 'link')).length, 1);
+    await occupy(a, a.platform, true, [sensors[0]], -10);
     await assertPair('receiving', 'sending');
     await assert.rejects(acknowledge(), /Arrival acknowledgement/);
     await occupy(a, a.entry, false);
-    await occupy(a, a.platform, false);
-    await occupy(a, a.platform, true);
-    await assertPair('receiving', 'sending');
-    // The far endpoint's approach also keeps the interstation segment occupied.
-    await occupy(a, a.approach, false);
-    await occupy(b, b.approach, true);
-    await occupy(a, a.entry, true);
+    await occupy(a, a.platform, true, [sensors[1]], -10);
+    await assertPair('receivingAwaitingConfirmation', 'sending');
+    await acknowledge(firstAcknowledgementId);
+    await assertPair('receivingAwaitingConfirmation', 'sending');
+    assert.equal(
+      (await gsmRRepository.listLineblockTransits(sessionId, 'link')).length,
+      1,
+      'retrying an older acknowledgement cannot acknowledge the next train',
+    );
+    await occupy(b, b.approach, true, [sensors[1]], 10);
     await acknowledge();
     await assertPair('receiving', 'sending');
-    // Final train: interior/entrance occupancy does not count as interstation occupancy.
-    await occupy(a, a.entry, false);
     await occupy(b, b.approach, false);
-    await occupy(a, a.entry, true);
-    await acknowledge();
     await assertPair('receivingFree', 'sendingFree');
-    assert.equal(
-      (await db.collection('sessions').findOne({ _id: sessionId } as never))!.runtime
-        .blockClearances?.length || 0,
-      0,
-      'front passage must not invent whole-train clearance',
-    );
-    assert.equal(
-      (await read(a))?.runtime.approachBellTokens?.test,
-      'persisted-alert',
-      'bell token survives physical events, normalization and block commands',
-    );
-    await occupy(a, a.entry, false);
-    const clearance = (await db.collection('sessions').findOne({ _id: sessionId } as never))!
+    assert.equal((await gsmRRepository.listLineblockTransits(sessionId, 'link')).length, 0);
+    const savedClearances = (await db.collection('sessions').findOne({ _id: sessionId } as never))!
       .runtime.blockClearances;
-    assert.equal(clearance.length, 1);
-    assert.equal(clearance[0].method, 'rpb');
-    assert.match(clearance[0].time, /^\d{2}:\d{2}$/);
-    await occupy(a, a.entry, true);
-    await assertPair('receivingFree', 'sendingFree');
-    await assert.rejects(acknowledge(), /Arrival acknowledgement/);
+    assert.equal(savedClearances.length, 2);
+    assert.ok(
+      savedClearances.every(
+        (clearance: { timetableId: string | null }) => clearance.timetableId === null,
+      ),
+      'custom numbers do not require a GVD',
+    );
+    // A disappeared train stays unresolved, including after radio deregistration.
+    await db
+      .collection('stations')
+      .updateOne(
+        { sessionId, stationId: b.stationId },
+        { $set: { 'runtime.activeTrainRoutes.qa-departure': departure } },
+      );
+    await occupy(b, b.approach, true);
+    await db
+      .collection('stations')
+      .updateOne(
+        { sessionId, stationId: b.stationId },
+        { $set: { 'runtime.activeTrainRoutes': {} } },
+      );
+    await occupy(b, b.approach, true, [sensors[2]]);
+    await occupy(b, b.approach, false);
+    await assertPair('receiving', 'sending');
+    assert.equal((await gsmRRepository.listLineblockTransits(sessionId, 'link')).length, 1);
+    await stationService.submitLineblockAction({
+      commandId: randomUUID(),
+      sessionId,
+      stationId: a.stationId,
+      type: 'lineblock:emergency-reset',
+      issuedAt: now,
+      actor: { type: 'user', id: 'arrival-qa' },
+      payload: { pieceId: a.lineblock },
+    });
+    await assertPair('default', 'default');
+    assert.equal((await gsmRRepository.listLineblockTransits(sessionId, 'link')).length, 0);
+    await occupy(a, a.platform, true, [sensors[2]], -10);
+    await assertPair('default', 'default');
+    assert.equal(
+      await db
+        .collection('station_actions')
+        .countDocuments({ sessionId, type: 'lineblock:emergency-reset' }),
+      1,
+    );
+    assert.equal((await read(a))?.runtime.approachBellTokens?.test, 'persisted-alert');
 
     // Drive one actual mock movement tick: front reaches the entrance while
     // the rear still occupies its approach circuit.
@@ -249,6 +295,7 @@ async function main() {
       toStationId: a.stationId,
       receivingLineblockPieceId: a.lineblock,
       receivingRouteId: 'mock-route',
+      platformPieceId: a.platform,
       entrySignalPieceId: a.entry,
       protectedPieceIds: [a.approach, a.premain, a.entry],
     };
@@ -283,7 +330,7 @@ async function main() {
             stationId: a.stationId,
             routeId: 'mock-route',
             routeStepIndex: 1,
-            pieceId: a.entry,
+            pieceId: a.platform,
             traversalState: '0',
             occupationState: 'reserved',
             signalPieceId: a.entry,
@@ -297,7 +344,7 @@ async function main() {
     await stationService.getSession(sessionId);
     const deadline = Date.now() + 5000;
     while (state((await read(a))!, a) !== 'receivingAwaitingConfirmation') {
-      assert.ok(Date.now() < deadline, 'mock front passage must enable odhlaska');
+      assert.ok(Date.now() < deadline, 'mock destination track must enable odhlaska');
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
     await assertPair('receivingAwaitingConfirmation', 'sending');
@@ -306,7 +353,7 @@ async function main() {
     const saved = await db.collection('sessions').findOne({ _id: sessionId } as never);
     assert.equal(saved!.runtime.trains[train.id].lineblockTransit, null);
     console.log(
-      'PASS: physical and mock front passage, no duplicate acknowledgement, both outward sections, paired persistence and Roblox snapshots.',
+      'PASS: registered identity, custom numbers, multiple crossings, telemetry-only arrival, route cancellation, deregistration, disappeared trains, emergency reset, mock destination arrival and paired snapshots.',
     );
   } finally {
     // Drain queued snapshot publications before deleting the isolated session.
@@ -318,6 +365,7 @@ async function main() {
     await db.collection('stations').deleteMany({ sessionId });
     await db.collection('sessions').deleteOne({ _id: sessionId } as never);
     for (const collection of [
+      'gsm_r_vehicles',
       'roblox_runtime_state',
       'roblox_runtime_updates',
       'session_activity',

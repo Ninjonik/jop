@@ -1,8 +1,5 @@
 {
-  "Roblox skupinu sa nepodarilo obnoviť. Zobrazený je uložený personál.": [
-    "Roblox skupinu sa nepodarilo obnoviť. Zobrazený je uložený personál.",
-    "The Roblox group could not be refreshed. Showing saved personnel."
-  ],
+  "Roblox skupinu sa nepodarilo obnoviť. Zobrazený je uložený personál.": ["Roblox skupinu sa nepodarilo obnoviť. Zobrazený je uložený personál.", "The Roblox group could not be refreshed. Showing saved personnel."],
   "Riadok": ["Riadok", "Row"],
   "Východisková stanica": ["Východisková stanica", "Origin"],
   "Riadenie": ["Riadenie", "Control"],
@@ -22,25 +19,13 @@
   "Vypísať": ["Vypísať", "Display train"],
   "Odstrániť zo všetkých tabúľ": ["Odstrániť zo všetkých tabúľ", "Remove from all displays"],
   "Obnoviť na tabuliach": ["Obnoviť na tabuliach", "Restore on displays"],
-  "Ručné úpravy platia iba pre prevádzkový deň": [
-    "Ručné úpravy platia iba pre prevádzkový deň",
-    "Manual overrides apply only to operating day"
-  ],
+  "Ručné úpravy platia iba pre prevádzkový deň": ["Ručné úpravy platia iba pre prevádzkový deň", "Manual overrides apply only to operating day"],
   "Uzamknúť ručnú hodnotu": ["Uzamknúť ručnú hodnotu", "Lock manual value"],
   "Koľaj pre cestujúcich": ["Koľaj pre cestujúcich", "Passenger-information track"],
   "Meškanie pre cestujúcich": ["Meškanie pre cestujúcich", "Passenger-information delay"],
-  "Uzamknutá hodnota sa používa iba na informovanie cestujúcich. EDD, poloha vlaku ani zabezpečovacie zariadenie sa nemenia.": [
-    "Uzamknutá hodnota sa používa iba na informovanie cestujúcich. EDD, poloha vlaku ani zabezpečovacie zariadenie sa nemenia.",
-    "The locked value is used only for passenger information. EDD, train position and signalling remain unchanged."
-  ],
-  "Zrušením uzamknutia sa obnovia automatické údaje. Ručné úpravy skončia zmenou prevádzkového dňa.": [
-    "Zrušením uzamknutia sa obnovia automatické údaje. Ručné úpravy skončia zmenou prevádzkového dňa.",
-    "Unlock to restore automatic data. Manual overrides expire when the operating day changes."
-  ],
-  "Prevádzkový deň sa zmenil. Obnovte údaje.": [
-    "Prevádzkový deň sa zmenil. Obnovte údaje.",
-    "The operating day changed. Refresh the data."
-  ],
+  "Uzamknutá hodnota sa používa iba na informovanie cestujúcich. EDD, poloha vlaku ani zabezpečovacie zariadenie sa nemenia.": ["Uzamknutá hodnota sa používa iba na informovanie cestujúcich. EDD, poloha vlaku ani zabezpečovacie zariadenie sa nemenia.", "The locked value is used only for passenger information. EDD, train position and signalling remain unchanged."],
+  "Zrušením uzamknutia sa obnovia automatické údaje. Ručné úpravy skončia zmenou prevádzkového dňa.": ["Zrušením uzamknutia sa obnovia automatické údaje. Ručné úpravy skončia zmenou prevádzkového dňa.", "Unlock to restore automatic data. Manual overrides expire when the operating day changes."],
+  "Prevádzkový deň sa zmenil. Obnovte údaje.": ["Prevádzkový deň sa zmenil. Obnovte údaje.", "The operating day changed. Refresh the data."],
   "Použiť": ["Použiť", "Apply"],
   "Storno": ["Storno", "Cancel"],
   "Informovanie cestujúcich": ["Informovanie cestujúcich", "Passenger information"],
@@ -52,322 +37,142 @@
   "Ručne": ["Ručne", "Manual"],
   "Späť na automatiku": ["Späť na automatiku", "Return to automatic"],
   "Vyprázdniť tabuľu": ["Vyprázdniť tabuľu", "Clear display"],
-  "Stanica nemá priradené informačné tabule.": [
-    "Stanica nemá priradené informačné tabule.",
-    "No passenger displays are assigned to this station."
-  ],
-  "Úpravy sa týkajú iba zvolenej skupiny tabúľ. Meškania a odrieknutia sa naďalej aktualizujú automaticky.": [
-    "Úpravy sa týkajú iba zvolenej skupiny tabúľ. Meškania a odrieknutia sa naďalej aktualizujú automaticky.",
-    "Overrides affect only the selected display group. Delays and cancellations continue updating automatically."
-  ],
+  "Stanica nemá priradené informačné tabule.": ["Stanica nemá priradené informačné tabule.", "No passenger displays are assigned to this station."],
+  "Úpravy sa týkajú iba zvolenej skupiny tabúľ. Meškania a odrieknutia sa naďalej aktualizujú automaticky.": ["Úpravy sa týkajú iba zvolenej skupiny tabúľ. Meškania a odrieknutia sa naďalej aktualizujú automaticky.", "Overrides affect only the selected display group. Delays and cancellations continue updating automatically."],
   "Odrieknutý": ["Odrieknutý", "Cancelled"],
-  "Obsah tabule potvrdený serverom": [
-    "Obsah tabule potvrdený serverom",
-    "Server-confirmed display contents"
-  ],
+  "Obsah tabule potvrdený serverom": ["Obsah tabule potvrdený serverom", "Server-confirmed display contents"],
   "Tabuľa je prázdna.": ["Tabuľa je prázdna.", "The display is empty."],
   "Odobrať z výberu": ["Odobrať z výberu", "Remove from selection"],
   "Zaradiť do výberu": ["Zaradiť do výberu", "Add to selection"],
   "Skryť": ["Skryť", "Hide"],
   "Vyššie": ["Vyššie", "Move up"],
-  "Stanica nemá túto tabuľu.": [
-    "Stanica nemá túto tabuľu.",
-    "This display is not assigned to the station."
-  ],
-  "Zoznam vlakov sa zmenil. Obnovte údaje.": [
-    "Zoznam vlakov sa zmenil. Obnovte údaje.",
-    "The train list changed. Refresh the data."
-  ],
+  "Stanica nemá túto tabuľu.": ["Stanica nemá túto tabuľu.", "This display is not assigned to the station."],
+  "Zoznam vlakov sa zmenil. Obnovte údaje.": ["Zoznam vlakov sa zmenil. Obnovte údaje.", "The train list changed. Refresh the data."],
   "Neplatný výber vlakov.": ["Neplatný výber vlakov.", "Invalid train selection."],
-  "Ovládanie tabule sa zmenilo. Obnovte údaje.": [
-    "Ovládanie tabule sa zmenilo. Obnovte údaje.",
-    "Display controls changed. Refresh the data."
-  ],
+  "Ovládanie tabule sa zmenilo. Obnovte údaje.": ["Ovládanie tabule sa zmenilo. Obnovte údaje.", "Display controls changed. Refresh the data."],
   "ZSSK DIS": ["ZSSK DIS", "ZSSK DIS"],
-  "Dispečerský informačný systém": [
-    "Dispečerský informačný systém",
-    "Dispatcher information system"
-  ],
+  "Dispečerský informačný systém": ["Dispečerský informačný systém", "Dispatcher information system"],
   "Dôvod": ["Dôvod", "Reason"],
   "Vyberte vlak": ["Vyberte vlak", "Select train"],
-  "Vlak zrušený od dopravného bodu": [
-    "Vlak zrušený od dopravného bodu",
-    "Train cancelled from operating point"
-  ],
-  "Zrušenie vlaku v relácii": ["Zrušenie vlaku v relácii", "Cancel train in this session"],
-  "Zrušenie platí od vybraného bodu po cieľ. Už zapísané pohyby zostanú zachované.": [
-    "Zrušenie platí od vybraného bodu po cieľ. Už zapísané pohyby zostanú zachované.",
-    "Cancellation applies from the selected point to the destination. Recorded movements are retained."
-  ],
-  "Od dopravného bodu": ["Od dopravného bodu", "From operating point"],
-  "Vyberte dopravný bod na ďalšej trase vlaku.": [
-    "Vyberte dopravný bod na ďalšej trase vlaku.",
-    "Select an operating point on the remaining route."
-  ],
-  "Zrušenie už zapísala iná stanica.": [
-    "Zrušenie už zapísala iná stanica.",
-    "Another station has already recorded a cancellation."
-  ],
-  "Vlak už prešiel miestom zrušenia. Vyberte neskorší bod.": [
-    "Vlak už prešiel miestom zrušenia. Vyberte neskorší bod.",
-    "The train has already passed the cancellation point. Select a later point."
-  ],
-  "Vlak je v tomto úseku zrušený. Najprv obnovte vlak.": [
-    "Vlak je v tomto úseku zrušený. Najprv obnovte vlak.",
-    "The train is cancelled in this section. Restore the train first."
-  ],
-  "Najprv odstráňte nadväznosť ostatných vlakov.": [
-    "Najprv odstráňte nadväznosť ostatných vlakov.",
-    "Remove the connections from other trains first."
-  ],
-  "Natrvalo odstrániť vlak": ["Natrvalo odstrániť vlak", "Permanently delete train"],
-  "Natrvalo odstrániť vlak {0}? Túto akciu nemožno vrátiť. Historické zápisy EDD zostanú zachované.": [
-    "Natrvalo odstrániť vlak {0}? Túto akciu nemožno vrátiť. Historické zápisy EDD zostanú zachované.",
-    "Permanently delete train {0}? This cannot be undone. Historical EDD records are retained."
-  ],
-  "Vlak bol natrvalo odstránený.": [
-    "Vlak bol natrvalo odstránený.",
-    "The train was permanently deleted."
-  ],
-  "Núdzovo zrušiť cestu od tohto tlačidla po cieľ? Predchádzajúca časť zostane nezmenená.": [
-    "Núdzovo zrušiť cestu od tohto tlačidla po cieľ? Predchádzajúca časť zostane nezmenená.",
-    "Emergency-cancel the route from this button to its destination? The preceding section will remain unchanged."
-  ],
-  "Partial cancellation requires a white shunt button.": [
-    "Čiastočné rušenie vyžaduje biele posunové tlačidlo.",
-    "Partial cancellation requires a white shunt button."
-  ],
-  "Select an unambiguous interior shunt button on the route.": [
-    "Vyberte jednoznačné vnútorné posunové tlačidlo na ceste.",
-    "Select an unambiguous interior shunt button on the route."
-  ],
-  "The route suffix is occupied and cannot be cancelled.": [
-    "Koncová časť cesty je obsadená a nemožno ju zrušiť.",
-    "The route suffix is occupied and cannot be cancelled."
-  ],
-  "The route suffix is no longer fully reserved.": [
-    "Koncová časť cesty už nie je celá rezervovaná.",
-    "The route suffix is no longer fully reserved."
-  ],
-  "The selected shunt button is not reserved.": [
-    "Vybrané posunové tlačidlo nie je rezervované.",
-    "The selected shunt button is not reserved."
-  ],
-  "This shunt button cannot terminate the existing route prefix.": [
-    "Týmto posunovým tlačidlom nemožno ukončiť zostávajúcu časť cesty.",
-    "This shunt button cannot terminate the existing route prefix."
-  ],
-  "Finish the current route operation before partial cancellation.": [
-    "Pred čiastočným rušením dokončite aktuálny povel cesty.",
-    "Finish the current route operation before partial cancellation."
-  ],
+  "Vlak zrušený od dopravného bodu": ["Vlak zrušený od dopravného bodu","Train cancelled from operating point"],
+  "Zrušenie vlaku v relácii": ["Zrušenie vlaku v relácii","Cancel train in this session"],
+  "Zrušenie platí od vybraného bodu po cieľ. Už zapísané pohyby zostanú zachované.": ["Zrušenie platí od vybraného bodu po cieľ. Už zapísané pohyby zostanú zachované.","Cancellation applies from the selected point to the destination. Recorded movements are retained."],
+  "Od dopravného bodu": ["Od dopravného bodu","From operating point"],
+  "Vyberte dopravný bod na ďalšej trase vlaku.": ["Vyberte dopravný bod na ďalšej trase vlaku.","Select an operating point on the remaining route."],
+  "Zrušenie už zapísala iná stanica.": ["Zrušenie už zapísala iná stanica.","Another station has already recorded a cancellation."],
+  "Vlak už prešiel miestom zrušenia. Vyberte neskorší bod.": ["Vlak už prešiel miestom zrušenia. Vyberte neskorší bod.","The train has already passed the cancellation point. Select a later point."],
+  "Vlak je v tomto úseku zrušený. Najprv obnovte vlak.": ["Vlak je v tomto úseku zrušený. Najprv obnovte vlak.","The train is cancelled in this section. Restore the train first."],
+  "Najprv odstráňte nadväznosť ostatných vlakov.": ["Najprv odstráňte nadväznosť ostatných vlakov.","Remove the connections from other trains first."],
+  "Natrvalo odstrániť vlak": ["Natrvalo odstrániť vlak","Permanently delete train"],
+  "Natrvalo odstrániť vlak {0}? Túto akciu nemožno vrátiť. Historické zápisy EDD zostanú zachované.": ["Natrvalo odstrániť vlak {0}? Túto akciu nemožno vrátiť. Historické zápisy EDD zostanú zachované.","Permanently delete train {0}? This cannot be undone. Historical EDD records are retained."],
+  "Vlak bol natrvalo odstránený.": ["Vlak bol natrvalo odstránený.","The train was permanently deleted."],
+  "Núdzovo zrušiť cestu od tohto tlačidla po cieľ? Predchádzajúca časť zostane nezmenená.": ["Núdzovo zrušiť cestu od tohto tlačidla po cieľ? Predchádzajúca časť zostane nezmenená.", "Emergency-cancel the route from this button to its destination? The preceding section will remain unchanged."],
+  "Partial cancellation requires a white shunt button.": ["Čiastočné rušenie vyžaduje biele posunové tlačidlo.", "Partial cancellation requires a white shunt button."],
+  "Select an unambiguous interior shunt button on the route.": ["Vyberte jednoznačné vnútorné posunové tlačidlo na ceste.", "Select an unambiguous interior shunt button on the route."],
+  "The route suffix is occupied and cannot be cancelled.": ["Koncová časť cesty je obsadená a nemožno ju zrušiť.", "The route suffix is occupied and cannot be cancelled."],
+  "The route suffix is no longer fully reserved.": ["Koncová časť cesty už nie je celá rezervovaná.", "The route suffix is no longer fully reserved."],
+  "The selected shunt button is not reserved.": ["Vybrané posunové tlačidlo nie je rezervované.", "The selected shunt button is not reserved."],
+  "This shunt button cannot terminate the existing route prefix.": ["Týmto posunovým tlačidlom nemožno ukončiť zostávajúcu časť cesty.", "This shunt button cannot terminate the existing route prefix."],
+  "Finish the current route operation before partial cancellation.": ["Pred čiastočným rušením dokončite aktuálny povel cesty.", "Finish the current route operation before partial cancellation."],
   "Chyba": ["Chyba", "Error"],
   "Podrobnosti": ["Podrobnosti", "Details"],
   "Denník relácie": ["Denník relácie", "Session activity log"],
   "Najnovšie udalosti": ["Najnovšie udalosti", "Latest events"],
   "Staršie udalosti": ["Staršie udalosti", "Older events"],
-  "Denník sa odstráni po ukončení relácie.": [
-    "Denník sa odstráni po ukončení relácie.",
-    "The log is removed after the session ends."
-  ],
-  "Čas je zaznamenaný serverom. Potvrdenie klienta označuje spracovanie snímky v prehliadači, nie meranie vykreslenia obrazovky.": [
-    "Čas je zaznamenaný serverom. Potvrdenie klienta označuje spracovanie snímky v prehliadači, nie meranie vykreslenia obrazovky.",
-    "Times are recorded by the server. Client acknowledgements indicate browser snapshot processing, not screen paint timing."
-  ],
-  "Zatiaľ nie sú zaznamenané udalosti.": [
-    "Zatiaľ nie sú zaznamenané udalosti.",
-    "No events have been recorded yet."
-  ],
+  "Denník sa odstráni po ukončení relácie.": ["Denník sa odstráni po ukončení relácie.", "The log is removed after the session ends."],
+  "Čas je zaznamenaný serverom. Potvrdenie klienta označuje spracovanie snímky v prehliadači, nie meranie vykreslenia obrazovky.": ["Čas je zaznamenaný serverom. Potvrdenie klienta označuje spracovanie snímky v prehliadači, nie meranie vykreslenia obrazovky.", "Times are recorded by the server. Client acknowledgements indicate browser snapshot processing, not screen paint timing."],
+  "Zatiaľ nie sú zaznamenané udalosti.": ["Zatiaľ nie sú zaznamenané udalosti.", "No events have been recorded yet."],
   "Revízia": ["Revízia", "Revision"],
   "Trvanie": ["Trvanie", "Duration"],
   "Zdroj": ["Zdroj", "Source"],
   "Udalosť": ["Udalosť", "Event"],
-  "Počkajte na potvrdenie predchádzajúceho povelu.": [
-    "Počkajte na potvrdenie predchádzajúceho povelu.",
-    "Wait for the previous command to be confirmed."
-  ],
+  "Počkajte na potvrdenie predchádzajúceho povelu.": ["Počkajte na potvrdenie predchádzajúceho povelu.", "Wait for the previous command to be confirmed."],
   "Prevádzkový čas relácie": ["Prevádzkový čas relácie", "Session operating time"],
   "Reálny čas – Bratislava": ["Reálny čas – Bratislava", "Real time – Bratislava"],
   "Posun času": ["Posun času", "Time offset"],
   "Čas sa nepodarilo overiť.": ["Čas sa nepodarilo overiť.", "Could not verify the time."],
-  "Čas relácie sa nepodarilo overiť.": [
-    "Čas relácie sa nepodarilo overiť.",
-    "Could not verify the session time."
-  ],
-  "Posun platí pre všetkých v tejto relácii: hodiny DIS, TPV, skutočné časy EDD a Roblox. Časy v grafikone sa nemenia.": [
-    "Posun platí pre všetkých v tejto relácii: hodiny DIS, TPV, skutočné časy EDD a Roblox. Časy v grafikone sa nemenia.",
-    "The offset applies to everyone in this session: the DIS clock, TPV, EDD actual times and Roblox. Planned timetable times stay the same."
-  ],
-  "Posun oproti reálnemu času (hodiny)": [
-    "Posun oproti reálnemu času (hodiny)",
-    "Offset from real time (hours)"
-  ],
-  "Napríklad −12 h: reálne 18:00 → prevádzka 06:00.": [
-    "Napríklad −12 h: reálne 18:00 → prevádzka 06:00.",
-    "Example −12 h: real 18:00 → operating 06:00."
-  ],
-  "Termíny šícht a prihlášky zostávajú v reálnom čase. Roblox potrebuje aktualizovaný JOP Bridge.": [
-    "Termíny šícht a prihlášky zostávajú v reálnom čase. Roblox potrebuje aktualizovaný JOP Bridge.",
-    "Shift bookings remain in real time. Roblox needs the updated JOP Bridge."
-  ],
+  "Čas relácie sa nepodarilo overiť.": ["Čas relácie sa nepodarilo overiť.", "Could not verify the session time."],
+  "Posun platí pre všetkých v tejto relácii: hodiny DIS, TPV, skutočné časy EDD a Roblox. Časy v grafikone sa nemenia.": ["Posun platí pre všetkých v tejto relácii: hodiny DIS, TPV, skutočné časy EDD a Roblox. Časy v grafikone sa nemenia.", "The offset applies to everyone in this session: the DIS clock, TPV, EDD actual times and Roblox. Planned timetable times stay the same."],
+  "Posun oproti reálnemu času (hodiny)": ["Posun oproti reálnemu času (hodiny)", "Offset from real time (hours)"],
+  "Napríklad −12 h: reálne 18:00 → prevádzka 06:00.": ["Napríklad −12 h: reálne 18:00 → prevádzka 06:00.", "Example −12 h: real 18:00 → operating 06:00."],
+  "Termíny šícht a prihlášky zostávajú v reálnom čase. Roblox potrebuje aktualizovaný JOP Bridge.": ["Termíny šícht a prihlášky zostávajú v reálnom čase. Roblox potrebuje aktualizovaný JOP Bridge.", "Shift bookings remain in real time. Roblox needs the updated JOP Bridge."],
   "Použiť posun": ["Použiť posun", "Apply offset"],
   "Použiť reálny čas": ["Použiť reálny čas", "Use real time"],
-  "Aktívna relácia neexistuje.": [
-    "Aktívna relácia neexistuje.",
-    "The active session does not exist."
-  ],
+  "Aktívna relácia neexistuje.": ["Aktívna relácia neexistuje.", "The active session does not exist."],
   "Spätný smer": ["Spätný smer", "Reverse direction"],
-  "Možné súbehy vybraného vlaku": [
-    "Možné súbehy vybraného vlaku",
-    "Possible overlaps for the selected train"
-  ],
+  "Možné súbehy vybraného vlaku": ["Možné súbehy vybraného vlaku", "Possible overlaps for the selected train"],
   "Poznámky a druh zastavenia": ["Poznámky a druh zastavenia", "Notes and stop types"],
   "Koncept": ["Koncept", "Draft"],
   "Časy vybraného vlaku": ["Časy vybraného vlaku", "Selected train times"],
-  "Tvorba cestovných poriadkov": ["Tvorba cestovných poriadkov", "Timetable editor"],
-  "Skontrolovať časy": ["Skontrolovať časy", "Check times"],
-  "Nástroje a export": ["Nástroje a export", "Tools and export"],
-  "Šablóny trás": ["Šablóny trás", "Route templates"],
-  "Stav vlaku": ["Stav vlaku", "Train status"],
-  "Ďalšie údaje vlaku": ["Ďalšie údaje vlaku", "More train details"],
-  "Skontrolujte časy a koľaje spiatočného vlaku pred uložením.": [
-    "Skontrolujte časy a koľaje spiatočného vlaku pred uložením.",
-    "Review the return train's times and tracks before saving."
-  ],
-  "Uložte namerané časy z mapy a použite ich pre ďalšie vlaky. Každý smer môže mať vlastnú šablónu.": [
-    "Uložte namerané časy z mapy a použite ich pre ďalšie vlaky. Každý smer môže mať vlastnú šablónu.",
-    "Save the times you measured on the map and reuse them for other trains. Each direction can have its own template."
-  ],
-  "Šablóna trasy": ["Šablóna trasy", "Route template"],
-  "Prvý odchod": ["Prvý odchod", "First departure"],
-  "Vyplniť cestovný poriadok": ["Vyplniť cestovný poriadok", "Fill timetable"],
-  "Použijú sa uložené jazdné časy a pobyty.": [
-    "Použijú sa uložené jazdné časy a pobyty.",
-    "Saved journey times and dwell times will be used."
-  ],
-  "Trasa nemá namerané časy. Časy vyplňte ručne.": [
-    "Trasa nemá namerané časy. Časy vyplňte ručne.",
-    "This route has no measured times. Enter the times manually."
-  ],
-  "Uložiť aktuálnu trasu a časy ako šablónu": [
-    "Uložiť aktuálnu trasu a časy ako šablónu",
-    "Save the current route and times as a template"
-  ],
-  "Názov šablóny": ["Názov šablóny", "Template name"],
-  "Uložiť šablónu": ["Uložiť šablónu", "Save template"],
-  "Šablóna bola uložená.": ["Šablóna bola uložená.", "Template saved."],
-  "Odstrániť trať?": ["Odstrániť trať?", "Delete this route?"],
-  "Časy šablóny musia zodpovedať poradiu staníc.": [
-    "Časy šablóny musia zodpovedať poradiu staníc.",
-    "Template times must match the station order."
-  ],
-  "Skontrolujte poradie a časy zastavení.": [
-    "Skontrolujte poradie a časy zastavení.",
-    "Check the stop order and times."
-  ],
-  "Všetky": ["Všetky", "All"],
-  "Smer": ["Smer", "Direction"],
-  "Oba smery": ["Oba smery", "Both directions"],
-  "Tam": ["Tam", "Outbound"],
-  "Iba vybraný vlak": ["Iba vybraný vlak", "Selected train only"],
-  "Upravovať ťahaním": ["Upravovať ťahaním", "Edit by dragging"],
-  "Farba vlaku": ["Farba vlaku", "Train colour"],
-  "Prejsť na čas": ["Prejsť na čas", "Go to time"],
-  "Zobraziť čas": ["Zobraziť čas", "Show time"],
-  "Rozsah vlakov": ["Rozsah vlakov", "Train time range"],
-  "Celý deň": ["Celý deň", "Full day"],
-  "Kliknutím vyberte vlak. Kolieskom posúvate čas, Ctrl + koliesko mení mierku.": [
-    "Kliknutím vyberte vlak. Kolieskom posúvate čas, Ctrl + koliesko mení mierku.",
-    "Click a train to select it. Scroll to move through time; Ctrl + scroll to zoom."
-  ],
+  "Tvorba cestovných poriadkov": ["Tvorba cestovných poriadkov","Timetable editor"],
+  "Skontrolovať časy": ["Skontrolovať časy","Check times"],
+  "Nástroje a export": ["Nástroje a export","Tools and export"],
+  "Šablóny trás": ["Šablóny trás","Route templates"],
+  "Stav vlaku": ["Stav vlaku","Train status"],
+  "Ďalšie údaje vlaku": ["Ďalšie údaje vlaku","More train details"],
+  "Skontrolujte časy a koľaje spiatočného vlaku pred uložením.": ["Skontrolujte časy a koľaje spiatočného vlaku pred uložením.","Review the return train's times and tracks before saving."],
+  "Uložte namerané časy z mapy a použite ich pre ďalšie vlaky. Každý smer môže mať vlastnú šablónu.": ["Uložte namerané časy z mapy a použite ich pre ďalšie vlaky. Každý smer môže mať vlastnú šablónu.","Save the times you measured on the map and reuse them for other trains. Each direction can have its own template."],
+  "Šablóna trasy": ["Šablóna trasy","Route template"],
+  "Prvý odchod": ["Prvý odchod","First departure"],
+  "Vyplniť cestovný poriadok": ["Vyplniť cestovný poriadok","Fill timetable"],
+  "Použijú sa uložené jazdné časy a pobyty.": ["Použijú sa uložené jazdné časy a pobyty.","Saved journey times and dwell times will be used."],
+  "Trasa nemá namerané časy. Časy vyplňte ručne.": ["Trasa nemá namerané časy. Časy vyplňte ručne.","This route has no measured times. Enter the times manually."],
+  "Uložiť aktuálnu trasu a časy ako šablónu": ["Uložiť aktuálnu trasu a časy ako šablónu","Save the current route and times as a template"],
+  "Názov šablóny": ["Názov šablóny","Template name"],
+  "Uložiť šablónu": ["Uložiť šablónu","Save template"],
+  "Šablóna bola uložená.": ["Šablóna bola uložená.","Template saved."],
+  "Odstrániť trať?": ["Odstrániť trať?","Delete this route?"],
+  "Časy šablóny musia zodpovedať poradiu staníc.": ["Časy šablóny musia zodpovedať poradiu staníc.","Template times must match the station order."],
+  "Skontrolujte poradie a časy zastavení.": ["Skontrolujte poradie a časy zastavení.","Check the stop order and times."],
+  "Všetky": ["Všetky","All"],
+  "Smer": ["Smer","Direction"],
+  "Oba smery": ["Oba smery","Both directions"],
+  "Tam": ["Tam","Outbound"],
+  "Iba vybraný vlak": ["Iba vybraný vlak","Selected train only"],
+  "Upravovať ťahaním": ["Upravovať ťahaním","Edit by dragging"],
+  "Farba vlaku": ["Farba vlaku","Train colour"],
+  "Prejsť na čas": ["Prejsť na čas","Go to time"],
+  "Zobraziť čas": ["Zobraziť čas","Show time"],
+  "Rozsah vlakov": ["Rozsah vlakov","Train time range"],
+  "Celý deň": ["Celý deň","Full day"],
+  "Kliknutím vyberte vlak. Kolieskom posúvate čas, Ctrl + koliesko mení mierku.": ["Kliknutím vyberte vlak. Kolieskom posúvate čas, Ctrl + koliesko mení mierku.","Click a train to select it. Scroll to move through time; Ctrl + scroll to zoom."],
   "Zvuky správ": ["Zvuky správ", "Message sounds"],
-  "Zvuk prichádzajúcej správy mimo otvoreného rozhovoru": [
-    "Zvuk prichádzajúcej správy mimo otvoreného rozhovoru",
-    "Incoming-message sound outside the open conversation"
-  ],
+  "Zvuk prichádzajúcej správy mimo otvoreného rozhovoru": ["Zvuk prichádzajúcej správy mimo otvoreného rozhovoru", "Incoming-message sound outside the open conversation"],
   "Zvuk pri odoslaní správy": ["Zvuk pri odoslaní správy", "Sound when sending a message"],
   "Hlasitosť zvukov správ": ["Hlasitosť zvukov správ", "Message sound volume"],
-  "Náhľad administrátora – ovládanie je vypnuté.": [
-    "Náhľad administrátora – ovládanie je vypnuté.",
-    "Administrator preview — controls are disabled."
-  ],
+  "Náhľad administrátora – ovládanie je vypnuté.": ["Náhľad administrátora – ovládanie je vypnuté.", "Administrator preview — controls are disabled."],
   "len náhľad": ["len náhľad", "preview only"],
   "Roblox: {0}": ["Roblox: {0}", "Roblox: {0}"],
   "Systém": ["Systém", "System"],
   "Účastník": ["Účastník", "Participant"],
-  "RADIOSTOP aktivoval {0}. Oblasť: {1}.": [
-    "RADIOSTOP aktivoval {0}. Oblasť: {1}.",
-    "RADIOSTOP activated by {0}. Area: {1}."
-  ],
+  "RADIOSTOP aktivoval {0}. Oblasť: {1}.": ["RADIOSTOP aktivoval {0}. Oblasť: {1}.", "RADIOSTOP activated by {0}. Area: {1}."],
   "Volanie: {0} → {1}.": ["Volanie: {0} → {1}.", "Calling: {0} → {1}."],
   "Hovor začal: {0} ↔ {1}.": ["Hovor začal: {0} ↔ {1}.", "Call started: {0} ↔ {1}."],
-  "Volanie skončilo bez spojenia: {0} → {1}. {2}": [
-    "Volanie skončilo bez spojenia: {0} → {1}. {2}",
-    "Call ended without connecting: {0} → {1}. {2}"
-  ],
-  "Hovor skončil: {0} ↔ {1}. Trvanie: {2}. {3}": [
-    "Hovor skončil: {0} ↔ {1}. Trvanie: {2}. {3}",
-    "Call ended: {0} ↔ {1}. Duration: {2}. {3}"
-  ],
+  "Volanie skončilo bez spojenia: {0} → {1}. {2}": ["Volanie skončilo bez spojenia: {0} → {1}. {2}", "Call ended without connecting: {0} → {1}. {2}"],
+  "Hovor skončil: {0} ↔ {1}. Trvanie: {2}. {3}": ["Hovor skončil: {0} ↔ {1}. Trvanie: {2}. {3}", "Call ended: {0} ↔ {1}. Duration: {2}. {3}"],
   "Príjem": ["Príjem", "Receiving"],
   "Zmeniť veľkosť panela {0}": ["Zmeniť veľkosť panela {0}", "Resize {0} panel"],
-  "Potiahnutím zmeníte veľkosť. Dvojklik panel zbalí alebo rozbalí.": [
-    "Potiahnutím zmeníte veľkosť. Dvojklik panel zbalí alebo rozbalí.",
-    "Drag to resize. Double-click to collapse or expand the panel."
-  ],
+  "Potiahnutím zmeníte veľkosť. Dvojklik panel zbalí alebo rozbalí.": ["Potiahnutím zmeníte veľkosť. Dvojklik panel zbalí alebo rozbalí.", "Drag to resize. Double-click to collapse or expand the panel."],
   "Príprava zvuku pre reláciu": ["Príprava zvuku pre reláciu", "Session audio setup"],
-  "Na hovory a rádio v relácii potrebujete mikrofón a slúchadlá alebo reproduktory. Povoľte mikrofón a overte, že počujete skúšobný zvuk.": [
-    "Na hovory a rádio v relácii potrebujete mikrofón a slúchadlá alebo reproduktory. Povoľte mikrofón a overte, že počujete skúšobný zvuk.",
-    "Calls and radio in a session require a microphone and headphones or speakers. Allow microphone access and check that you can hear the test sound."
-  ],
-  "Ak je mikrofón zablokovaný: v prehliadači otvorte povolenia tejto stránky a povoľte mikrofón. V nainštalovanej aplikácii skontrolujte aj systémové nastavenia súkromia mikrofónu a prístup pre desktopové aplikácie. Potom sa vráťte a kliknite na Povoliť mikrofón.": [
-    "Ak je mikrofón zablokovaný: v prehliadači otvorte povolenia tejto stránky a povoľte mikrofón. V nainštalovanej aplikácii skontrolujte aj systémové nastavenia súkromia mikrofónu a prístup pre desktopové aplikácie. Potom sa vráťte a kliknite na Povoliť mikrofón.",
-    "If the microphone is blocked: open this site's permissions in your browser and allow the microphone. For the installed app, also check your system's microphone privacy settings and desktop app access. Then return and click Allow microphone."
-  ],
-  "Slúchadlá samostatné povolenie zvyčajne nepotrebujú. Zariadenie a hlasitosť vyberiete v Nastaveniach DIS alebo v systéme. Počas overenia sa váš hlas neodosiela do relácie.": [
-    "Slúchadlá samostatné povolenie zvyčajne nepotrebujú. Zariadenie a hlasitosť vyberiete v Nastaveniach DIS alebo v systéme. Počas overenia sa váš hlas neodosiela do relácie.",
-    "Headphones usually need no separate permission. Choose your device and volume in DIS Settings or your system settings. Your voice is not sent to the session during this check."
-  ],
+  "Na hovory a rádio v relácii potrebujete mikrofón a slúchadlá alebo reproduktory. Povoľte mikrofón a overte, že počujete skúšobný zvuk.": ["Na hovory a rádio v relácii potrebujete mikrofón a slúchadlá alebo reproduktory. Povoľte mikrofón a overte, že počujete skúšobný zvuk.", "Calls and radio in a session require a microphone and headphones or speakers. Allow microphone access and check that you can hear the test sound."],
+  "Ak je mikrofón zablokovaný: v prehliadači otvorte povolenia tejto stránky a povoľte mikrofón. V nainštalovanej aplikácii skontrolujte aj systémové nastavenia súkromia mikrofónu a prístup pre desktopové aplikácie. Potom sa vráťte a kliknite na Povoliť mikrofón.": ["Ak je mikrofón zablokovaný: v prehliadači otvorte povolenia tejto stránky a povoľte mikrofón. V nainštalovanej aplikácii skontrolujte aj systémové nastavenia súkromia mikrofónu a prístup pre desktopové aplikácie. Potom sa vráťte a kliknite na Povoliť mikrofón.", "If the microphone is blocked: open this site's permissions in your browser and allow the microphone. For the installed app, also check your system's microphone privacy settings and desktop app access. Then return and click Allow microphone."],
+  "Slúchadlá samostatné povolenie zvyčajne nepotrebujú. Zariadenie a hlasitosť vyberiete v Nastaveniach DIS alebo v systéme. Počas overenia sa váš hlas neodosiela do relácie.": ["Slúchadlá samostatné povolenie zvyčajne nepotrebujú. Zariadenie a hlasitosť vyberiete v Nastaveniach DIS alebo v systéme. Počas overenia sa váš hlas neodosiela do relácie.", "Headphones usually need no separate permission. Choose your device and volume in DIS Settings or your system settings. Your voice is not sent to the session during this check."],
   "Čakám na povolenie…": ["Čakám na povolenie…", "Waiting for permission…"],
   "Povoliť mikrofón": ["Povoliť mikrofón", "Allow microphone"],
-  "Mikrofón sa nenašiel. Pripojte ho a skúste to znova.": [
-    "Mikrofón sa nenašiel. Pripojte ho a skúste to znova.",
-    "No microphone was found. Connect it and try again."
-  ],
-  "Prístup k mikrofónu je zablokovaný. Povoľte ho podľa pokynov nižšie a skúste to znova.": [
-    "Prístup k mikrofónu je zablokovaný. Povoľte ho podľa pokynov nižšie a skúste to znova.",
-    "Microphone access is blocked. Follow the instructions below to allow it, then try again."
-  ],
-  "Mikrofón nie je dostupný. Skontrolujte vybrané zariadenie v Nastaveniach a či ho nepoužíva iná aplikácia.": [
-    "Mikrofón nie je dostupný. Skontrolujte vybrané zariadenie v Nastaveniach a či ho nepoužíva iná aplikácia.",
-    "The microphone is unavailable. Check the selected device in Settings and whether another app is using it."
-  ],
-  "Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť a výstupné zariadenie v Nastaveniach.": [
-    "Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť a výstupné zariadenie v Nastaveniach.",
-    "Could not play audio. Check the volume and output device in Settings."
-  ],
+  "Mikrofón sa nenašiel. Pripojte ho a skúste to znova.": ["Mikrofón sa nenašiel. Pripojte ho a skúste to znova.", "No microphone was found. Connect it and try again."],
+  "Prístup k mikrofónu je zablokovaný. Povoľte ho podľa pokynov nižšie a skúste to znova.": ["Prístup k mikrofónu je zablokovaný. Povoľte ho podľa pokynov nižšie a skúste to znova.", "Microphone access is blocked. Follow the instructions below to allow it, then try again."],
+  "Mikrofón nie je dostupný. Skontrolujte vybrané zariadenie v Nastaveniach a či ho nepoužíva iná aplikácia.": ["Mikrofón nie je dostupný. Skontrolujte vybrané zariadenie v Nastaveniach a či ho nepoužíva iná aplikácia.", "The microphone is unavailable. Check the selected device in Settings and whether another app is using it."],
+  "Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť a výstupné zariadenie v Nastaveniach.": ["Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť a výstupné zariadenie v Nastaveniach.", "Could not play audio. Check the volume and output device in Settings."],
   "Pokračovať": ["Pokračovať", "Continue"],
   "ZSSK": ["ZSSK", "ZSSK"],
-  "Dostupná aktualizácia aplikácie.": [
-    "Dostupná aktualizácia aplikácie.",
-    "An application update is available."
-  ],
-  "Aktualizácia zlyhala. Skúste to znova.": [
-    "Aktualizácia zlyhala. Skúste to znova.",
-    "Update failed. Please try again."
-  ],
+  "Dostupná aktualizácia aplikácie.": ["Dostupná aktualizácia aplikácie.", "An application update is available."],
+  "Aktualizácia zlyhala. Skúste to znova.": ["Aktualizácia zlyhala. Skúste to znova.", "Update failed. Please try again."],
   "Nainštalovať a reštartovať": ["Nainštalovať a reštartovať", "Install and restart"],
   "Inštalujem…": ["Inštalujem…", "Installing…"],
   "Neskôr": ["Neskôr", "Later"],
   "Stiahnuť aplikáciu": ["Stiahnuť aplikáciu", "Download application"],
-  "Desktopová aplikácia DIS pre Windows a Linux.": [
-    "Desktopová aplikácia DIS pre Windows a Linux.",
-    "DIS desktop application for Windows and Linux."
-  ],
-  "Inštalátory zatiaľ nie sú dostupné. Skúste to neskôr.": [
-    "Inštalátory zatiaľ nie sú dostupné. Skúste to neskôr.",
-    "Installers are not available yet. Please try again later."
-  ],
+  "Desktopová aplikácia DIS pre Windows a Linux.": ["Desktopová aplikácia DIS pre Windows a Linux.", "DIS desktop application for Windows and Linux."],
+  "Inštalátory zatiaľ nie sú dostupné. Skúste to neskôr.": ["Inštalátory zatiaľ nie sú dostupné. Skúste to neskôr.", "Installers are not available yet. Please try again later."],
   "Nepodarilo sa otvoriť nástroj.": ["Nepodarilo sa otvoriť nástroj.", "Could not open the tool."],
   "Hlasový terminál je odpojený": [
     "Hlasový terminál je odpojený",
@@ -2962,12 +2767,30 @@
     "Could not change audio output. Check the selected speakers."
   ],
   "Nastavenia": ["Nastavenia", "Settings"],
-  "Zošitový cestovný poriadok": ["Zošitový cestovný poriadok", "Booklet timetable"],
-  "Najvyššia rýchlosť": ["Najvyššia rýchlosť", "Maximum speed"],
-  "Dĺžka vlaku": ["Dĺžka vlaku", "Train length"],
-  "Dopravňa": ["Dopravňa", "Operating point"],
-  "km": ["km", "km"],
-  "Pobyt (min)": ["Pobyt (min)", "Dwell (min)"],
+  "Zošitový cestovný poriadok": [
+    "Zošitový cestovný poriadok",
+    "Booklet timetable"
+  ],
+  "Najvyššia rýchlosť": [
+    "Najvyššia rýchlosť",
+    "Maximum speed"
+  ],
+  "Dĺžka vlaku": [
+    "Dĺžka vlaku",
+    "Train length"
+  ],
+  "Dopravňa": [
+    "Dopravňa",
+    "Operating point"
+  ],
+  "km": [
+    "km",
+    "km"
+  ],
+  "Pobyt (min)": [
+    "Pobyt (min)",
+    "Dwell (min)"
+  ],
   "Mimoriadny vlak iba pre túto reláciu": [
     "Mimoriadny vlak iba pre túto reláciu",
     "Additional train for this session only"
@@ -2976,36 +2799,114 @@
     "Grafická tvorba cestovného poriadku",
     "Graphical timetable editor"
   ],
-  "Trať": ["Trať", "Line"],
-  "Stanice vlaku": ["Stanice vlaku", "Train stops"],
-  "Trate a poradie staníc": ["Trate a poradie staníc", "Lines and station order"],
-  "Nová trať": ["Nová trať", "New line"],
-  "Názov trate": ["Názov trate", "Line name"],
-  "Vyššie": ["Vyššie", "Move up"],
-  "Nižšie": ["Nižšie", "Move down"],
-  "Pridať stanicu na trať": ["Pridať stanicu na trať", "Add station to line"],
-  "Uložiť trať": ["Uložiť trať", "Save line"],
-  "Odstrániť trať": ["Odstrániť trať", "Delete line"],
-  "Druh oznamu": ["Druh oznamu", "Announcement type"],
-  "Bežná správa": ["Bežná správa", "Regular message"],
-  "Oznam": ["Oznam", "Announcement"],
-  "Upozornenie": ["Upozornenie", "Warning"],
-  "Poplach": ["Poplach", "Alarm"],
-  "Značky a poznámky": ["Značky a poznámky", "Signs and notes"],
-  "Text pripomienky": ["Text pripomienky", "Reminder text"],
-  "Uložiť": ["Uložiť", "Save"],
+  "Trať": [
+    "Trať",
+    "Line"
+  ],
+  "Stanice vlaku": [
+    "Stanice vlaku",
+    "Train stops"
+  ],
+  "Trate a poradie staníc": [
+    "Trate a poradie staníc",
+    "Lines and station order"
+  ],
+  "Nová trať": [
+    "Nová trať",
+    "New line"
+  ],
+  "Názov trate": [
+    "Názov trate",
+    "Line name"
+  ],
+  "Vyššie": [
+    "Vyššie",
+    "Move up"
+  ],
+  "Nižšie": [
+    "Nižšie",
+    "Move down"
+  ],
+  "Pridať stanicu na trať": [
+    "Pridať stanicu na trať",
+    "Add station to line"
+  ],
+  "Uložiť trať": [
+    "Uložiť trať",
+    "Save line"
+  ],
+  "Odstrániť trať": [
+    "Odstrániť trať",
+    "Delete line"
+  ],
+  "Druh oznamu": [
+    "Druh oznamu",
+    "Announcement type"
+  ],
+  "Bežná správa": [
+    "Bežná správa",
+    "Regular message"
+  ],
+  "Oznam": [
+    "Oznam",
+    "Announcement"
+  ],
+  "Upozornenie": [
+    "Upozornenie",
+    "Warning"
+  ],
+  "Poplach": [
+    "Poplach",
+    "Alarm"
+  ],
+  "Značky a poznámky": [
+    "Značky a poznámky",
+    "Signs and notes"
+  ],
+  "Text pripomienky": [
+    "Text pripomienky",
+    "Reminder text"
+  ],
+  "Uložiť": [
+    "Uložiť",
+    "Save"
+  ],
   "Presuňte značku myšou. Dvojklik otvorí úpravu. Šípky posúvajú označenú značku.": [
     "Presuňte značku myšou. Dvojklik otvorí úpravu. Šípky posúvajú označenú značku.",
     "Drag a sign to move it. Double-click to edit. Use arrow keys to move the focused sign."
   ],
-  "Upraviť pripomienku": ["Upraviť pripomienku", "Edit reminder"],
-  "Pripomienka": ["Pripomienka", "Reminder"],
-  "Poznámka": ["Poznámka", "Note"],
-  "Výstražná značka": ["Výstražná značka", "Maintenance sign"],
-  "Papierová poznámka": ["Papierová poznámka", "Paper note"],
-  "Kryt tlačidla": ["Kryt tlačidla", "Button cover"],
-  "Ostatné stanice": ["Ostatné stanice", "Other stations"],
-  "Výber stanice": ["Výber stanice", "Station selection"],
+  "Upraviť pripomienku": [
+    "Upraviť pripomienku",
+    "Edit reminder"
+  ],
+  "Pripomienka": [
+    "Pripomienka",
+    "Reminder"
+  ],
+  "Poznámka": [
+    "Poznámka",
+    "Note"
+  ],
+  "Výstražná značka": [
+    "Výstražná značka",
+    "Maintenance sign"
+  ],
+  "Papierová poznámka": [
+    "Papierová poznámka",
+    "Paper note"
+  ],
+  "Kryt tlačidla": [
+    "Kryt tlačidla",
+    "Button cover"
+  ],
+  "Ostatné stanice": [
+    "Ostatné stanice",
+    "Other stations"
+  ],
+  "Výber stanice": [
+    "Výber stanice",
+    "Station selection"
+  ],
   "Prevezmite voľnú stanicu. Ďalšie stanice môžete otvoriť do samostatných kariet.": [
     "Prevezmite voľnú stanicu. Ďalšie stanice môžete otvoriť do samostatných kariet.",
     "Claim an available station. Open additional stations in separate tabs."
@@ -3014,20 +2915,50 @@
     "Momentálne nie je aktívny žiadny server Roblox.",
     "There is no active Roblox server."
   ],
-  "Ovládate": ["Ovládate", "Under your control"],
-  "Obsadená": ["Obsadená", "Claimed"],
-  "Voľná stanica": ["Voľná stanica", "Available station"],
-  "Vlaky: {0}": ["Vlaky: {0}", "Trains: {0}"],
-  "Traťová poloha vlakov": ["Traťová poloha vlakov", "Train position graph"],
-  "Čas +": ["Čas +", "Time +"],
-  "Čas −": ["Čas −", "Time −"],
-  "Stanice +": ["Stanice +", "Stations +"],
-  "Stanice −": ["Stanice −", "Stations −"],
+  "Ovládate": [
+    "Ovládate",
+    "Under your control"
+  ],
+  "Obsadená": [
+    "Obsadená",
+    "Claimed"
+  ],
+  "Voľná stanica": [
+    "Voľná stanica",
+    "Available station"
+  ],
+  "Vlaky: {0}": [
+    "Vlaky: {0}",
+    "Trains: {0}"
+  ],
+  "Traťová poloha vlakov": [
+    "Traťová poloha vlakov",
+    "Train position graph"
+  ],
+  "Čas +": [
+    "Čas +",
+    "Time +"
+  ],
+  "Čas −": [
+    "Čas −",
+    "Time −"
+  ],
+  "Stanice +": [
+    "Stanice +",
+    "Stations +"
+  ],
+  "Stanice −": [
+    "Stanice −",
+    "Stations −"
+  ],
   "Pre zobrazenie grafu vyplňte stanice a časy vlaku.": [
     "Pre zobrazenie grafu vyplňte stanice a časy vlaku.",
     "Enter train stations and times to display the graph."
   ],
-  "Zvýrazniť stanicu {0}": ["Zvýrazniť stanicu {0}", "Highlight station {0}"],
+  "Zvýrazniť stanicu {0}": [
+    "Zvýrazniť stanicu {0}",
+    "Highlight station {0}"
+  ],
   "Potiahnite čiaru pre posun celého vlaku; body upravujú jednotlivé časy. Zmeny potvrďte uložením.": [
     "Potiahnite čiaru pre posun celého vlaku; body upravujú jednotlivé časy. Zmeny potvrďte uložením.",
     "Drag a line to shift the whole train; drag points to change individual times. Save to confirm your changes."
@@ -3036,7 +2967,10 @@
     "Bodkovaná čiara: plán. Plná čiara a body: hlásenia EDD. Kliknutím zobrazíte vlak.",
     "Dotted lines: planned timetable. Solid lines and points: EDD reports. Click to inspect a train."
   ],
-  "Výber trate a staníc": ["Výber trate a staníc", "Select line and stations"],
+  "Výber trate a staníc": [
+    "Výber trate a staníc",
+    "Select line and stations"
+  ],
   "Trate môžete vytvoriť v Tvorbe GVD. Zobrazené sú stanice uložených vlakov.": [
     "Trate môžete vytvoriť v Tvorbe GVD. Zobrazené sú stanice uložených vlakov.",
     "Create lines in the GVD editor. Stations from saved timetables are shown."
@@ -3049,35 +2983,110 @@
     "Zatiaľ neboli zaznamenané hlásenia EDD.",
     "No EDD reports have been recorded yet."
   ],
-  "Od stanice": ["Od stanice", "From station"],
-  "Po stanicu": ["Po stanicu", "To station"],
-  "Začiatok trate": ["Začiatok trate", "Start of line"],
-  "Koniec trate": ["Koniec trate", "End of line"],
-  "Meškanie (min)": ["Meškanie (min)", "Delay (min)"],
-  "Zmeniť pracovnú pozíciu": ["Zmeniť pracovnú pozíciu", "Change working position"],
-  "Vyberte pracovnú pozíciu": ["Vyberte pracovnú pozíciu", "Choose your working position"],
-  "Ovládané stanice": ["Ovládané stanice", "Claimed stations"],
-  "Uvoľniť stanicu {0}": ["Uvoľniť stanicu {0}", "Release station {0}"],
-  "Ďalšia stanica": ["Ďalšia stanica", "Another station"],
-  "Administratíva": ["Administratíva", "Administration"],
-  "Rušňovodič a vlakový personál": ["Rušňovodič a vlakový personál", "Driver and train crew"],
-  "Správa, GVD a dokumenty": ["Správa, GVD a dokumenty", "Administration, GVD and documents"],
+  "Od stanice": [
+    "Od stanice",
+    "From station"
+  ],
+  "Po stanicu": [
+    "Po stanicu",
+    "To station"
+  ],
+  "Začiatok trate": [
+    "Začiatok trate",
+    "Start of line"
+  ],
+  "Koniec trate": [
+    "Koniec trate",
+    "End of line"
+  ],
+  "Meškanie (min)": [
+    "Meškanie (min)",
+    "Delay (min)"
+  ],
+  "Zmeniť pracovnú pozíciu": [
+    "Zmeniť pracovnú pozíciu",
+    "Change working position"
+  ],
+  "Vyberte pracovnú pozíciu": [
+    "Vyberte pracovnú pozíciu",
+    "Choose your working position"
+  ],
+  "Ovládané stanice": [
+    "Ovládané stanice",
+    "Claimed stations"
+  ],
+  "Uvoľniť stanicu {0}": [
+    "Uvoľniť stanicu {0}",
+    "Release station {0}"
+  ],
+  "Ďalšia stanica": [
+    "Ďalšia stanica",
+    "Another station"
+  ],
+  "Administratíva": [
+    "Administratíva",
+    "Administration"
+  ],
+  "Rušňovodič a vlakový personál": [
+    "Rušňovodič a vlakový personál",
+    "Driver and train crew"
+  ],
+  "Správa, GVD a dokumenty": [
+    "Správa, GVD a dokumenty",
+    "Administration, GVD and documents"
+  ],
   "Výber stanice a riadenie dopravy": [
     "Výber stanice a riadenie dopravy",
     "Station selection and traffic control"
   ],
-  "Môj vlak a cestovný poriadok": ["Môj vlak a cestovný poriadok", "My train and timetable"],
-  "RADIOSTOP: celá relácia": ["RADIOSTOP: celá relácia", "RADIOSTOP: entire session"],
-  "RADIOSTOP: miestna oblasť": ["RADIOSTOP: miestna oblasť", "RADIOSTOP: local area"],
-  "other_staff": ["Ostatný personál", "Other staff"],
-  "conductor": ["Sprievodca", "Conductor"],
-  "shuntman": ["Posunovač", "Shuntman"],
-  "operations_dispatcher": ["Prevádzkový dispečer", "Operations dispatcher"],
-  "vehicle_manager": ["Vozmajster", "Vehicle manager"],
-  "conductor_manager": ["Vedúci sprievodcov", "Head of conductors"],
-  "relations_manager": ["Manažér komunikácie", "Relations manager"],
-  "workforce_director": ["Personálny riaditeľ", "Workforce director"],
-  "Relácia už nie je aktívna.": ["Relácia už nie je aktívna.", "This session is no longer active."],
+  "Môj vlak a cestovný poriadok": [
+    "Môj vlak a cestovný poriadok",
+    "My train and timetable"
+  ],
+  "RADIOSTOP: celá relácia": [
+    "RADIOSTOP: celá relácia",
+    "RADIOSTOP: entire session"
+  ],
+  "RADIOSTOP: miestna oblasť": [
+    "RADIOSTOP: miestna oblasť",
+    "RADIOSTOP: local area"
+  ],
+  "other_staff": [
+    "Ostatný personál",
+    "Other staff"
+  ],
+  "conductor": [
+    "Sprievodca",
+    "Conductor"
+  ],
+  "shuntman": [
+    "Posunovač",
+    "Shuntman"
+  ],
+  "operations_dispatcher": [
+    "Prevádzkový dispečer",
+    "Operations dispatcher"
+  ],
+  "vehicle_manager": [
+    "Vozmajster",
+    "Vehicle manager"
+  ],
+  "conductor_manager": [
+    "Vedúci sprievodcov",
+    "Head of conductors"
+  ],
+  "relations_manager": [
+    "Manažér komunikácie",
+    "Relations manager"
+  ],
+  "workforce_director": [
+    "Personálny riaditeľ",
+    "Workforce director"
+  ],
+  "Relácia už nie je aktívna.": [
+    "Relácia už nie je aktívna.",
+    "This session is no longer active."
+  ],
   "Stanicu môže prevziať iba výpravca.": [
     "Stanicu môže prevziať iba výpravca.",
     "Only a signaller can claim a station."
@@ -3110,7 +3119,10 @@
     "Oznam môže odoslať iba oprávnený pracovník celej relácii.",
     "Only authorized staff may send an announcement to the whole session."
   ],
-  "Trať sa nepodarilo uložiť.": ["Trať sa nepodarilo uložiť.", "Could not save the line."],
+  "Trať sa nepodarilo uložiť.": [
+    "Trať sa nepodarilo uložiť.",
+    "Could not save the line."
+  ],
   "Pripomienku sa nepodarilo uložiť.": [
     "Pripomienku sa nepodarilo uložiť.",
     "Could not save the reminder."
@@ -3123,8 +3135,14 @@
     "Stanicu sa nepodarilo prevziať.",
     "Could not claim the station."
   ],
-  "kilometer": ["Kilometer", "Kilometre"],
-  "speedLimit": ["Traťová rýchlosť", "Line speed"],
+  "kilometer": [
+    "Kilometer",
+    "Kilometre"
+  ],
+  "speedLimit": [
+    "Traťová rýchlosť",
+    "Line speed"
+  ],
   "Kontrola porovnáva uložené denné grafikony. Pri prejazde počíta s obsadením aspoň 1 minútu. Medzidobia, počet traťových koľají a dĺžky nástupíšť nie sú modelované; kontrola nenahrádza zabezpečovacie zariadenie.": [
     "Kontrola porovnáva uložené denné grafikony. Pri prejazde počíta s obsadením aspoň 1 minútu. Medzidobia, počet traťových koľají a dĺžky nástupíšť nie sú modelované; kontrola nenahrádza zabezpečovacie zariadenie.",
     "Checks compare saved daily timetables and allow at least one minute of occupation for passing trains. Headways, line track count and platform lengths are not modelled; this check does not replace interlocking."
@@ -3137,608 +3155,332 @@
     "Prihlásenie sa zmenilo. Skúste znova.",
     "Your authentication changed. Please try again."
   ],
-  "Skúsiť znova": ["Skúsiť znova", "Try again"],
-  "Platnosť": ["Platnosť", "Validity"],
-  "Obdobie GVD": ["Obdobie GVD", "Timetable year"],
-  "Dni jazdy": ["Dni jazdy", "Operating days"],
-  "Št": ["Št", "Thu"],
-  "Verzia záznamu": ["Verzia záznamu", "Record revision"],
-  "Súprava": ["Súprava", "Consist"],
-  "Hmotnosť vozňov (t)": ["Hmotnosť vozňov (t)", "Hauled mass (t)"],
-  "Zdroj a platnosť technických údajov": [
-    "Zdroj a platnosť technických údajov",
-    "Technical data source and validity"
-  ],
-  "Brzdiace percentá": ["Brzdiace percentá", "Braked-weight percentage"],
-  "Profil trate bol uložený.": ["Profil trate bol uložený.", "Line profile saved."],
-  "Smerové profily a staničné koľaje": [
-    "Smerové profily a staničné koľaje",
-    "Directional profiles and station tracks"
-  ],
-  "Každý smer má vlastný profil. Vzdialenosti sú metre, sklony ‰ v smere jazdy. Chýbajúce údaje sa nedopočítavajú z nákresu.": [
-    "Každý smer má vlastný profil. Vzdialenosti sú metre, sklony ‰ v smere jazdy. Chýbajúce údaje sa nedopočítavajú z nákresu.",
-    "Each direction has its own profile. Distances are metres; gradients are per mille in the direction of travel. Missing data is not inferred from the diagram."
-  ],
-  "Do dopravne": ["Do dopravne", "To station"],
-  "Počet traťových koľají": ["Počet traťových koľají", "Running tracks"],
-  "Plánovacie medzidobie (s; 0 = nezadané)": [
-    "Plánovacie medzidobie (s; 0 = nezadané)",
-    "Planning headway (s; 0 = unknown)"
-  ],
-  "Verzia profilu": ["Verzia profilu", "Profile version"],
-  "Dĺžka úseku (m)": ["Dĺžka úseku (m)", "Segment length (m)"],
-  "Sklon (‰)": ["Sklon (‰)", "Gradient (‰)"],
-  "Úpravy": ["Úpravy", "Actions"],
-  "Traťové oddiely": ["Traťové oddiely", "Block sections"],
-  "Polohy sú metre od začiatku tohto smerového úseku. Kontrola oddielov je plánovací odhad podľa jazdných časov, nie zabezpečovacie zariadenie.": [
-    "Polohy sú metre od začiatku tohto smerového úseku. Kontrola oddielov je plánovací odhad podľa jazdných časov, nie zabezpečovacie zariadenie.",
-    "Positions are metres from the start of this directional section. Block checks are timetable estimates, not signalling protection."
-  ],
-  "Označenie": ["Označenie", "Designation"],
-  "Začiatok (m)": ["Začiatok (m)", "Start (m)"],
-  "Koniec (m)": ["Koniec (m)", "End (m)"],
-  "Uvoľnenie (s)": ["Uvoľnenie (s)", "Clearance (s)"],
-  "Pridať oddiel": ["Pridať oddiel", "Add block"],
-  "Potrebné brzdiace percentá": ["Potrebné brzdiace percentá", "Required braked-weight percentage"],
-  "Zadajte iba hodnoty z doloženej tabuľky pre túto trať. Zdroj uveďte v profile úseku; brzdiace percentá nenahrádzajú fyzikálne spomalenie.": [
-    "Zadajte iba hodnoty z doloženej tabuľky pre túto trať. Zdroj uveďte v profile úseku; brzdiace percentá nenahrádzajú fyzikálne spomalenie.",
-    "Enter only documented values for this line. Cite the table in the section profile; braked-weight percentages do not replace physical deceleration."
-  ],
-  "Režim brzdenia": ["Režim brzdenia", "Brake mode"],
-  "Najviac náprav": ["Najviac náprav", "Maximum axles"],
-  "Najviac km/h": ["Najviac km/h", "Maximum km/h"],
-  "Potrebné %": ["Potrebné %", "Required %"],
-  "Pridať požiadavku brzdenia": ["Pridať požiadavku brzdenia", "Add braking requirement"],
-  "Pridať zmenu profilu": ["Pridať zmenu profilu", "Add profile change"],
-  "Vytvoriť opačný smer na kontrolu": [
-    "Vytvoriť opačný smer na kontrolu",
-    "Create reverse direction for review"
-  ],
-  "Odstrániť úsek": ["Odstrániť úsek", "Remove section"],
-  "Pridať smerový úsek": ["Pridať smerový úsek", "Add directional section"],
-  "Použiteľné dĺžky koľají": ["Použiteľné dĺžky koľají", "Usable track lengths"],
-  "Pridať koľaj": ["Pridať koľaj", "Add track"],
-  "Uložiť technické údaje trate": ["Uložiť technické údaje trate", "Save line technical data"],
-  "Hmotnosť HDV (t)": ["Hmotnosť HDV (t)", "Locomotive mass (t)"],
-  "Výkon na obvode kolies (kW)": ["Výkon na obvode kolies (kW)", "Power at wheels (kW)"],
-  "Najvyššia ťažná sila (kN)": ["Najvyššia ťažná sila (kN)", "Maximum tractive effort (kN)"],
-  "Rýchlosť súpravy (km/h)": ["Rýchlosť súpravy (km/h)", "Consist speed (km/h)"],
-  "Prevádzkové spomalenie (m/s²)": ["Prevádzkové spomalenie (m/s²)", "Service deceleration (m/s²)"],
-  "Nábeh brzdy (s)": ["Nábeh brzdy (s)", "Brake build-up (s)"],
-  "Nábeh trakcie (s)": ["Nábeh trakcie (s)", "Traction build-up (s)"],
-  "Súčiniteľ rotačných hmôt": ["Súčiniteľ rotačných hmôt", "Rotating mass factor"],
-  "Súčiniteľ adhézie": ["Súčiniteľ adhézie", "Adhesion coefficient"],
-  "Odpor A (N)": ["Odpor A (N)", "Resistance A (N)"],
-  "Odpor B (N/(m/s))": ["Odpor B (N/(m/s))", "Resistance B (N/(m/s))"],
-  "Odpor C (N/(m/s)²)": ["Odpor C (N/(m/s)²)", "Resistance C (N/(m/s)²)"],
-  "Profil bol spracovaný.": ["Profil bol spracovaný.", "Profile processed."],
-  "Platnosť a spôsob výpočtu": ["Platnosť a spôsob výpočtu", "Validity and calculation method"],
-  "Vlastné obdobie": ["Vlastné obdobie", "Custom period"],
-  "Platí od": ["Platí od", "Valid from"],
-  "Platí do": ["Platí do", "Valid until"],
-  "Stav plánu": ["Stav plánu", "Plan status"],
-  "V prevádzke": ["V prevádzke", "Active"],
-  "Vyradený": ["Vyradený", "Retired"],
-  "Spôsob výpočtu": ["Spôsob výpočtu", "Calculation method"],
-  "Ručný": ["Ručný", "Manual"],
-  "Odhadovaný": ["Odhadovaný", "Estimated"],
-  "Kalibrovaný": ["Kalibrovaný", "Calibrated"],
-  "Prirážka (%)": ["Prirážka (%)", "Allowance (%)"],
-  "Prirážka na úsek (s)": ["Prirážka na úsek (s)", "Allowance per section (s)"],
-  "Čas na obrat (min)": ["Čas na obrat (min)", "Turnaround time (min)"],
-  "Ide tiež (dátumy oddelené čiarkou)": [
-    "Ide tiež (dátumy oddelené čiarkou)",
-    "Also runs (comma-separated dates)"
-  ],
-  "Nejde (dátumy oddelené čiarkou)": [
-    "Nejde (dátumy oddelené čiarkou)",
-    "Does not run (comma-separated dates)"
-  ],
-  "Kalendár je prevádzkový dátum GVD, nie aktuálny dátum počítača. Výnimky sviatkov zadajte výslovne.": [
-    "Kalendár je prevádzkový dátum GVD, nie aktuálny dátum počítača. Výnimky sviatkov zadajte výslovne.",
-    "The calendar uses the timetable operating date, not the computer date. Enter holiday exceptions explicitly."
-  ],
-  "Súprava a jazdné vlastnosti": [
-    "Súprava a jazdné vlastnosti",
-    "Consist and running characteristics"
-  ],
-  "Uložený profil súpravy": ["Uložený profil súpravy", "Saved consist profile"],
-  "Nový odhadovaný profil": ["Nový odhadovaný profil", "New estimated profile"],
-  "Pre výpočet vyberte alebo vytvorte profil. Ručné cestovné poriadky profil nepotrebujú.": [
-    "Pre výpočet vyberte alebo vytvorte profil. Ručné cestovné poriadky profil nepotrebujú.",
-    "Select or create a profile for calculations. Manual timetables do not require one."
-  ],
-  "Názov profilu": ["Názov profilu", "Profile name"],
-  "Kvalita údajov": ["Kvalita údajov", "Data quality"],
-  "Overený profil": ["Overený profil", "Verified profile"],
-  "Nezadané": ["Nezadané", "Not specified"],
-  "Brzdiaca hmotnosť celej súpravy (t)": [
-    "Brzdiaca hmotnosť celej súpravy (t)",
-    "Total consist braked weight (t)"
-  ],
-  "Počet náprav celej súpravy": ["Počet náprav celej súpravy", "Total consist axles"],
-  "Trakčná krivka: km/h; kN, jeden bod na riadok": [
-    "Trakčná krivka: km/h; kN, jeden bod na riadok",
-    "Traction curve: km/h; kN, one point per line"
-  ],
-  "Neplatný bod trakčnej krivky.": [
-    "Neplatný bod trakčnej krivky.",
-    "Invalid traction curve point."
-  ],
-  "Použiť krivku": ["Použiť krivku", "Apply curve"],
-  "Uložiť profil do katalógu": ["Uložiť profil do katalógu", "Save profile to catalogue"],
-  "Odstrániť profil z katalógu? Uložené snímky vo vlakoch zostanú zachované.": [
-    "Odstrániť profil z katalógu? Uložené snímky vo vlakoch zostanú zachované.",
-    "Remove profile from catalogue? Snapshots saved in trains will be retained."
-  ],
-  "Odstrániť profil": ["Odstrániť profil", "Remove profile"],
-  "Predvolený profil 750 je iba upraviteľný odhad. Brzdiaca hmotnosť sa neprepočítava priamo na silu. Výpočet používa prevádzkové, nie núdzové brzdenie.": [
-    "Predvolený profil 750 je iba upraviteľný odhad. Brzdiaca hmotnosť sa neprepočítava priamo na silu. Výpočet používa prevádzkové, nie núdzové brzdenie.",
-    "The default 750 profile is an editable estimate. Braked weight is not converted directly to force. Calculations use service braking, not emergency braking."
-  ],
-  "Vypočítaný rýchlostný profil": ["Vypočítaný rýchlostný profil", "Calculated speed profile"],
-  "Vzdialenosť (km)": ["Vzdialenosť (km)", "Distance (km)"],
-  "Tlač / PDF": ["Tlač / PDF", "Print / PDF"],
-  "Staničný zoznam vlakov": ["Staničný zoznam vlakov", "Station train list"],
-  "Druh zastavenia": ["Druh zastavenia", "Stop type"],
-  "Dopravný pobyt": ["Dopravný pobyt", "Operating stop"],
-  "Uzamknúť": ["Uzamknúť", "Lock"],
-  "Vložiť": ["Vložiť", "Insert"],
-  "Zmeniť rozsah GVD? Rozpracovaný návrh zostane v obnove návrhov.": [
-    "Zmeniť rozsah GVD? Rozpracovaný návrh zostane v obnove návrhov.",
-    "Change timetable scope? Unfinished work will remain in draft recovery."
-  ],
-  "Opustiť rozpracovaný návrh? Návrh možno obnoviť.": [
-    "Opustiť rozpracovaný návrh? Návrh možno obnoviť.",
-    "Leave the unfinished draft? It can be recovered."
-  ],
-  "Vyradiť vlak z ponuky? Existujúce EDD, výkony a väzby zostanú zachované.": [
-    "Vyradiť vlak z ponuky? Existujúce EDD, výkony a väzby zostanú zachované.",
-    "Retire this train? Existing EDD records, workings and references will be retained."
-  ],
-  "Nadväzujúce vlaky": ["Nadväzujúce vlaky", "Connecting workings"],
-  "Vlak bol vyradený.": ["Vlak bol vyradený.", "Train retired."],
-  "Zadajte celé minúty v rozsahu −1440 až 1440.": [
-    "Zadajte celé minúty v rozsahu −1440 až 1440.",
-    "Enter whole minutes between −1440 and 1440."
-  ],
-  "Zadajte číslo vlaku; pre takt aj počet 1 až 20 a číselný začiatok radu.": [
-    "Zadajte číslo vlaku; pre takt aj počet 1 až 20 a číselný začiatok radu.",
-    "Enter a train number; repeating trains also require a count of 1–20 and a numeric starting number."
-  ],
-  "Pripravené vlaky boli uložené.": ["Pripravené vlaky boli uložené.", "Prepared trains saved."],
-  "Uložené vlaky": ["Uložené vlaky", "Trains saved"],
-  "Pracovisko tvorby GVD": ["Pracovisko tvorby GVD", "Timetable planning workstation"],
-  "Nový vlak": ["Nový vlak", "New train"],
-  "Vlaky v GVD": ["Vlaky v GVD", "Timetable trains"],
-  "Vyhľadať vlak": ["Vyhľadať vlak", "Find train"],
-  "Číslo, kategória alebo dopravňa": [
-    "Číslo, kategória alebo dopravňa",
-    "Number, category or station"
-  ],
-  "Prevádzkový dátum": ["Prevádzkový dátum", "Operating date"],
-  "Zobraziť koncepty a vyradené vlaky": [
-    "Zobraziť koncepty a vyradené vlaky",
-    "Show drafts and retired trains"
-  ],
-  "Žiadne vlaky pre zvolený filter.": [
-    "Žiadne vlaky pre zvolený filter.",
-    "No trains match this filter."
-  ],
-  "Vyradiť vlak": ["Vyradiť vlak", "Retire train"],
-  "Je dostupný neuložený návrh.": [
-    "Je dostupný neuložený návrh.",
-    "An unsaved draft is available."
-  ],
-  "Obnoviť návrh": ["Obnoviť návrh", "Recover draft"],
-  "Zahodiť návrh": ["Zahodiť návrh", "Discard draft"],
-  "Tento vlak patrí dennému GVD. V tejto relácii môžete vytvoriť jeho kópiu.": [
-    "Tento vlak patrí dennému GVD. V tejto relácii môžete vytvoriť jeho kópiu.",
-    "This train belongs to the recurring timetable. You can create a copy in this session."
-  ],
-  "Späť": ["Späť", "Undo"],
-  "Kópia vlaku": ["Kópia vlaku", "Copy train"],
-  "Spiatočný výkon": ["Spiatočný výkon", "Return working"],
-  "Taktové vlaky": ["Taktové vlaky", "Repeating trains"],
-  "Posun časov": ["Posun časov", "Shift times"],
-  "Nastaviť pobyty": ["Nastaviť pobyty", "Set dwell times"],
-  "Import GVD": ["Import GVD", "Import timetable"],
-  "Export GVD": ["Export GVD", "Export timetable"],
-  "Export CSV": ["Export CSV", "Export CSV"],
-  "Vyberte trať": ["Vyberte trať", "Select line"],
-  "Nahradiť trasu vlaku stanicami vybranej trate?": [
-    "Nahradiť trasu vlaku stanicami vybranej trate?",
-    "Replace the train route with the selected line stations?"
-  ],
-  "Použiť trasu trate": ["Použiť trasu trate", "Use line route"],
-  "Zobrazenie GVD": ["Zobrazenie GVD", "Timetable view"],
-  "Technické údaje": ["Technické údaje", "Technical data"],
-  "Zošitový poriadok": ["Zošitový poriadok", "Working timetable"],
-  "Príprava trate": ["Príprava trate", "Line preparation"],
-  "Výpočty a kontrola plánu": ["Výpočty a kontrola plánu", "Calculations and plan checks"],
-  "Výpočet je neaktuálny": ["Výpočet je neaktuálny", "Calculation is out of date"],
-  "Vypočítať jazdné časy": ["Vypočítať jazdné časy", "Calculate running times"],
-  "Použiť vypočítané časy": ["Použiť vypočítané časy", "Apply calculated times"],
-  "Výpočet zo zdrojovaných profilov": [
-    "Výpočet zo zdrojovaných profilov",
-    "Calculation from sourced profiles"
-  ],
-  "Odhadovaný výpočet": ["Odhadovaný výpočet", "Estimated calculation"],
-  "Časy sa menia až po potvrdení.": [
-    "Časy sa menia až po potvrdení.",
-    "Times change only after confirmation."
-  ],
-  "Úsek": ["Úsek", "Section"],
-  "Technický čas (s)": ["Technický čas (s)", "Technical time (s)"],
-  "Prirážka (s)": ["Prirážka (s)", "Allowance (s)"],
-  "Plánovaný čas (min)": ["Plánovaný čas (min)", "Planned time (min)"],
-  "Bez zistených kolízií v dostupných údajoch.": [
-    "Bez zistených kolízií v dostupných údajoch.",
-    "No conflicts found in the available data."
-  ],
-  "Kolízia": ["Kolízia", "Conflict"],
-  "Výpočet nenahrádza zabezpečovacie zariadenie. Nezadané parametre trate sa nesmú považovať za overené.": [
-    "Výpočet nenahrádza zabezpečovacie zariadenie. Nezadané parametre trate sa nesmú považovať za overené.",
-    "Calculations do not replace signalling protection. Missing line parameters must not be considered verified."
-  ],
-  "Pripravené vlaky": ["Pripravené vlaky", "Prepared trains"],
-  "Uložiť pripravené vlaky": ["Uložiť pripravené vlaky", "Save prepared trains"],
-  "Neuložené zmeny": ["Neuložené zmeny", "Unsaved changes"],
-  "Uložený stav": ["Uložený stav", "Saved state"],
-  "Nástroje GVD": ["Nástroje GVD", "Timetable tools"],
-  "Vložte export GVD vo formáte JSON": [
-    "Vložte export GVD vo formáte JSON",
-    "Paste a timetable JSON export"
-  ],
-  "Nové číslo vlaku": ["Nové číslo vlaku", "New train number"],
-  "Posun / interval (min)": ["Posun / interval (min)", "Shift / interval (min)"],
-  "Počet vlakov (najviac 20)": ["Počet vlakov (najviac 20)", "Train count (maximum 20)"],
-  "Od dopravne": ["Od dopravne", "From station"],
-  "Spiatočná trasa vyžaduje kontrolu smerových profilov, koľají a času na obrat.": [
-    "Spiatočná trasa vyžaduje kontrolu smerových profilov, koľají a času na obrat.",
-    "A return route requires checking directional profiles, tracks and turnaround time."
-  ],
-  "Nástroj pripraví návrh. Uloženie je samostatný krok.": [
-    "Nástroj pripraví návrh. Uloženie je samostatný krok.",
-    "This tool prepares a draft. Saving is a separate step."
-  ],
-  "Pripraviť návrh": ["Pripraviť návrh", "Prepare draft"],
-  "Prichytenie (min)": ["Prichytenie (min)", "Snap (min)"],
-  "Prispôsobiť čas": ["Prispôsobiť čas", "Fit time axis"],
-  "Vzdialenostná mierka": ["Vzdialenostná mierka", "Distance scale"],
-  "Schematické rozstupy staníc": ["Schematické rozstupy staníc", "Schematic station spacing"],
-  "Odhad": ["Odhad", "Estimate"],
-  "RRRR-MM-DD": ["RRRR-MM-DD", "YYYY-MM-DD"],
-  "Znovu": ["Znovu", "Redo"],
-  "Dopravne": ["Dopravne", "Stations"],
-  "km": ["km", "km"],
-  "/ km/h": ["/ km/h", "/ km/h"],
-  "Zahodiť neuložené technické údaje trate?": [
-    "Zahodiť neuložené technické údaje trate?",
-    "Discard unsaved line technical data?"
-  ],
-  "Pobyt": ["Pobyt", "Layover"],
-  "Zastavenie": ["Zastavenie", "Stop"],
-  "Prejazd": ["Prejazd", "Pass"],
-  "Grafikon": ["Grafikon", "Train graph"],
-  "Po": ["Po", "Mon"],
-  "Ut": ["Ut", "Tue"],
-  "St": ["St", "Wed"],
-  "Pi": ["Pi", "Fri"],
-  "So": ["So", "Sat"],
-  "Ne": ["Ne", "Sun"],
-  "Vyberte profil súpravy.": ["Vyberte profil súpravy.", "Select a consist profile."],
-  "Chýba overený profil súpravy.": [
-    "Chýba overený profil súpravy.",
-    "A verified consist profile is missing."
-  ],
-  "Chýba smerový profil úseku {0} – {1}.": [
-    "Chýba smerový profil úseku {0} – {1}.",
-    "Missing directional profile for {0} – {1}."
-  ],
-  "Chýba zdroj úseku {0} – {1}.": [
-    "Chýba zdroj úseku {0} – {1}.",
-    "Missing source for section {0} – {1}."
-  ],
-  "Trasa prekračuje rozsah výpočtu (400 km pri základnom kroku).": [
-    "Trasa prekračuje rozsah výpočtu (400 km pri základnom kroku).",
-    "The route exceeds the calculation limit (400 km at the basic step)."
-  ],
-  "Zvolená prevádzková brzda nestačí pre sklon trate.": [
-    "Zvolená prevádzková brzda nestačí pre sklon trate.",
-    "The selected service brake is insufficient for the gradient."
-  ],
-  "Súprava sa v danom sklone nedokáže rozbehnúť.": [
-    "Súprava sa v danom sklone nedokáže rozbehnúť.",
-    "The consist cannot start on this gradient."
-  ],
-  "Výpočet nepatrí k tejto trase. Prepočítajte jazdné časy.": [
-    "Výpočet nepatrí k tejto trase. Prepočítajte jazdné časy.",
-    "This calculation belongs to a different route. Recalculate running times."
-  ],
-  "Uzamknutý príchod: {0}.": ["Uzamknutý príchod: {0}.", "Locked arrival: {0}."],
-  "Uzamknutý odchod: {0}.": ["Uzamknutý odchod: {0}.", "Locked departure: {0}."],
-  "Vypočítaná jazda prekračuje jeden prevádzkový deň.": [
-    "Vypočítaná jazda prekračuje jeden prevádzkový deň.",
-    "The calculated journey exceeds one operating day."
-  ],
-  "{0}: prejazd nesmie obsahovať pobyt.": [
-    "{0}: prejazd nesmie obsahovať pobyt.",
-    "{0}: a passing point cannot have dwell time."
-  ],
-  "{0}: vlak ({1} m) presahuje použiteľnú dĺžku koľaje {2} ({3} m).": [
-    "{0}: vlak ({1} m) presahuje použiteľnú dĺžku koľaje {2} ({3} m).",
-    "{0}: the train ({1} m) exceeds the usable length of track {2} ({3} m)."
-  ],
-  "{0}: použiteľná dĺžka a uvoľnenie koľaje {1} nie sú zadané.": [
-    "{0}: použiteľná dĺžka a uvoľnenie koľaje {1} nie sú zadané.",
-    "{0}: usable length and clearance for track {1} are not specified."
-  ],
-  "{0} – {1}: zadaných {2} s, vypočítané minimum {3} s ({4}).": [
-    "{0} – {1}: zadaných {2} s, vypočítané minimum {3} s ({4}).",
-    "{0} – {1}: scheduled {2} s, calculated minimum {3} s ({4})."
-  ],
-  "Technické podklady sa zmenili. Prepočítajte jazdné časy.": [
-    "Technické podklady sa zmenili. Prepočítajte jazdné časy.",
-    "Technical inputs have changed. Recalculate running times."
-  ],
-  "Výpočet nie je dostupný.": ["Výpočet nie je dostupný.", "Calculation is unavailable."],
-  "Chýba smerový profil; nemožno overiť kapacitu ani jazdný čas.": [
-    "Chýba smerový profil; nemožno overiť kapacitu ani jazdný čas.",
-    "The directional profile is missing; capacity and running time cannot be checked."
-  ],
-  "Plánovacie medzidobie nie je zadané.": [
-    "Plánovacie medzidobie nie je zadané.",
-    "Planning headway is not specified."
-  ],
-  "Nedostatok brzdiacich percent: {0} %, požadované {1} %.": [
-    "Nedostatok brzdiacich percent: {0} %, požadované {1} %.",
-    "Insufficient braked-weight percentage: {0} %, required {1} %."
-  ],
-  "Chýba zdrojovaná tabuľka potrebných brzdiacich percent pre režim, nápravy a rýchlosť.": [
-    "Chýba zdrojovaná tabuľka potrebných brzdiacich percent pre režim, nápravy a rýchlosť.",
-    "A sourced required-braked-weight table for this brake mode, axle count and speed is missing."
-  ],
-  "{0} / {1}: protismerné jazdy v jednokoľajnom úseku.": [
-    "{0} / {1}: protismerné jazdy v jednokoľajnom úseku.",
-    "{0} / {1}: opposing trains in a single-track section."
-  ],
-  "{0} / {1}: súčasné obsadenie úseku; overte oddiely a dobehnutie vlaku.": [
-    "{0} / {1}: súčasné obsadenie úseku; overte oddiely a dobehnutie vlaku.",
-    "{0} / {1}: shared section occupation; check blocks and catching up."
-  ],
-  "{0} / {1}: možné spoločné obsadenie oddielu {2} (odhad podľa časov; overte návestné a uvoľňovacie doby).": [
-    "{0} / {1}: možné spoločné obsadenie oddielu {2} (odhad podľa časov; overte návestné a uvoľňovacie doby).",
-    "{0} / {1}: possible shared occupation of block {2} (timetable estimate; check signalling and clearance times)."
-  ],
-  "{0} / {1}: nedodržané plánovacie medzidobie.": [
-    "{0} / {1}: nedodržané plánovacie medzidobie.",
-    "{0} / {1}: planning headway not met."
-  ],
-  "{0} / {1}: interval uvoľnenia koľaje {2}.": [
-    "{0} / {1}: interval uvoľnenia koľaje {2}.",
-    "{0} / {1}: track {2} clearance interval."
-  ],
-  "Nadväzujúci výkon začína v inej dopravni.": [
-    "Nadväzujúci výkon začína v inej dopravni.",
-    "The next working starts at a different station."
-  ],
-  "Nedostatočný čas na obrat pred nadväzujúcim výkonom.": [
-    "Nedostatočný čas na obrat pred nadväzujúcim výkonom.",
-    "Insufficient turnaround time before the next working."
-  ],
-  "Nadväzujúci vlak je vyradený.": ["Nadväzujúci vlak je vyradený.", "The next train is retired."],
-  "Import prekračuje 5 MB.": ["Import prekračuje 5 MB.", "The import exceeds 5 MB."],
-  "Neplatný formát GVD.": ["Neplatný formát GVD.", "Invalid timetable format."],
-  "Kalibrovaný profil vyžaduje zdroj.": [
-    "Kalibrovaný profil vyžaduje zdroj.",
-    "A calibrated profile requires a source."
-  ],
-  "Rýchlosti trakčnej krivky musia stúpať.": [
-    "Rýchlosti trakčnej krivky musia stúpať.",
-    "Traction curve speeds must increase."
-  ],
-  "Oddiely sa nesmú prekrývať ani presahovať dĺžku úseku.": [
-    "Oddiely sa nesmú prekrývať ani presahovať dĺžku úseku.",
-    "Blocks must not overlap or exceed the section length."
-  ],
-  "Koniec platnosti predchádza začiatku.": [
-    "Koniec platnosti predchádza začiatku.",
-    "The validity end precedes its start."
-  ],
-  "Obdobie GVD nesmie presiahnuť dva roky.": [
-    "Obdobie GVD nesmie presiahnuť dva roky.",
-    "The timetable period cannot exceed two years."
-  ],
-  "750 + osobné vozne (odhad)": ["750 + osobné vozne (odhad)", "750 + coaches (estimate)"],
-  "Vlak medzitým zmenil iný používateľ. Obnovte uloženú verziu.": [
-    "Vlak medzitým zmenil iný používateľ. Obnovte uloženú verziu.",
-    "Another user has changed this train. Refresh the saved version."
-  ],
-  "Rozšírené GVD ešte nie je pripravené. Správca musí dokončiť prípravu databázy GVD; návrh zostáva neuložený.": [
-    "Rozšírené GVD ešte nie je pripravené. Správca musí dokončiť prípravu databázy GVD; návrh zostáva neuložený.",
-    "Advanced timetable storage is not ready. An administrator must complete the GVD database setup; your draft remains unsaved."
-  ],
-  "Relácia nemá sieť GVD.": ["Relácia nemá sieť GVD.", "This session has no timetable network."],
-  "Vlak nepatrí tejto relácii.": [
-    "Vlak nepatrí tejto relácii.",
-    "The train does not belong to this session."
-  ],
-  "Vlak s týmto číslom už existuje.": [
-    "Vlak s týmto číslom už existuje.",
-    "A train with this number already exists."
-  ],
-  "Neplatný nadväzujúci vlak.": ["Neplatný nadväzujúci vlak.", "Invalid next working."],
-  "Obnovte uloženú verziu vlaku.": [
-    "Obnovte uloženú verziu vlaku.",
-    "Refresh the saved train version."
-  ],
-  "Vlak medzitým zmenil iný používateľ.": [
-    "Vlak medzitým zmenil iný používateľ.",
-    "Another user has changed this train."
-  ],
-  "Export SVG": ["Export SVG", "Export SVG"],
-  "Vlak práve používa rušňovodič. Pred prečíslovaním alebo vyradením ukončite jeho výkon.": [
-    "Vlak práve používa rušňovodič. Pred prečíslovaním alebo vyradením ukončite jeho výkon.",
-    "A driver is currently using this train. End the working before renumbering or retiring it."
-  ],
-  "Nákresný cestovný poriadok": ["Nákresný cestovný poriadok", "Time-distance timetable"],
-  "Obrátiť poradie dopravní": ["Obrátiť poradie dopravní", "Reverse transport point order"],
-  "Mapa a dopravné body": ["Mapa a dopravné body", "Map and transport points"],
-  "Tlačí sa rovnaká tabuľka, rovnomerne zmenšená na A4.": [
-    "Tlačí sa rovnaká tabuľka, rovnomerne zmenšená na A4.",
-    "Prints the same table, uniformly scaled to fit A4."
-  ],
-  "Náhľad A4": ["Náhľad A4", "A4 preview"],
-  "Vysvetlenie stĺpcov a značiek": ["Vysvetlenie stĺpcov a značiek", "Column and symbol legend"],
-  "1 Dopravné body · 2 Osobitné opatrenia · 3 Jazdný čas · 5 Príchod · 6 Pobyt · 7 Odchod · 8 Stanovená rýchlosť / požadované brzdiace percentá": [
-    "1 Dopravné body · 2 Osobitné opatrenia · 3 Jazdný čas · 5 Príchod · 6 Pobyt · 7 Odchod · 8 Stanovená rýchlosť / požadované brzdiace percentá",
-    "1 Transport points · 2 Special measures · 3 Running time · 5 Arrival · 6 Dwell · 7 Departure · 8 Prescribed speed / required braking percentage"
-  ],
-  "⁵ znamená polovicu minúty. Nezadané technické údaje zostávajú prázdne. Časy medziľahlých prevádzkových bodov sa nevymýšľajú.": [
-    "⁵ znamená polovicu minúty. Nezadané technické údaje zostávajú prázdne. Časy medziľahlých prevádzkových bodov sa nevymýšľajú.",
-    "⁵ means half a minute. Unspecified technical values remain blank. Times at intermediate operating points are not invented."
-  ],
-  "Sieť sa nepodarilo načítať. Uložené značky zatiaľ nemusia byť aktuálne.": [
-    "Sieť sa nepodarilo načítať. Uložené značky zatiaľ nemusia byť aktuálne.",
-    "The network could not be loaded. Saved symbols may not yet be up to date."
-  ],
-  "Načítavanie…": ["Načítavanie…", "Loading…"],
-  "Zahodiť neuložené zmeny siete?": [
-    "Zahodiť neuložené zmeny siete?",
-    "Discard unsaved network changes?"
-  ],
-  "Schéma železničnej siete": ["Schéma železničnej siete", "Railway network diagram"],
-  "Vyberte bod alebo úsek": ["Vyberte bod alebo úsek", "Select a point or section"],
-  "Druh dopravného bodu": ["Druh dopravného bodu", "Transport point type"],
-  "Osobitné opatrenia · stĺpec 2": ["Osobitné opatrenia · stĺpec 2", "Special measures · column 2"],
-  "Názov nového dopravného bodu": [
-    "Názov nového dopravného bodu",
-    "Name of the new transport point"
-  ],
-  "Pridať vetvu": ["Pridať vetvu", "Add branch"],
-  "Pridať bod": ["Pridať bod", "Add point"],
-  "Jednokoľajná": ["Jednokoľajná", "Single track"],
-  "Dvojkoľajná": ["Dvojkoľajná", "Double track"],
-  "Zabezpečenie úseku": ["Zabezpečenie úseku", "Section signalling"],
-  "AH": ["AH", "AH"],
-  "Automatický blok": ["Automatický blok", "Automatic block"],
-  "Jazdy proti správnemu smeru dovolené": [
-    "Jazdy proti správnemu smeru dovolené",
-    "Running against the normal direction permitted"
-  ],
-  "Nastavenia platia iba pre tento úsek. Ostatné vetvy zostávajú nezmenené.": [
-    "Nastavenia platia iba pre tento úsek. Ostatné vetvy zostávajú nezmenené.",
-    "Settings apply only to this section. Other branches remain unchanged."
-  ],
-  "Spojiť existujúce body": ["Spojiť existujúce body", "Connect existing points"],
-  "Spojiť": ["Spojiť", "Connect"],
-  "Zastávka": ["Zastávka", "Stop"],
-  "Odbočka": ["Odbočka", "Junction"],
-  "Výhybňa": ["Výhybňa", "Passing loop"],
-  "Hradlo": ["Hradlo", "Block post"],
-  "Rýchlostná návestná sústava": ["Rýchlostná návestná sústava", "Speed signalling system"],
-  "Vzájomne závislé hlavné návestidlá bez rýchlostnej sústavy": [
-    "Vzájomne závislé hlavné návestidlá bez rýchlostnej sústavy",
-    "Interdependent main signals without speed signalling"
-  ],
-  "Skupinové odchodové návestidlá": ["Skupinové odchodové návestidlá", "Group departure signals"],
-  "Nezávislé hlavné návestidlá": ["Nezávislé hlavné návestidlá", "Independent main signals"],
-  "Bez odchodových návestidiel": ["Bez odchodových návestidiel", "No departure signals"],
-  "Výprava návesťou hlavného návestidla zakázaná": [
-    "Výprava návesťou hlavného návestidla zakázaná",
-    "Dispatch by main signal indication prohibited"
-  ],
-  "Svetelný kríž neplatnosti": ["Svetelný kríž neplatnosti", "Illuminated signal invalidity cross"],
-  "Výluka dopravnej služby": ["Výluka dopravnej služby", "Traffic service suspended"],
-  "Výluka dopravnej služby s kalendárnym obmedzením": [
-    "Výluka dopravnej služby s kalendárnym obmedzením",
-    "Traffic service suspended on specified dates"
-  ],
-  "Pravidelný vchod na obsadenú koľaj": [
-    "Pravidelný vchod na obsadenú koľaj",
-    "Regular arrival onto an occupied track"
-  ],
-  "Pravidelný vchod na slepú koľaj": [
-    "Pravidelný vchod na slepú koľaj",
-    "Regular arrival onto a dead-end track"
-  ],
-  "Ohlasovacia povinnosť zrušená": ["Ohlasovacia povinnosť zrušená", "Reporting obligation waived"],
-  "Zastavenie pred lichobežníkovou tabuľkou": [
-    "Zastavenie pred lichobežníkovou tabuľkou",
-    "Stop before the trapezoidal board"
-  ],
-  "Rad HKV": ["Rad HKV", "Locomotive class"],
-  "Dopravca": ["Dopravca", "Operator"],
-  "Poznámka v záhlaví ZCP": ["Poznámka v záhlaví ZCP", "Booklet header note"],
-  "Požadované brzdiace percentá (%)": [
-    "Požadované brzdiace percentá (%)",
-    "Required braking percentage (%)"
-  ],
-  "Stanovená rýchlosť (km/h)": ["Stanovená rýchlosť (km/h)", "Prescribed speed (km/h)"],
-  "Osobitné opatrenia": ["Osobitné opatrenia", "Special measures"],
-  "Stanovená rýchlosť / požadované brzdiace percentá": [
-    "Stanovená rýchlosť / požadované brzdiace percentá",
-    "Prescribed speed / required braking percentage"
-  ],
-  "Nastavenia sú zatiaľ uložené iba v tomto prehliadači.": [
-    "Nastavenia sú zatiaľ uložené iba v tomto prehliadači.",
-    "Settings are currently saved only in this browser."
-  ],
-  "Sieť bola uložená. ZCP používa uložené vlastnosti.": [
-    "Sieť bola uložená. ZCP používa uložené vlastnosti.",
-    "Network saved. The booklet uses the saved properties."
-  ],
-  "Zobrazenie denníka": ["Zobrazenie denníka", "Diary view"],
-  "Aktuálne": ["Aktuálne", "Active"],
-  "Ukončené": ["Ukončené", "Completed"],
-  "Dopravné správy": ["Dopravné správy", "Operating messages"],
-  "Výpravca:": ["Výpravca:", "Dispatcher:"],
-  "V stanici": ["V stanici", "At station"],
-  "Žiadne vlaky pre toto zobrazenie.": [
-    "Žiadne vlaky pre toto zobrazenie.",
-    "No trains in this view."
-  ],
-  "Vlak / smer": ["Vlak / smer", "Train / direction"],
-  "Pohyb": ["Pohyb", "Movement"],
-  "Plán": ["Plán", "Planned"],
-  "Skutočnosť": ["Skutočnosť", "Actual"],
-  "Zastavujúci": ["Zastavujúci", "Stopping"],
-  "Vychádzajúci": ["Vychádzajúci", "Originating"],
-  "Končiaci": ["Končiaci", "Terminating"],
-  "Prechádzajúci": ["Prechádzajúci", "Passing"],
-  "Príchod teraz": ["Príchod teraz", "Arrival now"],
-  "Odchod teraz": ["Odchod teraz", "Departure now"],
-  "Prechod teraz": ["Prechod teraz", "Passage now"],
-  "Uložiť údaje": ["Uložiť údaje", "Save details"],
-  "Ručný zápis a opravy": ["Ručný zápis a opravy", "Manual entry and corrections"],
-  "Druh pohybu": ["Druh pohybu", "Movement type"],
-  "Druh zápisu": ["Druh zápisu", "Entry type"],
-  "Dátum pohybu": ["Dátum pohybu", "Movement date"],
-  "HH:mm:ss": ["HH:mm:ss", "HH:mm:ss"],
-  "Dôvod opravy alebo zrušenia": [
-    "Dôvod opravy alebo zrušenia",
-    "Reason for correction or cancellation"
-  ],
-  "Obnoviť vlak": ["Obnoviť vlak", "Restore train"],
-  "Zrušiť vlak": ["Zrušiť vlak", "Cancel train"],
-  "História zápisov": ["História zápisov", "Entry history"],
-  "Pred zmenou / po zmene": ["Pred zmenou / po zmene", "Before / after"],
-  "Aj druhý jazyk": ["Aj druhý jazyk", "Show both languages"],
-  "Zatiaľ žiadne správy.": ["Zatiaľ žiadne správy.", "No messages yet."],
-  "Odoslané": ["Odoslané", "Sent"],
-  "Doručené": ["Doručené", "Delivered"],
-  "Potvrdené": ["Potvrdené", "Acknowledged"],
-  "Potvrdiť príjem": ["Potvrdiť príjem", "Acknowledge receipt"],
-  "Prijať vlak": ["Prijať vlak", "Accept train"],
-  "Čakajte": ["Čakajte", "Wait"],
-  "Opraviť správu": ["Opraviť správu", "Correct message"],
-  "Zrušiť prijatie": ["Zrušiť prijatie", "Cancel acceptance"],
-  "Adresát": ["Adresát", "Recipient"],
-  "Pre tento vlak sa nepodarilo určiť nasledujúcu riadenú dopravňu.": [
-    "Pre tento vlak sa nepodarilo určiť nasledujúcu riadenú dopravňu.",
-    "The next controlled station could not be determined for this train."
-  ],
+  "Skúsiť znova": [
+    "Skúsiť znova",
+    "Try again"
+  ],
+  "Platnosť": ["Platnosť","Validity"],
+  "Obdobie GVD": ["Obdobie GVD","Timetable year"],
+  "Dni jazdy": ["Dni jazdy","Operating days"],
+  "Št": ["Št","Thu"],
+  "Verzia záznamu": ["Verzia záznamu","Record revision"],
+  "Súprava": ["Súprava","Consist"],
+  "Hmotnosť vozňov (t)": ["Hmotnosť vozňov (t)","Hauled mass (t)"],
+  "Zdroj a platnosť technických údajov": ["Zdroj a platnosť technických údajov","Technical data source and validity"],
+  "Brzdiace percentá": ["Brzdiace percentá","Braked-weight percentage"],
+  "Profil trate bol uložený.": ["Profil trate bol uložený.","Line profile saved."],
+  "Smerové profily a staničné koľaje": ["Smerové profily a staničné koľaje","Directional profiles and station tracks"],
+  "Každý smer má vlastný profil. Vzdialenosti sú metre, sklony ‰ v smere jazdy. Chýbajúce údaje sa nedopočítavajú z nákresu.": ["Každý smer má vlastný profil. Vzdialenosti sú metre, sklony ‰ v smere jazdy. Chýbajúce údaje sa nedopočítavajú z nákresu.","Each direction has its own profile. Distances are metres; gradients are per mille in the direction of travel. Missing data is not inferred from the diagram."],
+  "Do dopravne": ["Do dopravne","To station"],
+  "Počet traťových koľají": ["Počet traťových koľají","Running tracks"],
+  "Plánovacie medzidobie (s; 0 = nezadané)": ["Plánovacie medzidobie (s; 0 = nezadané)","Planning headway (s; 0 = unknown)"],
+  "Verzia profilu": ["Verzia profilu","Profile version"],
+  "Dĺžka úseku (m)": ["Dĺžka úseku (m)","Segment length (m)"],
+  "Sklon (‰)": ["Sklon (‰)","Gradient (‰)"],
+  "Úpravy": ["Úpravy","Actions"],
+  "Traťové oddiely": ["Traťové oddiely","Block sections"],
+  "Polohy sú metre od začiatku tohto smerového úseku. Kontrola oddielov je plánovací odhad podľa jazdných časov, nie zabezpečovacie zariadenie.": ["Polohy sú metre od začiatku tohto smerového úseku. Kontrola oddielov je plánovací odhad podľa jazdných časov, nie zabezpečovacie zariadenie.","Positions are metres from the start of this directional section. Block checks are timetable estimates, not signalling protection."],
+  "Označenie": ["Označenie","Designation"],
+  "Začiatok (m)": ["Začiatok (m)","Start (m)"],
+  "Koniec (m)": ["Koniec (m)","End (m)"],
+  "Uvoľnenie (s)": ["Uvoľnenie (s)","Clearance (s)"],
+  "Pridať oddiel": ["Pridať oddiel","Add block"],
+  "Potrebné brzdiace percentá": ["Potrebné brzdiace percentá","Required braked-weight percentage"],
+  "Zadajte iba hodnoty z doloženej tabuľky pre túto trať. Zdroj uveďte v profile úseku; brzdiace percentá nenahrádzajú fyzikálne spomalenie.": ["Zadajte iba hodnoty z doloženej tabuľky pre túto trať. Zdroj uveďte v profile úseku; brzdiace percentá nenahrádzajú fyzikálne spomalenie.","Enter only documented values for this line. Cite the table in the section profile; braked-weight percentages do not replace physical deceleration."],
+  "Režim brzdenia": ["Režim brzdenia","Brake mode"],
+  "Najviac náprav": ["Najviac náprav","Maximum axles"],
+  "Najviac km/h": ["Najviac km/h","Maximum km/h"],
+  "Potrebné %": ["Potrebné %","Required %"],
+  "Pridať požiadavku brzdenia": ["Pridať požiadavku brzdenia","Add braking requirement"],
+  "Pridať zmenu profilu": ["Pridať zmenu profilu","Add profile change"],
+  "Vytvoriť opačný smer na kontrolu": ["Vytvoriť opačný smer na kontrolu","Create reverse direction for review"],
+  "Odstrániť úsek": ["Odstrániť úsek","Remove section"],
+  "Pridať smerový úsek": ["Pridať smerový úsek","Add directional section"],
+  "Použiteľné dĺžky koľají": ["Použiteľné dĺžky koľají","Usable track lengths"],
+  "Pridať koľaj": ["Pridať koľaj","Add track"],
+  "Uložiť technické údaje trate": ["Uložiť technické údaje trate","Save line technical data"],
+  "Hmotnosť HDV (t)": ["Hmotnosť HDV (t)","Locomotive mass (t)"],
+  "Výkon na obvode kolies (kW)": ["Výkon na obvode kolies (kW)","Power at wheels (kW)"],
+  "Najvyššia ťažná sila (kN)": ["Najvyššia ťažná sila (kN)","Maximum tractive effort (kN)"],
+  "Rýchlosť súpravy (km/h)": ["Rýchlosť súpravy (km/h)","Consist speed (km/h)"],
+  "Prevádzkové spomalenie (m/s²)": ["Prevádzkové spomalenie (m/s²)","Service deceleration (m/s²)"],
+  "Nábeh brzdy (s)": ["Nábeh brzdy (s)","Brake build-up (s)"],
+  "Nábeh trakcie (s)": ["Nábeh trakcie (s)","Traction build-up (s)"],
+  "Súčiniteľ rotačných hmôt": ["Súčiniteľ rotačných hmôt","Rotating mass factor"],
+  "Súčiniteľ adhézie": ["Súčiniteľ adhézie","Adhesion coefficient"],
+  "Odpor A (N)": ["Odpor A (N)","Resistance A (N)"],
+  "Odpor B (N/(m/s))": ["Odpor B (N/(m/s))","Resistance B (N/(m/s))"],
+  "Odpor C (N/(m/s)²)": ["Odpor C (N/(m/s)²)","Resistance C (N/(m/s)²)"],
+  "Profil bol spracovaný.": ["Profil bol spracovaný.","Profile processed."],
+  "Platnosť a spôsob výpočtu": ["Platnosť a spôsob výpočtu","Validity and calculation method"],
+  "Vlastné obdobie": ["Vlastné obdobie","Custom period"],
+  "Platí od": ["Platí od","Valid from"],
+  "Platí do": ["Platí do","Valid until"],
+  "Stav plánu": ["Stav plánu","Plan status"],
+  "V prevádzke": ["V prevádzke","Active"],
+  "Vyradený": ["Vyradený","Retired"],
+  "Spôsob výpočtu": ["Spôsob výpočtu","Calculation method"],
+  "Ručný": ["Ručný","Manual"],
+  "Odhadovaný": ["Odhadovaný","Estimated"],
+  "Kalibrovaný": ["Kalibrovaný","Calibrated"],
+  "Prirážka (%)": ["Prirážka (%)","Allowance (%)"],
+  "Prirážka na úsek (s)": ["Prirážka na úsek (s)","Allowance per section (s)"],
+  "Čas na obrat (min)": ["Čas na obrat (min)","Turnaround time (min)"],
+  "Ide tiež (dátumy oddelené čiarkou)": ["Ide tiež (dátumy oddelené čiarkou)","Also runs (comma-separated dates)"],
+  "Nejde (dátumy oddelené čiarkou)": ["Nejde (dátumy oddelené čiarkou)","Does not run (comma-separated dates)"],
+  "Kalendár je prevádzkový dátum GVD, nie aktuálny dátum počítača. Výnimky sviatkov zadajte výslovne.": ["Kalendár je prevádzkový dátum GVD, nie aktuálny dátum počítača. Výnimky sviatkov zadajte výslovne.","The calendar uses the timetable operating date, not the computer date. Enter holiday exceptions explicitly."],
+  "Súprava a jazdné vlastnosti": ["Súprava a jazdné vlastnosti","Consist and running characteristics"],
+  "Uložený profil súpravy": ["Uložený profil súpravy","Saved consist profile"],
+  "Nový odhadovaný profil": ["Nový odhadovaný profil","New estimated profile"],
+  "Pre výpočet vyberte alebo vytvorte profil. Ručné cestovné poriadky profil nepotrebujú.": ["Pre výpočet vyberte alebo vytvorte profil. Ručné cestovné poriadky profil nepotrebujú.","Select or create a profile for calculations. Manual timetables do not require one."],
+  "Názov profilu": ["Názov profilu","Profile name"],
+  "Kvalita údajov": ["Kvalita údajov","Data quality"],
+  "Overený profil": ["Overený profil","Verified profile"],
+  "Nezadané": ["Nezadané","Not specified"],
+  "Brzdiaca hmotnosť celej súpravy (t)": ["Brzdiaca hmotnosť celej súpravy (t)","Total consist braked weight (t)"],
+  "Počet náprav celej súpravy": ["Počet náprav celej súpravy","Total consist axles"],
+  "Trakčná krivka: km/h; kN, jeden bod na riadok": ["Trakčná krivka: km/h; kN, jeden bod na riadok","Traction curve: km/h; kN, one point per line"],
+  "Neplatný bod trakčnej krivky.": ["Neplatný bod trakčnej krivky.","Invalid traction curve point."],
+  "Použiť krivku": ["Použiť krivku","Apply curve"],
+  "Uložiť profil do katalógu": ["Uložiť profil do katalógu","Save profile to catalogue"],
+  "Odstrániť profil z katalógu? Uložené snímky vo vlakoch zostanú zachované.": ["Odstrániť profil z katalógu? Uložené snímky vo vlakoch zostanú zachované.","Remove profile from catalogue? Snapshots saved in trains will be retained."],
+  "Odstrániť profil": ["Odstrániť profil","Remove profile"],
+  "Predvolený profil 750 je iba upraviteľný odhad. Brzdiaca hmotnosť sa neprepočítava priamo na silu. Výpočet používa prevádzkové, nie núdzové brzdenie.": ["Predvolený profil 750 je iba upraviteľný odhad. Brzdiaca hmotnosť sa neprepočítava priamo na silu. Výpočet používa prevádzkové, nie núdzové brzdenie.","The default 750 profile is an editable estimate. Braked weight is not converted directly to force. Calculations use service braking, not emergency braking."],
+  "Vypočítaný rýchlostný profil": ["Vypočítaný rýchlostný profil","Calculated speed profile"],
+  "Vzdialenosť (km)": ["Vzdialenosť (km)","Distance (km)"],
+  "Tlač / PDF": ["Tlač / PDF","Print / PDF"],
+  "Staničný zoznam vlakov": ["Staničný zoznam vlakov","Station train list"],
+  "Druh zastavenia": ["Druh zastavenia","Stop type"],
+  "Dopravný pobyt": ["Dopravný pobyt","Operating stop"],
+  "Uzamknúť": ["Uzamknúť","Lock"],
+  "Vložiť": ["Vložiť","Insert"],
+  "Zmeniť rozsah GVD? Rozpracovaný návrh zostane v obnove návrhov.": ["Zmeniť rozsah GVD? Rozpracovaný návrh zostane v obnove návrhov.","Change timetable scope? Unfinished work will remain in draft recovery."],
+  "Opustiť rozpracovaný návrh? Návrh možno obnoviť.": ["Opustiť rozpracovaný návrh? Návrh možno obnoviť.","Leave the unfinished draft? It can be recovered."],
+  "Vyradiť vlak z ponuky? Existujúce EDD, výkony a väzby zostanú zachované.": ["Vyradiť vlak z ponuky? Existujúce EDD, výkony a väzby zostanú zachované.","Retire this train? Existing EDD records, workings and references will be retained."],
+  "Nadväzujúce vlaky": ["Nadväzujúce vlaky","Connecting workings"],
+  "Vlak bol vyradený.": ["Vlak bol vyradený.","Train retired."],
+  "Zadajte celé minúty v rozsahu −1440 až 1440.": ["Zadajte celé minúty v rozsahu −1440 až 1440.","Enter whole minutes between −1440 and 1440."],
+  "Zadajte číslo vlaku; pre takt aj počet 1 až 20 a číselný začiatok radu.": ["Zadajte číslo vlaku; pre takt aj počet 1 až 20 a číselný začiatok radu.","Enter a train number; repeating trains also require a count of 1–20 and a numeric starting number."],
+  "Pripravené vlaky boli uložené.": ["Pripravené vlaky boli uložené.","Prepared trains saved."],
+  "Uložené vlaky": ["Uložené vlaky","Trains saved"],
+  "Pracovisko tvorby GVD": ["Pracovisko tvorby GVD","Timetable planning workstation"],
+  "Nový vlak": ["Nový vlak","New train"],
+  "Vlaky v GVD": ["Vlaky v GVD","Timetable trains"],
+  "Vyhľadať vlak": ["Vyhľadať vlak","Find train"],
+  "Číslo, kategória alebo dopravňa": ["Číslo, kategória alebo dopravňa","Number, category or station"],
+  "Prevádzkový dátum": ["Prevádzkový dátum","Operating date"],
+  "Zobraziť koncepty a vyradené vlaky": ["Zobraziť koncepty a vyradené vlaky","Show drafts and retired trains"],
+  "Žiadne vlaky pre zvolený filter.": ["Žiadne vlaky pre zvolený filter.","No trains match this filter."],
+  "Vyradiť vlak": ["Vyradiť vlak","Retire train"],
+  "Je dostupný neuložený návrh.": ["Je dostupný neuložený návrh.","An unsaved draft is available."],
+  "Obnoviť návrh": ["Obnoviť návrh","Recover draft"],
+  "Zahodiť návrh": ["Zahodiť návrh","Discard draft"],
+  "Tento vlak patrí dennému GVD. V tejto relácii môžete vytvoriť jeho kópiu.": ["Tento vlak patrí dennému GVD. V tejto relácii môžete vytvoriť jeho kópiu.","This train belongs to the recurring timetable. You can create a copy in this session."],
+  "Späť": ["Späť","Undo"],
+  "Kópia vlaku": ["Kópia vlaku","Copy train"],
+  "Spiatočný výkon": ["Spiatočný výkon","Return working"],
+  "Taktové vlaky": ["Taktové vlaky","Repeating trains"],
+  "Posun časov": ["Posun časov","Shift times"],
+  "Nastaviť pobyty": ["Nastaviť pobyty","Set dwell times"],
+  "Import GVD": ["Import GVD","Import timetable"],
+  "Export GVD": ["Export GVD","Export timetable"],
+  "Export CSV": ["Export CSV","Export CSV"],
+  "Vyberte trať": ["Vyberte trať","Select line"],
+  "Nahradiť trasu vlaku stanicami vybranej trate?": ["Nahradiť trasu vlaku stanicami vybranej trate?","Replace the train route with the selected line stations?"],
+  "Použiť trasu trate": ["Použiť trasu trate","Use line route"],
+  "Zobrazenie GVD": ["Zobrazenie GVD","Timetable view"],
+  "Technické údaje": ["Technické údaje","Technical data"],
+  "Zošitový poriadok": ["Zošitový poriadok","Working timetable"],
+  "Príprava trate": ["Príprava trate","Line preparation"],
+  "Výpočty a kontrola plánu": ["Výpočty a kontrola plánu","Calculations and plan checks"],
+  "Výpočet je neaktuálny": ["Výpočet je neaktuálny","Calculation is out of date"],
+  "Vypočítať jazdné časy": ["Vypočítať jazdné časy","Calculate running times"],
+  "Použiť vypočítané časy": ["Použiť vypočítané časy","Apply calculated times"],
+  "Výpočet zo zdrojovaných profilov": ["Výpočet zo zdrojovaných profilov","Calculation from sourced profiles"],
+  "Odhadovaný výpočet": ["Odhadovaný výpočet","Estimated calculation"],
+  "Časy sa menia až po potvrdení.": ["Časy sa menia až po potvrdení.","Times change only after confirmation."],
+  "Úsek": ["Úsek","Section"],
+  "Technický čas (s)": ["Technický čas (s)","Technical time (s)"],
+  "Prirážka (s)": ["Prirážka (s)","Allowance (s)"],
+  "Plánovaný čas (min)": ["Plánovaný čas (min)","Planned time (min)"],
+  "Bez zistených kolízií v dostupných údajoch.": ["Bez zistených kolízií v dostupných údajoch.","No conflicts found in the available data."],
+  "Kolízia": ["Kolízia","Conflict"],
+  "Výpočet nenahrádza zabezpečovacie zariadenie. Nezadané parametre trate sa nesmú považovať za overené.": ["Výpočet nenahrádza zabezpečovacie zariadenie. Nezadané parametre trate sa nesmú považovať za overené.","Calculations do not replace signalling protection. Missing line parameters must not be considered verified."],
+  "Pripravené vlaky": ["Pripravené vlaky","Prepared trains"],
+  "Uložiť pripravené vlaky": ["Uložiť pripravené vlaky","Save prepared trains"],
+  "Neuložené zmeny": ["Neuložené zmeny","Unsaved changes"],
+  "Uložený stav": ["Uložený stav","Saved state"],
+  "Nástroje GVD": ["Nástroje GVD","Timetable tools"],
+  "Vložte export GVD vo formáte JSON": ["Vložte export GVD vo formáte JSON","Paste a timetable JSON export"],
+  "Nové číslo vlaku": ["Nové číslo vlaku","New train number"],
+  "Posun / interval (min)": ["Posun / interval (min)","Shift / interval (min)"],
+  "Počet vlakov (najviac 20)": ["Počet vlakov (najviac 20)","Train count (maximum 20)"],
+  "Od dopravne": ["Od dopravne","From station"],
+  "Spiatočná trasa vyžaduje kontrolu smerových profilov, koľají a času na obrat.": ["Spiatočná trasa vyžaduje kontrolu smerových profilov, koľají a času na obrat.","A return route requires checking directional profiles, tracks and turnaround time."],
+  "Nástroj pripraví návrh. Uloženie je samostatný krok.": ["Nástroj pripraví návrh. Uloženie je samostatný krok.","This tool prepares a draft. Saving is a separate step."],
+  "Pripraviť návrh": ["Pripraviť návrh","Prepare draft"],
+  "Prichytenie (min)": ["Prichytenie (min)","Snap (min)"],
+  "Prispôsobiť čas": ["Prispôsobiť čas","Fit time axis"],
+  "Vzdialenostná mierka": ["Vzdialenostná mierka","Distance scale"],
+  "Schematické rozstupy staníc": ["Schematické rozstupy staníc","Schematic station spacing"],
+  "Odhad": ["Odhad","Estimate"],
+  "RRRR-MM-DD": ["RRRR-MM-DD","YYYY-MM-DD"],
+  "Znovu": ["Znovu","Redo"],
+  "Dopravne": ["Dopravne","Stations"],
+  "km": ["km","km"],
+  "/ km/h": ["/ km/h","/ km/h"],
+  "Zahodiť neuložené technické údaje trate?": ["Zahodiť neuložené technické údaje trate?","Discard unsaved line technical data?"],
+  "Pobyt": ["Pobyt","Layover"],
+  "Zastavenie": ["Zastavenie","Stop"],
+  "Prejazd": ["Prejazd","Pass"],
+  "Grafikon": ["Grafikon","Train graph"],
+  "Po": ["Po","Mon"],
+  "Ut": ["Ut","Tue"],
+  "St": ["St","Wed"],
+  "Pi": ["Pi","Fri"],
+  "So": ["So","Sat"],
+  "Ne": ["Ne","Sun"],
+  "Vyberte profil súpravy.": ["Vyberte profil súpravy.","Select a consist profile."],
+  "Chýba overený profil súpravy.": ["Chýba overený profil súpravy.","A verified consist profile is missing."],
+  "Chýba smerový profil úseku {0} – {1}.": ["Chýba smerový profil úseku {0} – {1}.","Missing directional profile for {0} – {1}."],
+  "Chýba zdroj úseku {0} – {1}.": ["Chýba zdroj úseku {0} – {1}.","Missing source for section {0} – {1}."],
+  "Trasa prekračuje rozsah výpočtu (400 km pri základnom kroku).": ["Trasa prekračuje rozsah výpočtu (400 km pri základnom kroku).","The route exceeds the calculation limit (400 km at the basic step)."],
+  "Zvolená prevádzková brzda nestačí pre sklon trate.": ["Zvolená prevádzková brzda nestačí pre sklon trate.","The selected service brake is insufficient for the gradient."],
+  "Súprava sa v danom sklone nedokáže rozbehnúť.": ["Súprava sa v danom sklone nedokáže rozbehnúť.","The consist cannot start on this gradient."],
+  "Výpočet nepatrí k tejto trase. Prepočítajte jazdné časy.": ["Výpočet nepatrí k tejto trase. Prepočítajte jazdné časy.","This calculation belongs to a different route. Recalculate running times."],
+  "Uzamknutý príchod: {0}.": ["Uzamknutý príchod: {0}.","Locked arrival: {0}."],
+  "Uzamknutý odchod: {0}.": ["Uzamknutý odchod: {0}.","Locked departure: {0}."],
+  "Vypočítaná jazda prekračuje jeden prevádzkový deň.": ["Vypočítaná jazda prekračuje jeden prevádzkový deň.","The calculated journey exceeds one operating day."],
+  "{0}: prejazd nesmie obsahovať pobyt.": ["{0}: prejazd nesmie obsahovať pobyt.","{0}: a passing point cannot have dwell time."],
+  "{0}: vlak ({1} m) presahuje použiteľnú dĺžku koľaje {2} ({3} m).": ["{0}: vlak ({1} m) presahuje použiteľnú dĺžku koľaje {2} ({3} m).","{0}: the train ({1} m) exceeds the usable length of track {2} ({3} m)."],
+  "{0}: použiteľná dĺžka a uvoľnenie koľaje {1} nie sú zadané.": ["{0}: použiteľná dĺžka a uvoľnenie koľaje {1} nie sú zadané.","{0}: usable length and clearance for track {1} are not specified."],
+  "{0} – {1}: zadaných {2} s, vypočítané minimum {3} s ({4}).": ["{0} – {1}: zadaných {2} s, vypočítané minimum {3} s ({4}).","{0} – {1}: scheduled {2} s, calculated minimum {3} s ({4})."],
+  "Technické podklady sa zmenili. Prepočítajte jazdné časy.": ["Technické podklady sa zmenili. Prepočítajte jazdné časy.","Technical inputs have changed. Recalculate running times."],
+  "Výpočet nie je dostupný.": ["Výpočet nie je dostupný.","Calculation is unavailable."],
+  "Chýba smerový profil; nemožno overiť kapacitu ani jazdný čas.": ["Chýba smerový profil; nemožno overiť kapacitu ani jazdný čas.","The directional profile is missing; capacity and running time cannot be checked."],
+  "Plánovacie medzidobie nie je zadané.": ["Plánovacie medzidobie nie je zadané.","Planning headway is not specified."],
+  "Nedostatok brzdiacich percent: {0} %, požadované {1} %.": ["Nedostatok brzdiacich percent: {0} %, požadované {1} %.","Insufficient braked-weight percentage: {0} %, required {1} %."],
+  "Chýba zdrojovaná tabuľka potrebných brzdiacich percent pre režim, nápravy a rýchlosť.": ["Chýba zdrojovaná tabuľka potrebných brzdiacich percent pre režim, nápravy a rýchlosť.","A sourced required-braked-weight table for this brake mode, axle count and speed is missing."],
+  "{0} / {1}: protismerné jazdy v jednokoľajnom úseku.": ["{0} / {1}: protismerné jazdy v jednokoľajnom úseku.","{0} / {1}: opposing trains in a single-track section."],
+  "{0} / {1}: súčasné obsadenie úseku; overte oddiely a dobehnutie vlaku.": ["{0} / {1}: súčasné obsadenie úseku; overte oddiely a dobehnutie vlaku.","{0} / {1}: shared section occupation; check blocks and catching up."],
+  "{0} / {1}: možné spoločné obsadenie oddielu {2} (odhad podľa časov; overte návestné a uvoľňovacie doby).": ["{0} / {1}: možné spoločné obsadenie oddielu {2} (odhad podľa časov; overte návestné a uvoľňovacie doby).","{0} / {1}: possible shared occupation of block {2} (timetable estimate; check signalling and clearance times)."],
+  "{0} / {1}: nedodržané plánovacie medzidobie.": ["{0} / {1}: nedodržané plánovacie medzidobie.","{0} / {1}: planning headway not met."],
+  "{0} / {1}: interval uvoľnenia koľaje {2}.": ["{0} / {1}: interval uvoľnenia koľaje {2}.","{0} / {1}: track {2} clearance interval."],
+  "Nadväzujúci výkon začína v inej dopravni.": ["Nadväzujúci výkon začína v inej dopravni.","The next working starts at a different station."],
+  "Nedostatočný čas na obrat pred nadväzujúcim výkonom.": ["Nedostatočný čas na obrat pred nadväzujúcim výkonom.","Insufficient turnaround time before the next working."],
+  "Nadväzujúci vlak je vyradený.": ["Nadväzujúci vlak je vyradený.","The next train is retired."],
+  "Import prekračuje 5 MB.": ["Import prekračuje 5 MB.","The import exceeds 5 MB."],
+  "Neplatný formát GVD.": ["Neplatný formát GVD.","Invalid timetable format."],
+  "Kalibrovaný profil vyžaduje zdroj.": ["Kalibrovaný profil vyžaduje zdroj.","A calibrated profile requires a source."],
+  "Rýchlosti trakčnej krivky musia stúpať.": ["Rýchlosti trakčnej krivky musia stúpať.","Traction curve speeds must increase."],
+  "Oddiely sa nesmú prekrývať ani presahovať dĺžku úseku.": ["Oddiely sa nesmú prekrývať ani presahovať dĺžku úseku.","Blocks must not overlap or exceed the section length."],
+  "Koniec platnosti predchádza začiatku.": ["Koniec platnosti predchádza začiatku.","The validity end precedes its start."],
+  "Obdobie GVD nesmie presiahnuť dva roky.": ["Obdobie GVD nesmie presiahnuť dva roky.","The timetable period cannot exceed two years."],
+  "750 + osobné vozne (odhad)": ["750 + osobné vozne (odhad)","750 + coaches (estimate)"],
+  "Vlak medzitým zmenil iný používateľ. Obnovte uloženú verziu.": ["Vlak medzitým zmenil iný používateľ. Obnovte uloženú verziu.","Another user has changed this train. Refresh the saved version."],
+  "Rozšírené GVD ešte nie je pripravené. Správca musí dokončiť prípravu databázy GVD; návrh zostáva neuložený.": ["Rozšírené GVD ešte nie je pripravené. Správca musí dokončiť prípravu databázy GVD; návrh zostáva neuložený.","Advanced timetable storage is not ready. An administrator must complete the GVD database setup; your draft remains unsaved."],
+  "Relácia nemá sieť GVD.": ["Relácia nemá sieť GVD.","This session has no timetable network."],
+  "Vlak nepatrí tejto relácii.": ["Vlak nepatrí tejto relácii.","The train does not belong to this session."],
+  "Vlak s týmto číslom už existuje.": ["Vlak s týmto číslom už existuje.","A train with this number already exists."],
+  "Neplatný nadväzujúci vlak.": ["Neplatný nadväzujúci vlak.","Invalid next working."],
+  "Obnovte uloženú verziu vlaku.": ["Obnovte uloženú verziu vlaku.","Refresh the saved train version."],
+  "Vlak medzitým zmenil iný používateľ.": ["Vlak medzitým zmenil iný používateľ.","Another user has changed this train."],
+  "Export SVG": ["Export SVG","Export SVG"],
+  "Vlak práve používa rušňovodič. Pred prečíslovaním alebo vyradením ukončite jeho výkon.": ["Vlak práve používa rušňovodič. Pred prečíslovaním alebo vyradením ukončite jeho výkon.","A driver is currently using this train. End the working before renumbering or retiring it."],
+  "Nákresný cestovný poriadok": ["Nákresný cestovný poriadok","Time-distance timetable"],
+  "Obrátiť poradie dopravní": ["Obrátiť poradie dopravní","Reverse transport point order"],
+  "Mapa a dopravné body": ["Mapa a dopravné body","Map and transport points"],
+  "Tlačí sa rovnaká tabuľka, rovnomerne zmenšená na A4.": ["Tlačí sa rovnaká tabuľka, rovnomerne zmenšená na A4.","Prints the same table, uniformly scaled to fit A4."],
+  "Náhľad A4": ["Náhľad A4","A4 preview"],
+  "Vysvetlenie stĺpcov a značiek": ["Vysvetlenie stĺpcov a značiek","Column and symbol legend"],
+  "1 Dopravné body · 2 Osobitné opatrenia · 3 Jazdný čas · 5 Príchod · 6 Pobyt · 7 Odchod · 8 Stanovená rýchlosť / požadované brzdiace percentá": ["1 Dopravné body · 2 Osobitné opatrenia · 3 Jazdný čas · 5 Príchod · 6 Pobyt · 7 Odchod · 8 Stanovená rýchlosť / požadované brzdiace percentá","1 Transport points · 2 Special measures · 3 Running time · 5 Arrival · 6 Dwell · 7 Departure · 8 Prescribed speed / required braking percentage"],
+  "⁵ znamená polovicu minúty. Nezadané technické údaje zostávajú prázdne. Časy medziľahlých prevádzkových bodov sa nevymýšľajú.": ["⁵ znamená polovicu minúty. Nezadané technické údaje zostávajú prázdne. Časy medziľahlých prevádzkových bodov sa nevymýšľajú.","⁵ means half a minute. Unspecified technical values remain blank. Times at intermediate operating points are not invented."],
+  "Sieť sa nepodarilo načítať. Uložené značky zatiaľ nemusia byť aktuálne.": ["Sieť sa nepodarilo načítať. Uložené značky zatiaľ nemusia byť aktuálne.","The network could not be loaded. Saved symbols may not yet be up to date."],
+  "Načítavanie…": ["Načítavanie…","Loading…"],
+  "Zahodiť neuložené zmeny siete?": ["Zahodiť neuložené zmeny siete?","Discard unsaved network changes?"],
+  "Schéma železničnej siete": ["Schéma železničnej siete","Railway network diagram"],
+  "Vyberte bod alebo úsek": ["Vyberte bod alebo úsek","Select a point or section"],
+  "Druh dopravného bodu": ["Druh dopravného bodu","Transport point type"],
+  "Osobitné opatrenia · stĺpec 2": ["Osobitné opatrenia · stĺpec 2","Special measures · column 2"],
+  "Názov nového dopravného bodu": ["Názov nového dopravného bodu","Name of the new transport point"],
+  "Pridať vetvu": ["Pridať vetvu","Add branch"],
+  "Pridať bod": ["Pridať bod","Add point"],
+  "Jednokoľajná": ["Jednokoľajná","Single track"],
+  "Dvojkoľajná": ["Dvojkoľajná","Double track"],
+  "Zabezpečenie úseku": ["Zabezpečenie úseku","Section signalling"],
+  "AH": ["AH","AH"],
+  "Automatický blok": ["Automatický blok","Automatic block"],
+  "Jazdy proti správnemu smeru dovolené": ["Jazdy proti správnemu smeru dovolené","Running against the normal direction permitted"],
+  "Nastavenia platia iba pre tento úsek. Ostatné vetvy zostávajú nezmenené.": ["Nastavenia platia iba pre tento úsek. Ostatné vetvy zostávajú nezmenené.","Settings apply only to this section. Other branches remain unchanged."],
+  "Spojiť existujúce body": ["Spojiť existujúce body","Connect existing points"],
+  "Spojiť": ["Spojiť","Connect"],
+  "Zastávka": ["Zastávka","Stop"],
+  "Odbočka": ["Odbočka","Junction"],
+  "Výhybňa": ["Výhybňa","Passing loop"],
+  "Hradlo": ["Hradlo","Block post"],
+  "Rýchlostná návestná sústava": ["Rýchlostná návestná sústava","Speed signalling system"],
+  "Vzájomne závislé hlavné návestidlá bez rýchlostnej sústavy": ["Vzájomne závislé hlavné návestidlá bez rýchlostnej sústavy","Interdependent main signals without speed signalling"],
+  "Skupinové odchodové návestidlá": ["Skupinové odchodové návestidlá","Group departure signals"],
+  "Nezávislé hlavné návestidlá": ["Nezávislé hlavné návestidlá","Independent main signals"],
+  "Bez odchodových návestidiel": ["Bez odchodových návestidiel","No departure signals"],
+  "Výprava návesťou hlavného návestidla zakázaná": ["Výprava návesťou hlavného návestidla zakázaná","Dispatch by main signal indication prohibited"],
+  "Svetelný kríž neplatnosti": ["Svetelný kríž neplatnosti","Illuminated signal invalidity cross"],
+  "Výluka dopravnej služby": ["Výluka dopravnej služby","Traffic service suspended"],
+  "Výluka dopravnej služby s kalendárnym obmedzením": ["Výluka dopravnej služby s kalendárnym obmedzením","Traffic service suspended on specified dates"],
+  "Pravidelný vchod na obsadenú koľaj": ["Pravidelný vchod na obsadenú koľaj","Regular arrival onto an occupied track"],
+  "Pravidelný vchod na slepú koľaj": ["Pravidelný vchod na slepú koľaj","Regular arrival onto a dead-end track"],
+  "Ohlasovacia povinnosť zrušená": ["Ohlasovacia povinnosť zrušená","Reporting obligation waived"],
+  "Zastavenie pred lichobežníkovou tabuľkou": ["Zastavenie pred lichobežníkovou tabuľkou","Stop before the trapezoidal board"],
+  "Rad HKV": ["Rad HKV","Locomotive class"],
+  "Dopravca": ["Dopravca","Operator"],
+  "Poznámka v záhlaví ZCP": ["Poznámka v záhlaví ZCP","Booklet header note"],
+  "Požadované brzdiace percentá (%)": ["Požadované brzdiace percentá (%)","Required braking percentage (%)"],
+  "Stanovená rýchlosť (km/h)": ["Stanovená rýchlosť (km/h)","Prescribed speed (km/h)"],
+  "Osobitné opatrenia": ["Osobitné opatrenia","Special measures"],
+  "Stanovená rýchlosť / požadované brzdiace percentá": ["Stanovená rýchlosť / požadované brzdiace percentá","Prescribed speed / required braking percentage"],
+  "Nastavenia sú zatiaľ uložené iba v tomto prehliadači.": ["Nastavenia sú zatiaľ uložené iba v tomto prehliadači.","Settings are currently saved only in this browser."],
+  "Sieť bola uložená. ZCP používa uložené vlastnosti.": ["Sieť bola uložená. ZCP používa uložené vlastnosti.","Network saved. The booklet uses the saved properties."],
+  "Zobrazenie denníka": ["Zobrazenie denníka","Diary view"],
+  "Aktuálne": ["Aktuálne","Active"],
+  "Ukončené": ["Ukončené","Completed"],
+  "Dopravné správy": ["Dopravné správy","Operating messages"],
+  "Výpravca:": ["Výpravca:","Dispatcher:"],
+  "V stanici": ["V stanici","At station"],
+  "Žiadne vlaky pre toto zobrazenie.": ["Žiadne vlaky pre toto zobrazenie.","No trains in this view."],
+  "Vlak / smer": ["Vlak / smer","Train / direction"],
+  "Pohyb": ["Pohyb","Movement"],
+  "Plán": ["Plán","Planned"],
+  "Skutočnosť": ["Skutočnosť","Actual"],
+  "Zastavujúci": ["Zastavujúci","Stopping"],
+  "Vychádzajúci": ["Vychádzajúci","Originating"],
+  "Končiaci": ["Končiaci","Terminating"],
+  "Prechádzajúci": ["Prechádzajúci","Passing"],
+  "Príchod teraz": ["Príchod teraz","Arrival now"],
+  "Odchod teraz": ["Odchod teraz","Departure now"],
+  "Prechod teraz": ["Prechod teraz","Passage now"],
+  "Uložiť údaje": ["Uložiť údaje","Save details"],
+  "Ručný zápis a opravy": ["Ručný zápis a opravy","Manual entry and corrections"],
+  "Druh pohybu": ["Druh pohybu","Movement type"],
+  "Druh zápisu": ["Druh zápisu","Entry type"],
+  "Dátum pohybu": ["Dátum pohybu","Movement date"],
+  "HH:mm:ss": ["HH:mm:ss","HH:mm:ss"],
+  "Dôvod opravy alebo zrušenia": ["Dôvod opravy alebo zrušenia","Reason for correction or cancellation"],
+  "Obnoviť vlak": ["Obnoviť vlak","Restore train"],
+  "Zrušiť vlak": ["Zrušiť vlak","Cancel train"],
+  "História zápisov": ["História zápisov","Entry history"],
+  "Pred zmenou / po zmene": ["Pred zmenou / po zmene","Before / after"],
+  "Aj druhý jazyk": ["Aj druhý jazyk","Show both languages"],
+  "Zatiaľ žiadne správy.": ["Zatiaľ žiadne správy.","No messages yet."],
+  "Odoslané": ["Odoslané","Sent"],
+  "Doručené": ["Doručené","Delivered"],
+  "Potvrdené": ["Potvrdené","Acknowledged"],
+  "Potvrdiť príjem": ["Potvrdiť príjem","Acknowledge receipt"],
+  "Prijať vlak": ["Prijať vlak","Accept train"],
+  "Čakajte": ["Čakajte","Wait"],
+  "Opraviť správu": ["Opraviť správu","Correct message"],
+  "Zrušiť prijatie": ["Zrušiť prijatie","Cancel acceptance"],
+  "Adresát": ["Adresát","Recipient"],
+  "Pre tento vlak sa nepodarilo určiť nasledujúcu riadenú dopravňu.": ["Pre tento vlak sa nepodarilo určiť nasledujúcu riadenú dopravňu.", "The next controlled station could not be determined for this train."],
   "Odovzdávka služby": ["Odovzdávka služby", "Shift handover"],
   "Otvorená odovzdávka": ["Otvorená odovzdávka", "Pending handover"],
   "Odovzdať službu": ["Odovzdať službu", "Hand over shift"],
@@ -3752,600 +3494,298 @@
   "Zmena súpravy / postrk": ["Zmena súpravy / postrk", "Consist change / banking"],
   "Iná traťová koľaj": ["Iná traťová koľaj", "Alternate line track"],
   "Náhľad správy": ["Náhľad správy", "Message preview"],
-  "Táto správa vyžaduje telefonické dorozumievanie.": [
-    "Táto správa vyžaduje telefonické dorozumievanie.",
-    "This report requires telephone working."
-  ],
+  "Táto správa vyžaduje telefonické dorozumievanie.": ["Táto správa vyžaduje telefonické dorozumievanie.", "This report requires telephone working."],
   "Doplňujúci text (nepovinné)": ["Doplňujúci text (nepovinné)", "Additional text (optional)"],
   "Zadajte text správy.": ["Zadajte text správy.", "Enter the message text."],
   "Čas účinnosti": ["Čas účinnosti", "Effective time"],
-  "Zmenu potvrďte po dohode o vlakoch v medzistaničnom úseku.": [
-    "Zmenu potvrďte po dohode o vlakoch v medzistaničnom úseku.",
-    "Confirm after agreeing on which trains are in the section."
-  ],
-  "Obnovenie potvrďte po dohode a po overení pripravenosti zariadenia.": [
-    "Obnovenie potvrďte po dohode a po overení pripravenosti zariadenia.",
-    "Confirm restoration after agreement and verification that the equipment is ready."
-  ],
+  "Zmenu potvrďte po dohode o vlakoch v medzistaničnom úseku.": ["Zmenu potvrďte po dohode o vlakoch v medzistaničnom úseku.", "Confirm after agreeing on which trains are in the section."],
+  "Obnovenie potvrďte po dohode a po overení pripravenosti zariadenia.": ["Obnovenie potvrďte po dohode a po overení pripravenosti zariadenia.", "Confirm restoration after agreement and verification that the equipment is ready."],
   "Účinnosť": ["Účinnosť", "Effective from"],
   "Od času": ["Od času", "From a time"],
   "Od vlaku": ["Od vlaku", "From a train"],
   "Rozsah": ["Rozsah", "Scope"],
   "Telefonické dorozumievanie": ["Telefonické dorozumievanie", "Telephone working"],
   "Len telefonické odhlášky": ["Len telefonické odhlášky", "Telephone clearances only"],
-  "Odhlášky len v určenom smere": [
-    "Odhlášky len v určenom smere",
-    "Clearances in one direction only"
-  ],
+  "Odhlášky len v určenom smere": ["Odhlášky len v určenom smere", "Clearances in one direction only"],
   "Potvrdiť účinnosť": ["Potvrdiť účinnosť", "Confirm effective change"],
   "Predpokladané čakanie (min)": ["Predpokladané čakanie (min)", "Expected wait (min)"],
   "Náhradné spojenie": ["Náhradné spojenie", "Alternative connection"],
-  "Prázdne pri bežnom spojení": [
-    "Prázdne pri bežnom spojení",
-    "Leave blank for the usual connection"
-  ],
-  "Potvrďte zmenu až po dosiahnutí času účinnosti.": [
-    "Potvrďte zmenu až po dosiahnutí času účinnosti.",
-    "Confirm the change once its effective time is reached."
-  ],
-  "Vyberte režim, smer a čas alebo prvý vlak.": [
-    "Vyberte režim, smer a čas alebo prvý vlak.",
-    "Select the procedure, direction, and effective time or first train."
-  ],
-  "Susedná stanica": ["Susedná stanica", "Adjacent station"],
-  "Druh správy": ["Druh správy", "Message type"],
-  "Čas hláseného pohybu": ["Čas hláseného pohybu", "Reported movement time"],
-  "Odpoveď na vybranú správu": ["Odpoveď na vybranú správu", "Reply to selected message"],
-  "Skloňovanie názvu stanice": ["Skloňovanie názvu stanice", "Slovak station-name forms"],
-  "v / vo": ["v / vo", "at (Slovak locative)"],
-  "z / zo": ["z / zo", "from (Slovak genitive)"],
-  "Doplňujúci text alebo dôvod": ["Doplňujúci text alebo dôvod", "Additional text or reason"],
-  "Celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.": [
-    "Celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.",
-    "The complete train has cleared the section and the conditions for a train-clear report are met."
-  ],
-  "Slovenský vzor podľa predpisu; angličtina je herný preklad.": [
-    "Slovenský vzor podľa predpisu; angličtina je herný preklad.",
-    "Slovak pattern based on the rules; English is a game translation."
-  ],
-  "Zjednodušené herné hlásenie.": ["Zjednodušené herné hlásenie.", "Simplified game notice."],
-  "Odoslať správu": ["Odoslať správu", "Send message"],
-  "Zápis ani správa nemenia návestidlá a neuvoľňujú traťový oddiel. Odhlášku na pulte vykonajte samostatne.": [
-    "Zápis ani správa nemenia návestidlá a neuvoľňujú traťový oddiel. Odhlášku na pulte vykonajte samostatne.",
-    "Recording or messaging does not operate signals or clear a track section. Perform the panel train-clear action separately."
-  ],
-  "Ponuka vlaku": ["Ponuka vlaku", "Train offer"],
-  "Prijatie vlaku": ["Prijatie vlaku", "Train acceptance"],
-  "Predvídaný odchod": ["Predvídaný odchod", "Expected departure"],
-  "Hlásenie príchodu": ["Hlásenie príchodu", "Arrival report"],
-  "Hlásenie odchodu": ["Hlásenie odchodu", "Departure report"],
-  "Dopyt na vlak": ["Dopyt na vlak", "Train inquiry"],
-  "Trať obsadená": ["Trať obsadená", "Section occupied"],
-  "Zrušenie prijatia": ["Zrušenie prijatia", "Cancellation of acceptance"],
-  "Oprava správy": ["Oprava správy", "Message correction"],
-  "Voľná správa": ["Voľná správa", "Free-text message"],
-  "Uložené.": ["Uložené.", "Saved."],
-  "Úkon nezodpovedá stavu vlaku. Obnovte denník.": [
-    "Úkon nezodpovedá stavu vlaku. Obnovte denník.",
-    "This action does not match the train state. Refresh the diary."
-  ],
-  "Tento druh pohybu nepatrí vlaku.": [
-    "Tento druh pohybu nepatrí vlaku.",
-    "This movement type does not apply to this train."
-  ],
-  "Čas musí mať formát HH:mm alebo HH:mm:ss.": [
-    "Čas musí mať formát HH:mm alebo HH:mm:ss.",
-    "Enter a time as HH:mm or HH:mm:ss."
-  ],
-  "Záznam zmenil iný používateľ. Obnovte denník.": [
-    "Záznam zmenil iný používateľ. Obnovte denník.",
-    "Another user changed this entry. Refresh the diary."
-  ],
-  "Vyberte druh pohybu.": ["Vyberte druh pohybu.", "Select a movement type."],
-  "Uveďte dôvod opravy.": ["Uveďte dôvod opravy.", "Enter a reason for the correction."],
-  "Nie je čo opraviť.": ["Nie je čo opraviť.", "There is no recorded event to correct."],
-  "Najprv obnovte zrušený vlak.": [
-    "Najprv obnovte zrušený vlak.",
-    "Restore the cancelled train first."
-  ],
-  "Odchod je pred príchodom. Skontrolujte dátum a čas.": [
-    "Odchod je pred príchodom. Skontrolujte dátum a čas.",
-    "Departure is before arrival. Check the date and time."
-  ],
-  "Uveďte dôvod zmeny.": ["Uveďte dôvod zmeny.", "Enter a reason for the change."],
-  "Druh pohybu nemožno meniť po zápise času.": [
-    "Druh pohybu nemožno meniť po zápise času.",
-    "The movement type cannot be changed after recording a time."
-  ],
-  "Vlak so zapísaným pohybom nemožno zrušiť.": [
-    "Vlak so zapísaným pohybom nemožno zrušiť.",
-    "A train with a recorded movement cannot be cancelled."
-  ],
-  "Vlak nie je zrušený.": ["Vlak nie je zrušený.", "This train is not cancelled."],
-  "Vyberte platnú cieľovú stanicu.": [
-    "Vyberte platnú cieľovú stanicu.",
-    "Select a valid destination station."
-  ],
-  "Potvrďte, že celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.": [
-    "Potvrďte, že celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.",
-    "Confirm that the complete train has cleared the section and the train-clear conditions are met."
-  ],
-  "Doplňte text alebo dôvod správy.": [
-    "Doplňte text alebo dôvod správy.",
-    "Enter the message text or reason."
-  ],
-  "Predchádzajúca správa už bola odoslaná. Obnovte denník pred ďalšou správou.": [
-    "Predchádzajúca správa už bola odoslaná. Obnovte denník pred ďalšou správou.",
-    "The previous message has already been sent. Refresh the diary before sending another."
-  ],
-  "Správa nepatrí tejto výmene.": [
-    "Správa nepatrí tejto výmene.",
-    "The message does not belong to this exchange."
-  ],
-  "Vyberte pôvodnú správu.": ["Vyberte pôvodnú správu.", "Select the original message."],
-  "Doplňte skloňovaný názov stanice.": [
-    "Doplňte skloňovaný názov stanice.",
-    "Enter the Slovak station-name forms."
-  ],
-  "Na túto ponuku už bola odoslaná odpoveď. Obnovte denník.": [
-    "Na túto ponuku už bola odoslaná odpoveď. Obnovte denník.",
-    "This offer has already received a reply. Refresh the diary."
-  ],
-  "Správa nepatrí vybranej stanici.": [
-    "Správa nepatrí vybranej stanici.",
-    "The message does not belong to this station."
-  ],
-  "Zadajte aspoň jeden plánovaný čas.": [
-    "Zadajte aspoň jeden plánovaný čas.",
-    "Enter at least one planned time."
-  ],
-  "Zápis pohybu": ["Zápis pohybu", "Movement entry"],
-  "Úprava údajov": ["Úprava údajov", "Details update"],
-  "Obnovenie vlaku": ["Obnovenie vlaku", "Train restored"],
-  "Skúšobné zlyhanie uloženia. Skúste znova.": [
-    "Skúšobné zlyhanie uloženia. Skúste znova.",
-    "Simulated save failure. Please retry."
-  ],
-  "Prechod": ["Prechod", "Passage"],
-  "Odhláška (uvoľnenie oddielu)": ["Odhláška (uvoľnenie oddielu)", "Train-clear report"],
-  "Neobsadená": ["Neobsadená", "Unstaffed"],
-  "scheduled": ["scheduled", "Scheduled"],
-  "arrived": ["arrived", "At station"],
-  "departed": ["departed", "Departed"],
-  "passed": ["passed", "Passed"],
-  "HH:mm": ["HH:mm", "HH:mm"],
-  "Vyberte pôvodnú ponuku vlaku.": [
-    "Vyberte pôvodnú ponuku vlaku.",
-    "Select the original train offer."
-  ],
-  "Ponuka bola zrušená. Vyžiadajte novú ponuku.": [
-    "Ponuka bola zrušená. Vyžiadajte novú ponuku.",
-    "The offer was cancelled. Request a new offer."
-  ],
-  "Pre prístup k EDD najprv prevezmite stanicu v riadení dopravy.": [
-    "Pre prístup k EDD najprv prevezmite stanicu v riadení dopravy.",
-    "To access EDD, first take control of a station in traffic control."
-  ],
-  "Správy sa odosielajú do existujúcej staničnej komunikácie.": [
-    "Správy sa odosielajú do existujúcej staničnej komunikácie.",
-    "Messages go to the existing station conversation."
-  ],
-  "Otvoriť rozhovor": ["Otvoriť rozhovor", "Open conversation"],
-  "Čas / posun": ["Čas / posun", "Time / offset"],
-  "Opraviť čas": ["Opraviť čas", "Correct time"],
-  "Skutočný čas": ["Skutočný čas", "Actual time"],
-  "Posun (min)": ["Posun (min)", "Offset (min)"],
-  "Teraz": ["Teraz", "Now"],
-  "Dôvod opravy": ["Dôvod opravy", "Correction reason"],
-  "Zadajte posun od −1440 do 1440 minút.": [
-    "Zadajte posun od −1440 do 1440 minút.",
-    "Enter an offset from −1440 to 1440 minutes."
-  ],
-  "Skontrolujte dátum pohybu.": ["Skontrolujte dátum pohybu.", "Check the movement date."],
-  "Výsledný čas": ["Výsledný čas", "Resulting time"],
-  "Kopírovať číslo vlaku {0}": ["Kopírovať číslo vlaku {0}", "Copy train number {0}"],
-  "Číslo vlaku skopírované.": ["Číslo vlaku skopírované.", "Train number copied."],
-  "Číslo vlaku sa nepodarilo skopírovať. Označte ho a skopírujte ručne.": [
-    "Číslo vlaku sa nepodarilo skopírovať. Označte ho a skopírujte ručne.",
-    "Could not copy the train number. Select it and copy it manually."
-  ],
-  "Príchod / odchod": ["Príchod / odchod", "Arrival / departure"],
-  "Zapísať s pobytom": ["Zapísať s pobytom", "Save with layover"],
-  "Potvrdený čas už nemožno meniť.": [
-    "Potvrdený čas už nemožno meniť.",
-    "A confirmed time can no longer be changed."
-  ],
-  "Pobyt vyžaduje príchod a pokračovanie vlaku.": [
-    "Pobyt vyžaduje príchod a pokračovanie vlaku.",
-    "Dwell requires an arrival and an onward journey."
-  ],
-  "Ďalší bod": ["Ďalší bod", "Next transport point"],
-  "Ďalší riadený obvod": ["Ďalší riadený obvod", "Next controlled area"],
-  "Ďalší dopravný bod": ["Ďalší dopravný bod", "Next transport point"],
-  "Ďalší riadený dopravný bod": [
-    "Ďalší riadený dopravný bod",
-    "Next dispatcher-controlled transport point"
-  ],
-  "Náskok": ["Náskok", "Early running"],
-  "A4 · mierka 100 % · pre sivé riadky zapnite grafiku na pozadí.": [
-    "A4 · mierka 100 % · pre sivé riadky zapnite grafiku na pozadí.",
-    "A4 · 100% scale · enable background graphics for grey rows."
-  ],
-  "Posledný zápis výpravcu": ["Posledný zápis výpravcu", "Last dispatcher report"],
-  "Zatiaľ bez hlásenia": ["Zatiaľ bez hlásenia", "No report yet"],
-  "Pre tento vlak zatiaľ nie je dostupný cestovný poriadok.": [
-    "Pre tento vlak zatiaľ nie je dostupný cestovný poriadok.",
-    "No timetable is available for this train yet."
-  ],
-  "Zelená: zapísané výpravcom. Odhady nie sú potvrdenou polohou vlaku.": [
-    "Zelená: zapísané výpravcom. Odhady nie sú potvrdenou polohou vlaku.",
-    "Green: recorded by a dispatcher. Estimates are not confirmed train locations."
-  ],
-  "Zapísané": ["Zapísané", "Recorded"],
-  "Potvrdenie príjmu": ["Potvrdenie príjmu", "Receipt confirmation"],
-  "TPV — živá traťová poloha vlakov": [
-    "TPV — živá traťová poloha vlakov",
-    "TPV — live train graph"
-  ],
-  "Odhady sa aktualizujú z EDD; nenahrádzajú koľajové snímače.": [
-    "Odhady sa aktualizujú z EDD; nenahrádzajú koľajové snímače.",
-    "Estimates update from the train register; they do not replace track sensors."
-  ],
-  "Úsek a uložené rozloženia": ["Úsek a uložené rozloženia", "Section and saved layouts"],
-  "Rozloženie": ["Rozloženie", "Layout"],
-  "Vlastné rozloženie": ["Vlastné rozloženie", "Custom layout"],
-  "Uložiť rozloženie": ["Uložiť rozloženie", "Save layout"],
-  "Po dopravňu": ["Po dopravňu", "To operating point"],
-  "Celý úsek": ["Celý úsek", "Whole section"],
-  "Zadajte názov rozloženia (najviac 12 rozložení).": [
-    "Zadajte názov rozloženia (najviac 12 rozložení).",
-    "Enter a layout name (up to 12 layouts)."
-  ],
+  "Prázdne pri bežnom spojení": ["Prázdne pri bežnom spojení", "Leave blank for the usual connection"],
+  "Potvrďte zmenu až po dosiahnutí času účinnosti.": ["Potvrďte zmenu až po dosiahnutí času účinnosti.", "Confirm the change once its effective time is reached."],
+  "Vyberte režim, smer a čas alebo prvý vlak.": ["Vyberte režim, smer a čas alebo prvý vlak.", "Select the procedure, direction, and effective time or first train."],
+  "Susedná stanica": ["Susedná stanica","Adjacent station"],
+  "Druh správy": ["Druh správy","Message type"],
+  "Čas hláseného pohybu": ["Čas hláseného pohybu","Reported movement time"],
+  "Odpoveď na vybranú správu": ["Odpoveď na vybranú správu","Reply to selected message"],
+  "Skloňovanie názvu stanice": ["Skloňovanie názvu stanice","Slovak station-name forms"],
+  "v / vo": ["v / vo","at (Slovak locative)"],
+  "z / zo": ["z / zo","from (Slovak genitive)"],
+  "Doplňujúci text alebo dôvod": ["Doplňujúci text alebo dôvod","Additional text or reason"],
+  "Celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.": ["Celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.","The complete train has cleared the section and the conditions for a train-clear report are met."],
+  "Slovenský vzor podľa predpisu; angličtina je herný preklad.": ["Slovenský vzor podľa predpisu; angličtina je herný preklad.","Slovak pattern based on the rules; English is a game translation."],
+  "Zjednodušené herné hlásenie.": ["Zjednodušené herné hlásenie.","Simplified game notice."],
+  "Odoslať správu": ["Odoslať správu","Send message"],
+  "Zápis ani správa nemenia návestidlá a neuvoľňujú traťový oddiel. Odhlášku na pulte vykonajte samostatne.": ["Zápis ani správa nemenia návestidlá a neuvoľňujú traťový oddiel. Odhlášku na pulte vykonajte samostatne.","Recording or messaging does not operate signals or clear a track section. Perform the panel train-clear action separately."],
+  "Ponuka vlaku": ["Ponuka vlaku","Train offer"],
+  "Prijatie vlaku": ["Prijatie vlaku","Train acceptance"],
+  "Predvídaný odchod": ["Predvídaný odchod","Expected departure"],
+  "Hlásenie príchodu": ["Hlásenie príchodu","Arrival report"],
+  "Hlásenie odchodu": ["Hlásenie odchodu","Departure report"],
+  "Dopyt na vlak": ["Dopyt na vlak","Train inquiry"],
+  "Trať obsadená": ["Trať obsadená","Section occupied"],
+  "Zrušenie prijatia": ["Zrušenie prijatia","Cancellation of acceptance"],
+  "Oprava správy": ["Oprava správy","Message correction"],
+  "Voľná správa": ["Voľná správa","Free-text message"],
+  "Uložené.": ["Uložené.","Saved."],
+  "Úkon nezodpovedá stavu vlaku. Obnovte denník.": ["Úkon nezodpovedá stavu vlaku. Obnovte denník.","This action does not match the train state. Refresh the diary."],
+  "Tento druh pohybu nepatrí vlaku.": ["Tento druh pohybu nepatrí vlaku.","This movement type does not apply to this train."],
+  "Čas musí mať formát HH:mm alebo HH:mm:ss.": ["Čas musí mať formát HH:mm alebo HH:mm:ss.","Enter a time as HH:mm or HH:mm:ss."],
+  "Záznam zmenil iný používateľ. Obnovte denník.": ["Záznam zmenil iný používateľ. Obnovte denník.","Another user changed this entry. Refresh the diary."],
+  "Vyberte druh pohybu.": ["Vyberte druh pohybu.","Select a movement type."],
+  "Uveďte dôvod opravy.": ["Uveďte dôvod opravy.","Enter a reason for the correction."],
+  "Nie je čo opraviť.": ["Nie je čo opraviť.","There is no recorded event to correct."],
+  "Najprv obnovte zrušený vlak.": ["Najprv obnovte zrušený vlak.","Restore the cancelled train first."],
+  "Odchod je pred príchodom. Skontrolujte dátum a čas.": ["Odchod je pred príchodom. Skontrolujte dátum a čas.","Departure is before arrival. Check the date and time."],
+  "Uveďte dôvod zmeny.": ["Uveďte dôvod zmeny.","Enter a reason for the change."],
+  "Druh pohybu nemožno meniť po zápise času.": ["Druh pohybu nemožno meniť po zápise času.","The movement type cannot be changed after recording a time."],
+  "Vlak so zapísaným pohybom nemožno zrušiť.": ["Vlak so zapísaným pohybom nemožno zrušiť.","A train with a recorded movement cannot be cancelled."],
+  "Vlak nie je zrušený.": ["Vlak nie je zrušený.","This train is not cancelled."],
+  "Vyberte platnú cieľovú stanicu.": ["Vyberte platnú cieľovú stanicu.","Select a valid destination station."],
+  "Potvrďte, že celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.": ["Potvrďte, že celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.","Confirm that the complete train has cleared the section and the train-clear conditions are met."],
+  "Doplňte text alebo dôvod správy.": ["Doplňte text alebo dôvod správy.","Enter the message text or reason."],
+  "Predchádzajúca správa už bola odoslaná. Obnovte denník pred ďalšou správou.": ["Predchádzajúca správa už bola odoslaná. Obnovte denník pred ďalšou správou.","The previous message has already been sent. Refresh the diary before sending another."],
+  "Správa nepatrí tejto výmene.": ["Správa nepatrí tejto výmene.","The message does not belong to this exchange."],
+  "Vyberte pôvodnú správu.": ["Vyberte pôvodnú správu.","Select the original message."],
+  "Doplňte skloňovaný názov stanice.": ["Doplňte skloňovaný názov stanice.","Enter the Slovak station-name forms."],
+  "Na túto ponuku už bola odoslaná odpoveď. Obnovte denník.": ["Na túto ponuku už bola odoslaná odpoveď. Obnovte denník.","This offer has already received a reply. Refresh the diary."],
+  "Správa nepatrí vybranej stanici.": ["Správa nepatrí vybranej stanici.","The message does not belong to this station."],
+  "Zadajte aspoň jeden plánovaný čas.": ["Zadajte aspoň jeden plánovaný čas.","Enter at least one planned time."],
+  "Zápis pohybu": ["Zápis pohybu","Movement entry"],
+  "Úprava údajov": ["Úprava údajov","Details update"],
+  "Obnovenie vlaku": ["Obnovenie vlaku","Train restored"],
+  "Skúšobné zlyhanie uloženia. Skúste znova.": ["Skúšobné zlyhanie uloženia. Skúste znova.","Simulated save failure. Please retry."],
+  "Prechod": ["Prechod","Passage"],
+  "Odhláška (uvoľnenie oddielu)": ["Odhláška (uvoľnenie oddielu)","Train-clear report"],
+  "Neobsadená": ["Neobsadená","Unstaffed"],
+  "scheduled": ["scheduled","Scheduled"],
+  "arrived": ["arrived","At station"],
+  "departed": ["departed","Departed"],
+  "passed": ["passed","Passed"],
+  "HH:mm": ["HH:mm","HH:mm"],
+  "Vyberte pôvodnú ponuku vlaku.": ["Vyberte pôvodnú ponuku vlaku.","Select the original train offer."],
+  "Ponuka bola zrušená. Vyžiadajte novú ponuku.": ["Ponuka bola zrušená. Vyžiadajte novú ponuku.","The offer was cancelled. Request a new offer."],
+  "Pre prístup k EDD najprv prevezmite stanicu v riadení dopravy.": ["Pre prístup k EDD najprv prevezmite stanicu v riadení dopravy.","To access EDD, first take control of a station in traffic control."],
+  "Správy sa odosielajú do existujúcej staničnej komunikácie.": ["Správy sa odosielajú do existujúcej staničnej komunikácie.","Messages go to the existing station conversation."],
+  "Otvoriť rozhovor": ["Otvoriť rozhovor","Open conversation"],
+  "Čas / posun": ["Čas / posun","Time / offset"],
+  "Opraviť čas": ["Opraviť čas","Correct time"],
+  "Skutočný čas": ["Skutočný čas","Actual time"],
+  "Posun (min)": ["Posun (min)","Offset (min)"],
+  "Teraz": ["Teraz","Now"],
+  "Dôvod opravy": ["Dôvod opravy","Correction reason"],
+  "Zadajte posun od −1440 do 1440 minút.": ["Zadajte posun od −1440 do 1440 minút.","Enter an offset from −1440 to 1440 minutes."],
+  "Skontrolujte dátum pohybu.": ["Skontrolujte dátum pohybu.","Check the movement date."],
+  "Výsledný čas": ["Výsledný čas","Resulting time"],
+  "Kopírovať číslo vlaku {0}": ["Kopírovať číslo vlaku {0}","Copy train number {0}"],
+  "Číslo vlaku skopírované.": ["Číslo vlaku skopírované.","Train number copied."],
+  "Číslo vlaku sa nepodarilo skopírovať. Označte ho a skopírujte ručne.": ["Číslo vlaku sa nepodarilo skopírovať. Označte ho a skopírujte ručne.","Could not copy the train number. Select it and copy it manually."],
+  "Príchod / odchod": ["Príchod / odchod","Arrival / departure"],
+  "Zapísať s pobytom": ["Zapísať s pobytom","Save with layover"],
+  "Potvrdený čas už nemožno meniť.": ["Potvrdený čas už nemožno meniť.","A confirmed time can no longer be changed."],
+  "Pobyt vyžaduje príchod a pokračovanie vlaku.": ["Pobyt vyžaduje príchod a pokračovanie vlaku.","Dwell requires an arrival and an onward journey."],
+  "Ďalší bod": ["Ďalší bod","Next transport point"],
+  "Ďalší riadený obvod": ["Ďalší riadený obvod","Next controlled area"],
+  "Ďalší dopravný bod": ["Ďalší dopravný bod","Next transport point"],
+  "Ďalší riadený dopravný bod": ["Ďalší riadený dopravný bod","Next dispatcher-controlled transport point"],
+  "Náskok": ["Náskok","Early running"],
+  "A4 · mierka 100 % · pre sivé riadky zapnite grafiku na pozadí.": ["A4 · mierka 100 % · pre sivé riadky zapnite grafiku na pozadí.","A4 · 100% scale · enable background graphics for grey rows."]
+,
+  "Posledný zápis výpravcu": ["Posledný zápis výpravcu","Last dispatcher report"],
+  "Zatiaľ bez hlásenia": ["Zatiaľ bez hlásenia","No report yet"],
+  "Pre tento vlak zatiaľ nie je dostupný cestovný poriadok.": ["Pre tento vlak zatiaľ nie je dostupný cestovný poriadok.","No timetable is available for this train yet."],
+  "Zelená: zapísané výpravcom. Odhady nie sú potvrdenou polohou vlaku.": ["Zelená: zapísané výpravcom. Odhady nie sú potvrdenou polohou vlaku.","Green: recorded by a dispatcher. Estimates are not confirmed train locations."],
+  "Zapísané": ["Zapísané","Recorded"],
+  "Potvrdenie príjmu": ["Potvrdenie príjmu","Receipt confirmation"],
+  "TPV — živá traťová poloha vlakov": ["TPV — živá traťová poloha vlakov","TPV — live train graph"],
+  "Odhady sa aktualizujú z EDD; nenahrádzajú koľajové snímače.": ["Odhady sa aktualizujú z EDD; nenahrádzajú koľajové snímače.","Estimates update from the train register; they do not replace track sensors."],
+  "Úsek a uložené rozloženia": ["Úsek a uložené rozloženia","Section and saved layouts"],
+  "Rozloženie": ["Rozloženie","Layout"],
+  "Vlastné rozloženie": ["Vlastné rozloženie","Custom layout"],
+  "Uložiť rozloženie": ["Uložiť rozloženie","Save layout"],
+  "Po dopravňu": ["Po dopravňu","To operating point"],
+  "Celý úsek": ["Celý úsek","Whole section"],
+  "Zadajte názov rozloženia (najviac 12 rozložení).": ["Zadajte názov rozloženia (najviac 12 rozložení).","Enter a layout name (up to 12 layouts)."],
   "Ostatný personál": ["Ostatný personál", "Other staff"],
-  "Odhad priebehu podľa EDD; body označujú zápisy. Vybraný vlak otvoríte ďalším kliknutím.": [
-    "Odhad priebehu podľa EDD; body označujú zápisy. Vybraný vlak otvoríte ďalším kliknutím.",
-    "Estimated movement from the train register; dots mark recorded events. Click the selected train again to open its details."
-  ],
-  "{0} km/h": ["{0} km/h", "{0} km/h"],
-  "Kopírovať": ["Kopírovať", "Copy"],
-  "Riadenie dopravy": ["Riadenie dopravy", "Traffic control"],
-  "Rozloženie je príliš veľké. Znížte počet uložených rozložení.": [
-    "Rozloženie je príliš veľké. Znížte počet uložených rozložení.",
-    "The layouts are too large. Reduce the number of saved layouts."
-  ],
+  "Odhad priebehu podľa EDD; body označujú zápisy. Vybraný vlak otvoríte ďalším kliknutím.": ["Odhad priebehu podľa EDD; body označujú zápisy. Vybraný vlak otvoríte ďalším kliknutím.", "Estimated movement from the train register; dots mark recorded events. Click the selected train again to open its details."],
+  "{0} km/h": ["{0} km/h","{0} km/h"],
+  "Kopírovať": ["Kopírovať","Copy"],
+  "Riadenie dopravy": ["Riadenie dopravy","Traffic control"],
+  "Rozloženie je príliš veľké. Znížte počet uložených rozložení.": ["Rozloženie je príliš veľké. Znížte počet uložených rozložení.","The layouts are too large. Reduce the number of saved layouts."],
   "TPV": ["TPV", "TPV"],
-  "Meškanie / náskok": ["Meškanie / náskok", "Delay / early running"],
-  "Načas": ["Načas", "On time"],
-  "Rozloženie TPV": ["Rozloženie TPV", "TPV layout"],
-  "Poradie zmeníte potiahnutím alebo šípkami. Časy a trasa vlaku sa nemenia.": [
-    "Poradie zmeníte potiahnutím alebo šípkami. Časy a trasa vlaku sa nemenia.",
-    "Drag points or use the arrows to change their order. Train routes and times are unchanged."
-  ],
-  "Hotovo": ["Hotovo", "Done"],
-  "Sledovať aktuálny čas": ["Sledovať aktuálny čas", "Follow current time"],
-  "Pokračovať v sledovaní": ["Pokračovať v sledovaní", "Resume following"],
-  "Denník": ["Denník", "Journal"],
-  "Plán vlakov": ["Plán vlakov", "Train plan"],
-  "Zaradiť do denníka": ["Zaradiť do denníka", "Add to journal"],
-  "Údaje vlaku": ["Údaje vlaku", "Train details"],
-  "Ukončiť pobyt": ["Ukončiť pobyt", "End layover"],
-  "Trať. koľ.": ["Trať. koľ.", "Line track"],
-  "Predv. odchod": ["Predv. odchod", "Announced departure"],
-  "Prijatie": ["Prijatie", "Acceptance"],
-  "Odchod sus. stanice": ["Odchod sus. stanice", "Neighbour departure"],
-  "Stan. koľ.": ["Stan. koľ.", "Station track"],
-  "Odhláška": ["Odhláška", "Clearance report"],
-  "Druh": ["Druh", "Type"],
-  "Poznámka / príčina meškania": ["Poznámka / príčina meškania", "Note / delay reason"],
-  "Opravený záznam": ["Opravený záznam", "Corrected entry"],
-  "Plánovaná koľaj": ["Plánovaná koľaj", "Planned track"],
-  "Zápis priamo do bunky · Enter uloží · Esc zruší · Alt+T teraz": [
-    "Zápis priamo do bunky · Enter uloží · Esc zruší · Alt+T teraz",
-    "Type in a cell · Enter saves · Esc cancels · Alt+T now"
-  ],
-  "Dokončite alebo zrušte rozpracovaný zápis.": [
-    "Dokončite alebo zrušte rozpracovaný zápis.",
-    "Finish or cancel the current edit first."
-  ],
-  "Zápis nebol uložený. Údaje zostali rozpísané; skontrolujte hlásenie.": [
-    "Zápis nebol uložený. Údaje zostali rozpísané; skontrolujte hlásenie.",
-    "Entry was not saved. Your draft is retained; check the error message."
-  ],
-  "Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie.": [
-    "Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie.",
-    "A manual journal entry does not send a message or operate the signalling system."
-  ],
-  "Denník zatiaľ nemá prevádzkové zápisy. Vyberte vlak v Pláne vlakov.": [
-    "Denník zatiaľ nemá prevádzkové zápisy. Vyberte vlak v Pláne vlakov.",
-    "No operating entries yet. Select a train in Train plan."
-  ],
-  "Žiadne ďalšie plánované vlaky.": [
-    "Žiadne ďalšie plánované vlaky.",
-    "No further planned trains."
-  ],
-  "Rozpracovaný zápis": ["Rozpracovaný zápis", "Unsaved entry"],
-  "Zrušiť úpravu": ["Zrušiť úpravu", "Cancel edit"],
-  "Posun od plánu: +5 alebo -5": ["Posun od plánu: +5 alebo -5", "Offset from plan: +5 or -5"],
-  "Počet vlakov": ["Počet vlakov", "Train count"],
-  "Časy sú prevádzkové zápisy, nie plánované časy.": [
-    "Časy sú prevádzkové zápisy, nie plánované časy.",
-    "Times are operating records, not planned times."
-  ],
-  "Príčina meškania": ["Príčina meškania", "Delay reason"],
-  "Predĺžený pobyt": ["Predĺžený pobyt", "Extended layover"],
-  "Porucha vozidla": ["Porucha vozidla", "Rolling-stock fault"],
-  "Porucha infraštruktúry": ["Porucha infraštruktúry", "Infrastructure fault"],
-  "Personál / cestujúci": ["Personál / cestujúci", "Crew / passengers"],
-  "Iné": ["Iné", "Other"],
-  "Bez príčiny meškania": ["Bez príčiny meškania", "No delay reason"],
-  "Vysvetlenie": ["Vysvetlenie", "Explanation"],
-  "Zjednodušené herné kategórie, nie úradné kódy príčin.": [
-    "Zjednodušené herné kategórie, nie úradné kódy príčin.",
-    "Simplified game categories, not official cause codes."
-  ],
-  "Plán a prevádzkové zápisy sú oddelené.": [
-    "Plán a prevádzkové zápisy sú oddelené.",
-    "Plans and operating records are separate."
-  ],
-  "Vlak nemá plánovaný čas pre tento posun.": [
-    "Vlak nemá plánovaný čas pre tento posun.",
-    "This train has no planned time for that offset."
-  ],
-  "Vyberte bunku denníka.": ["Vyberte bunku denníka.", "Select a journal cell."],
-  "Pomocník EDD": ["Pomocník EDD", "EDD help"],
-  "Denník zaznamenáva vykonané úkony. Plánované časy slúžia ako referencia a samy nevytvárajú zápis.": [
-    "Denník zaznamenáva vykonané úkony. Plánované časy slúžia ako referencia a samy nevytvárajú zápis.",
-    "The journal records operational actions. Planned times are references and do not create an entry by themselves."
-  ],
-  "Plán: referencia": ["Plán: referencia", "Plan: reference"],
-  "Zápis: uložený údaj": ["Zápis: uložený údaj", "Record: saved value"],
-  "Úprava: ešte neuložené": ["Úprava: ešte neuložené", "Draft: not yet saved"],
-  "Potvrdené: čas uzamknutý": ["Potvrdené: čas uzamknutý", "Acknowledged: time locked"],
-  "Denník a Plán vlakov": ["Denník a Plán vlakov", "Journal and Train plan"],
-  "V Pláne vlakov sú vlaky bez prevádzkového zápisu. Do Denníka sa zaradia po ručnom zaradení, uložení úkonu, poznámky alebo pobytu, prípadne po spracovaní predvídaného odchodu, prijatia, hlásenia odchodu alebo odhlášky. Dosiahnutie plánovaného času nestačí.": [
-    "V Pláne vlakov sú vlaky bez prevádzkového zápisu. Do Denníka sa zaradia po ručnom zaradení, uložení úkonu, poznámky alebo pobytu, prípadne po spracovaní predvídaného odchodu, prijatia, hlásenia odchodu alebo odhlášky. Dosiahnutie plánovaného času nestačí.",
-    "Train plan contains trains without operational entries. They enter the Journal after manual inclusion, a saved action, note or layover, or a processed announced departure, acceptance, departure report or clearance report. Reaching the planned time is not sufficient."
-  ],
-  "Medzi zobrazeniami môžete prepínať priamo. Rozpracovaný zápis zostáva zachovaný v pôvodnom zobrazení. Uložený vlak sa z denníka nestratí.": [
-    "Medzi zobrazeniami môžete prepínať priamo. Rozpracovaný zápis zostáva zachovaný v pôvodnom zobrazení. Uložený vlak sa z denníka nestratí.",
-    "Switch views directly. An unfinished entry is retained in its original view. Saving does not remove the train from the journal."
-  ],
-  "Zápis do bunky": ["Zápis do bunky", "Editing a cell"],
-  "Kliknite do bunky alebo na nej začnite písať. Zadajte 1803 alebo 18:03.": [
-    "Kliknite do bunky alebo na nej začnite písať. Zadajte 1803 alebo 18:03.",
-    "Click a cell or start typing on it. Enter 1803 or 18:03."
-  ],
-  "Enter uloží údaj až po potvrdení serverom. Tab uloží a presunie kurzor; šípky presúvajú výber medzi bunkami.": [
-    "Enter uloží údaj až po potvrdení serverom. Tab uloží a presunie kurzor; šípky presúvajú výber medzi bunkami.",
-    "Enter saves after server confirmation. Tab saves and moves focus; arrow keys navigate between cells."
-  ],
-  "Alt+T vloží aktuálny prevádzkový čas; Enter ho následne uloží. Dátum a dôvod opravy upravíte v lište pod tabuľkou.": [
-    "Alt+T vloží aktuálny prevádzkový čas; Enter ho následne uloží. Dátum a dôvod opravy upravíte v lište pod tabuľkou.",
-    "Alt+T inserts the current operating time; Enter then saves it. Edit the date and correction reason in the strip below the table."
-  ],
-  "Esc zruší úpravu a odznačí bunku. Kliknutie mimo bunky zruší zaostrenie; zmenený text sa neuloží ani nestratí.": [
-    "Esc zruší úpravu a odznačí bunku. Kliknutie mimo bunky zruší zaostrenie; zmenený text sa neuloží ani nestratí.",
-    "Esc cancels the edit and deselects the cell. Clicking elsewhere removes focus; changed text is neither saved nor lost."
-  ],
-  "Pri chybe zostáva text rozpísaný. Ak záznam zmenil niekto iný, poznačte si svoj návrh, zrušte úpravu a otvorte aktuálnu bunku znova.": [
-    "Pri chybe zostáva text rozpísaný. Ak záznam zmenil niekto iný, poznačte si svoj návrh, zrušte úpravu a otvorte aktuálnu bunku znova.",
-    "On failure, your draft remains. If someone else changed the record, note your proposed value, cancel the edit and reopen the current cell."
-  ],
-  "Riadky P a O": ["Riadky P a O", "P and O rows"],
-  "P znamená príchod, O odchod. Zastavujúci vlak má dvojriadok; východiskový iba O a končiaci iba P. Pri prejazde je hore pr a dole čas prechodu. Ak vlak mimoriadne zastaví, zaznamenajte príchod a potom samostatný odchod.": [
-    "P znamená príchod, O odchod. Zastavujúci vlak má dvojriadok; východiskový iba O a končiaci iba P. Pri prejazde je hore pr a dole čas prechodu. Ak vlak mimoriadne zastaví, zaznamenajte príchod a potom samostatný odchod.",
-    "P means arrival, O departure. A stopping train has two rows; an originating train only O and a terminating train only P. A passing train shows pr above its passage time. For an unplanned stop, record arrival and then a separate departure."
-  ],
-  "Význam stĺpcov": ["Význam stĺpcov", "Column meanings"],
-  "Ohlásený predvídaný odchod. Nie je to plánovaný čas z grafikonu.": [
-    "Ohlásený predvídaný odchod. Nie je to plánovaný čas z grafikonu.",
-    "The announced expected departure, not the booked timetable time."
-  ],
-  "Čas prijatia vlaku susednou dopravňou; nie čas príchodu vlaku.": [
-    "Čas prijatia vlaku susednou dopravňou; nie čas príchodu vlaku.",
-    "The time of train acceptance by the neighbouring operating point, not the arrival time."
-  ],
-  "Hlásený skutočný odchod z predchádzajúcej stanice.": [
-    "Hlásený skutočný odchod z predchádzajúcej stanice.",
-    "The reported actual departure from the preceding station."
-  ],
-  "Prevádzkové údaje zadáva výpravca. Plánovaná koľaj môže byť nápovedou, nie potvrdením.": [
-    "Prevádzkové údaje zadáva výpravca. Plánovaná koľaj môže byť nápovedou, nie potvrdením.",
-    "The dispatcher records the operational track. A planned track may be a suggestion, not a confirmation."
-  ],
-  "Kladná hodnota je meškanie, záporná náskok. Počíta sa zo zaznamenaného a plánovaného času.": [
-    "Kladná hodnota je meškanie, záporná náskok. Počíta sa zo zaznamenaného a plánovaného času.",
-    "Positive values indicate delay; negative values indicate early running. Calculated from recorded and planned times."
-  ],
-  "Záznam odhlášky je oddelený od príchodu. Sám neuvoľňuje oddiel na pulte.": [
-    "Záznam odhlášky je oddelený od príchodu. Sám neuvoľňuje oddiel na pulte.",
-    "The clearance report is separate from arrival. Recording it does not release the block on the station panel."
-  ],
-  "Pobyt, posun a opravy": ["Pobyt, posun a opravy", "Layover, offsets and corrections"],
-  "Pobyt ponechá vlak v stanici bez zápisu odchodu. Odhad a meškanie sa môžu ďalej meniť; skutočný odchod zapíšte pri odchode vlaku. Na začatie pobytu treba príchod alebo východiskový vlak.": [
-    "Pobyt ponechá vlak v stanici bez zápisu odchodu. Odhad a meškanie sa môžu ďalej meniť; skutočný odchod zapíšte pri odchode vlaku. Na začatie pobytu treba príchod alebo východiskový vlak.",
-    "Layover keeps the train at the station without recording a departure. Estimates and delay may continue to change; record actual departure when the train leaves. Starting a layover requires an arrival or an originating train."
-  ],
-  "Do časovej bunky možno zadať +5 alebo -5 ako posun od plánu. Skontrolujte dátum, najmä pri polnoci. Tento posun nemení hodiny relácie.": [
-    "Do časovej bunky možno zadať +5 alebo -5 ako posun od plánu. Skontrolujte dátum, najmä pri polnoci. Tento posun nemení hodiny relácie.",
-    "Enter +5 or -5 in a time cell for an offset from plan. Check the date, especially around midnight. This offset does not change the session clock."
-  ],
-  "Oprava uloženého času vyžaduje dôvod. Potvrdenie susednou stanicou uzamkne iba príslušný čas, nie ostatné údaje vlaku.": [
-    "Oprava uloženého času vyžaduje dôvod. Potvrdenie susednou stanicou uzamkne iba príslušný čas, nie ostatné údaje vlaku.",
-    "Correcting a recorded time requires a reason. Neighbour acknowledgment locks only the matching time, not other train information."
-  ],
-  "Poznámky a komunikácia": ["Poznámky a komunikácia", "Notes and communication"],
-  "P označuje poznámku, N príčinu meškania, X oboje. Z označuje opravený záznam. Kliknutím do poznámky otvoríte príslušné okno.": [
-    "P označuje poznámku, N príčinu meškania, X oboje. Z označuje opravený záznam. Kliknutím do poznámky otvoríte príslušné okno.",
-    "P indicates a note, N a delay reason, X both. Z indicates a corrected entry. Click the note cell to open its dialog."
-  ],
-  "Číslo vlaku otvorí informácie o vlaku. Kopírovať vloží číslo do schránky aj do prípravy dopravnej správy. Správy používajú existujúci rozhovor so stanicou.": [
-    "Číslo vlaku otvorí informácie o vlaku. Kopírovať vloží číslo do schránky aj do prípravy dopravnej správy. Správy používajú existujúci rozhovor so stanicou.",
-    "The train number opens train information. Copy sends the number to the clipboard and operating-message composer. Messages use the existing station conversation."
-  ],
-  "Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie. Príchod nie je odhláška; podmienky uvoľnenia oddielu overte a úkon na pulte vykonajte samostatne.": [
-    "Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie. Príchod nie je odhláška; podmienky uvoľnenia oddielu overte a úkon na pulte vykonajte samostatne.",
-    "A manual entry does not send a message or operate the signalling system. Arrival is not a clearance report; verify block-release conditions and carry out the station-panel action separately."
-  ],
-  "Elektronický dopravný denník": ["Elektronický dopravný denník", "Electronic traffic journal"],
-  "Minúty": ["Minúty", "Minutes"],
-  "± min": ["± min", "± min"],
-  "P/O": ["P/O", "P/O"],
-  "P": ["P", "P"],
-  "Z": ["Z", "Z"],
+  "Meškanie / náskok": ["Meškanie / náskok","Delay / early running"],
+  "Načas": ["Načas","On time"],
+  "Rozloženie TPV": ["Rozloženie TPV","TPV layout"],
+  "Poradie zmeníte potiahnutím alebo šípkami. Časy a trasa vlaku sa nemenia.": ["Poradie zmeníte potiahnutím alebo šípkami. Časy a trasa vlaku sa nemenia.","Drag points or use the arrows to change their order. Train routes and times are unchanged."],
+  "Hotovo": ["Hotovo","Done"],
+  "Sledovať aktuálny čas": ["Sledovať aktuálny čas","Follow current time"],
+  "Pokračovať v sledovaní": ["Pokračovať v sledovaní","Resume following"]
+,
+  "Denník": ["Denník","Journal"],
+  "Plán vlakov": ["Plán vlakov","Train plan"],
+  "Zaradiť do denníka": ["Zaradiť do denníka","Add to journal"],
+  "Údaje vlaku": ["Údaje vlaku","Train details"],
+  "Ukončiť pobyt": ["Ukončiť pobyt","End layover"],
+  "Trať. koľ.": ["Trať. koľ.","Line track"],
+  "Predv. odchod": ["Predv. odchod","Announced departure"],
+  "Prijatie": ["Prijatie","Acceptance"],
+  "Odchod sus. stanice": ["Odchod sus. stanice","Neighbour departure"],
+  "Stan. koľ.": ["Stan. koľ.","Station track"],
+  "Odhláška": ["Odhláška","Clearance report"],
+  "Druh": ["Druh","Type"],
+  "Poznámka / príčina meškania": ["Poznámka / príčina meškania","Note / delay reason"],
+  "Opravený záznam": ["Opravený záznam","Corrected entry"],
+  "Plánovaná koľaj": ["Plánovaná koľaj","Planned track"],
+  "Zápis priamo do bunky · Enter uloží · Esc zruší · Alt+T teraz": ["Zápis priamo do bunky · Enter uloží · Esc zruší · Alt+T teraz","Type in a cell · Enter saves · Esc cancels · Alt+T now"],
+  "Dokončite alebo zrušte rozpracovaný zápis.": ["Dokončite alebo zrušte rozpracovaný zápis.","Finish or cancel the current edit first."],
+  "Zápis nebol uložený. Údaje zostali rozpísané; skontrolujte hlásenie.": ["Zápis nebol uložený. Údaje zostali rozpísané; skontrolujte hlásenie.","Entry was not saved. Your draft is retained; check the error message."],
+  "Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie.": ["Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie.","A manual journal entry does not send a message or operate the signalling system."],
+  "Denník zatiaľ nemá prevádzkové zápisy. Vyberte vlak v Pláne vlakov.": ["Denník zatiaľ nemá prevádzkové zápisy. Vyberte vlak v Pláne vlakov.","No operating entries yet. Select a train in Train plan."],
+  "Žiadne ďalšie plánované vlaky.": ["Žiadne ďalšie plánované vlaky.","No further planned trains."],
+  "Rozpracovaný zápis": ["Rozpracovaný zápis","Unsaved entry"],
+  "Zrušiť úpravu": ["Zrušiť úpravu","Cancel edit"],
+  "Posun od plánu: +5 alebo -5": ["Posun od plánu: +5 alebo -5","Offset from plan: +5 or -5"],
+  "Počet vlakov": ["Počet vlakov","Train count"],
+  "Časy sú prevádzkové zápisy, nie plánované časy.": ["Časy sú prevádzkové zápisy, nie plánované časy.","Times are operating records, not planned times."],
+  "Príčina meškania": ["Príčina meškania","Delay reason"],
+  "Predĺžený pobyt": ["Predĺžený pobyt","Extended layover"],
+  "Porucha vozidla": ["Porucha vozidla","Rolling-stock fault"],
+  "Porucha infraštruktúry": ["Porucha infraštruktúry","Infrastructure fault"],
+  "Personál / cestujúci": ["Personál / cestujúci","Crew / passengers"],
+  "Iné": ["Iné","Other"],
+  "Bez príčiny meškania": ["Bez príčiny meškania","No delay reason"],
+  "Vysvetlenie": ["Vysvetlenie","Explanation"],
+  "Zjednodušené herné kategórie, nie úradné kódy príčin.": ["Zjednodušené herné kategórie, nie úradné kódy príčin.","Simplified game categories, not official cause codes."],
+  "Plán a prevádzkové zápisy sú oddelené.": ["Plán a prevádzkové zápisy sú oddelené.","Plans and operating records are separate."],
+  "Vlak nemá plánovaný čas pre tento posun.": ["Vlak nemá plánovaný čas pre tento posun.","This train has no planned time for that offset."],
+  "Vyberte bunku denníka.": ["Vyberte bunku denníka.","Select a journal cell."]
+,
+  "Pomocník EDD": ["Pomocník EDD","EDD help"],
+  "Denník zaznamenáva vykonané úkony. Plánované časy slúžia ako referencia a samy nevytvárajú zápis.": ["Denník zaznamenáva vykonané úkony. Plánované časy slúžia ako referencia a samy nevytvárajú zápis.","The journal records operational actions. Planned times are references and do not create an entry by themselves."],
+  "Plán: referencia": ["Plán: referencia","Plan: reference"],
+  "Zápis: uložený údaj": ["Zápis: uložený údaj","Record: saved value"],
+  "Úprava: ešte neuložené": ["Úprava: ešte neuložené","Draft: not yet saved"],
+  "Potvrdené: čas uzamknutý": ["Potvrdené: čas uzamknutý","Acknowledged: time locked"],
+  "Denník a Plán vlakov": ["Denník a Plán vlakov","Journal and Train plan"],
+  "V Pláne vlakov sú vlaky bez prevádzkového zápisu. Do Denníka sa zaradia po ručnom zaradení, uložení úkonu, poznámky alebo pobytu, prípadne po spracovaní predvídaného odchodu, prijatia, hlásenia odchodu alebo odhlášky. Dosiahnutie plánovaného času nestačí.": ["V Pláne vlakov sú vlaky bez prevádzkového zápisu. Do Denníka sa zaradia po ručnom zaradení, uložení úkonu, poznámky alebo pobytu, prípadne po spracovaní predvídaného odchodu, prijatia, hlásenia odchodu alebo odhlášky. Dosiahnutie plánovaného času nestačí.","Train plan contains trains without operational entries. They enter the Journal after manual inclusion, a saved action, note or layover, or a processed announced departure, acceptance, departure report or clearance report. Reaching the planned time is not sufficient."],
+  "Medzi zobrazeniami môžete prepínať priamo. Rozpracovaný zápis zostáva zachovaný v pôvodnom zobrazení. Uložený vlak sa z denníka nestratí.": ["Medzi zobrazeniami môžete prepínať priamo. Rozpracovaný zápis zostáva zachovaný v pôvodnom zobrazení. Uložený vlak sa z denníka nestratí.","Switch views directly. An unfinished entry is retained in its original view. Saving does not remove the train from the journal."],
+  "Zápis do bunky": ["Zápis do bunky","Editing a cell"],
+  "Kliknite do bunky alebo na nej začnite písať. Zadajte 1803 alebo 18:03.": ["Kliknite do bunky alebo na nej začnite písať. Zadajte 1803 alebo 18:03.","Click a cell or start typing on it. Enter 1803 or 18:03."],
+  "Enter uloží údaj až po potvrdení serverom. Tab uloží a presunie kurzor; šípky presúvajú výber medzi bunkami.": ["Enter uloží údaj až po potvrdení serverom. Tab uloží a presunie kurzor; šípky presúvajú výber medzi bunkami.","Enter saves after server confirmation. Tab saves and moves focus; arrow keys navigate between cells."],
+  "Alt+T vloží aktuálny prevádzkový čas; Enter ho následne uloží. Dátum a dôvod opravy upravíte v lište pod tabuľkou.": ["Alt+T vloží aktuálny prevádzkový čas; Enter ho následne uloží. Dátum a dôvod opravy upravíte v lište pod tabuľkou.","Alt+T inserts the current operating time; Enter then saves it. Edit the date and correction reason in the strip below the table."],
+  "Esc zruší úpravu a odznačí bunku. Kliknutie mimo bunky zruší zaostrenie; zmenený text sa neuloží ani nestratí.": ["Esc zruší úpravu a odznačí bunku. Kliknutie mimo bunky zruší zaostrenie; zmenený text sa neuloží ani nestratí.","Esc cancels the edit and deselects the cell. Clicking elsewhere removes focus; changed text is neither saved nor lost."],
+  "Pri chybe zostáva text rozpísaný. Ak záznam zmenil niekto iný, poznačte si svoj návrh, zrušte úpravu a otvorte aktuálnu bunku znova.": ["Pri chybe zostáva text rozpísaný. Ak záznam zmenil niekto iný, poznačte si svoj návrh, zrušte úpravu a otvorte aktuálnu bunku znova.","On failure, your draft remains. If someone else changed the record, note your proposed value, cancel the edit and reopen the current cell."],
+  "Riadky P a O": ["Riadky P a O","P and O rows"],
+  "P znamená príchod, O odchod. Zastavujúci vlak má dvojriadok; východiskový iba O a končiaci iba P. Pri prejazde je hore pr a dole čas prechodu. Ak vlak mimoriadne zastaví, zaznamenajte príchod a potom samostatný odchod.": ["P znamená príchod, O odchod. Zastavujúci vlak má dvojriadok; východiskový iba O a končiaci iba P. Pri prejazde je hore pr a dole čas prechodu. Ak vlak mimoriadne zastaví, zaznamenajte príchod a potom samostatný odchod.","P means arrival, O departure. A stopping train has two rows; an originating train only O and a terminating train only P. A passing train shows pr above its passage time. For an unplanned stop, record arrival and then a separate departure."],
+  "Význam stĺpcov": ["Význam stĺpcov","Column meanings"],
+  "Ohlásený predvídaný odchod. Nie je to plánovaný čas z grafikonu.": ["Ohlásený predvídaný odchod. Nie je to plánovaný čas z grafikonu.","The announced expected departure, not the booked timetable time."],
+  "Čas prijatia vlaku susednou dopravňou; nie čas príchodu vlaku.": ["Čas prijatia vlaku susednou dopravňou; nie čas príchodu vlaku.","The time of train acceptance by the neighbouring operating point, not the arrival time."],
+  "Hlásený skutočný odchod z predchádzajúcej stanice.": ["Hlásený skutočný odchod z predchádzajúcej stanice.","The reported actual departure from the preceding station."],
+  "Prevádzkové údaje zadáva výpravca. Plánovaná koľaj môže byť nápovedou, nie potvrdením.": ["Prevádzkové údaje zadáva výpravca. Plánovaná koľaj môže byť nápovedou, nie potvrdením.","The dispatcher records the operational track. A planned track may be a suggestion, not a confirmation."],
+  "Kladná hodnota je meškanie, záporná náskok. Počíta sa zo zaznamenaného a plánovaného času.": ["Kladná hodnota je meškanie, záporná náskok. Počíta sa zo zaznamenaného a plánovaného času.","Positive values indicate delay; negative values indicate early running. Calculated from recorded and planned times."],
+  "Záznam odhlášky je oddelený od príchodu. Sám neuvoľňuje oddiel na pulte.": ["Záznam odhlášky je oddelený od príchodu. Sám neuvoľňuje oddiel na pulte.","The clearance report is separate from arrival. Recording it does not release the block on the station panel."],
+  "Pobyt, posun a opravy": ["Pobyt, posun a opravy","Layover, offsets and corrections"],
+  "Pobyt ponechá vlak v stanici bez zápisu odchodu. Odhad a meškanie sa môžu ďalej meniť; skutočný odchod zapíšte pri odchode vlaku. Na začatie pobytu treba príchod alebo východiskový vlak.": ["Pobyt ponechá vlak v stanici bez zápisu odchodu. Odhad a meškanie sa môžu ďalej meniť; skutočný odchod zapíšte pri odchode vlaku. Na začatie pobytu treba príchod alebo východiskový vlak.","Layover keeps the train at the station without recording a departure. Estimates and delay may continue to change; record actual departure when the train leaves. Starting a layover requires an arrival or an originating train."],
+  "Do časovej bunky možno zadať +5 alebo -5 ako posun od plánu. Skontrolujte dátum, najmä pri polnoci. Tento posun nemení hodiny relácie.": ["Do časovej bunky možno zadať +5 alebo -5 ako posun od plánu. Skontrolujte dátum, najmä pri polnoci. Tento posun nemení hodiny relácie.","Enter +5 or -5 in a time cell for an offset from plan. Check the date, especially around midnight. This offset does not change the session clock."],
+  "Oprava uloženého času vyžaduje dôvod. Potvrdenie susednou stanicou uzamkne iba príslušný čas, nie ostatné údaje vlaku.": ["Oprava uloženého času vyžaduje dôvod. Potvrdenie susednou stanicou uzamkne iba príslušný čas, nie ostatné údaje vlaku.","Correcting a recorded time requires a reason. Neighbour acknowledgment locks only the matching time, not other train information."],
+  "Poznámky a komunikácia": ["Poznámky a komunikácia","Notes and communication"],
+  "P označuje poznámku, N príčinu meškania, X oboje. Z označuje opravený záznam. Kliknutím do poznámky otvoríte príslušné okno.": ["P označuje poznámku, N príčinu meškania, X oboje. Z označuje opravený záznam. Kliknutím do poznámky otvoríte príslušné okno.","P indicates a note, N a delay reason, X both. Z indicates a corrected entry. Click the note cell to open its dialog."],
+  "Číslo vlaku otvorí informácie o vlaku. Kopírovať vloží číslo do schránky aj do prípravy dopravnej správy. Správy používajú existujúci rozhovor so stanicou.": ["Číslo vlaku otvorí informácie o vlaku. Kopírovať vloží číslo do schránky aj do prípravy dopravnej správy. Správy používajú existujúci rozhovor so stanicou.","The train number opens train information. Copy sends the number to the clipboard and operating-message composer. Messages use the existing station conversation."],
+  "Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie. Príchod nie je odhláška; podmienky uvoľnenia oddielu overte a úkon na pulte vykonajte samostatne.": ["Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie. Príchod nie je odhláška; podmienky uvoľnenia oddielu overte a úkon na pulte vykonajte samostatne.","A manual entry does not send a message or operate the signalling system. Arrival is not a clearance report; verify block-release conditions and carry out the station-panel action separately."]
+,
+  "Elektronický dopravný denník": ["Elektronický dopravný denník","Electronic traffic journal"],
+  "Minúty": ["Minúty","Minutes"],
+  "± min": ["± min","± min"],
+  "P/O": ["P/O","P/O"],
+  "P": ["P","P"],
+  "Z": ["Z","Z"],
   "Hlasitosť predhlášky": ["Hlasitosť predhlášky", "Approach bell volume"],
   "Predhláška": ["Predhláška", "Approach notification"],
   "Utíšiť": ["Utíšiť", "Silence"],
-  "Enter v bunke Predv. odchod na riadku O odošle hlásenie susednej dopravni. Tá ho potvrdí alebo odmietne priamo v EDD.": [
-    "Enter v bunke Predv. odchod na riadku O odošle hlásenie susednej dopravni. Tá ho potvrdí alebo odmietne priamo v EDD.",
-    "Press Enter in the expected departure cell on row O to send the offer. The receiving station accepts or refuses it directly in EDD."
-  ],
-  "Tento údaj preberá denník zo susednej stanice.": [
-    "Tento údaj preberá denník zo susednej stanice.",
-    "This field is received from the neighbouring station."
-  ],
+  "Enter v bunke Predv. odchod na riadku O odošle hlásenie susednej dopravni. Tá ho potvrdí alebo odmietne priamo v EDD.": ["Enter v bunke Predv. odchod na riadku O odošle hlásenie susednej dopravni. Tá ho potvrdí alebo odmietne priamo v EDD.", "Press Enter in the expected departure cell on row O to send the offer. The receiving station accepts or refuses it directly in EDD."],
+ "Tento údaj preberá denník zo susednej stanice.": ["Tento údaj preberá denník zo susednej stanice.","This field is received from the neighbouring station."],
   "Priradiť koľaj": ["Priradiť koľaj", "Assign track"],
   "Odstrániť označenie koľaje": ["Odstrániť označenie koľaje", "Remove track label"],
   "Výber: {0} · koľaj: {1}": ["Výber: {0} · koľaj: {1}", "Selected: {0} · track: {1}"],
-  "Viac prvkov vyberiete cez Ctrl/Cmd + kliknutie.": [
-    "Viac prvkov vyberiete cez Ctrl/Cmd + kliknutie.",
-    "Select multiple pieces with Ctrl/Cmd + click."
-  ],
-  "Poloha: {0} · koľaj: {1}": ["Poloha: {0} · koľaj: {1}", "Location: {0} · track: {1}"],
-  "Hodiny relácie a herný čas": ["Hodiny relácie a herný čas", "Session clocks and game time"],
-  "Prevádzkový čas riadi EDD, TPV a cestovné poriadky. Herný čas riadi osvetlenie v Robloxe. Uložený GVD sa neprepisuje.": [
-    "Prevádzkový čas riadi EDD, TPV a cestovné poriadky. Herný čas riadi osvetlenie v Robloxe. Uložený GVD sa neprepisuje.",
-    "Operating time drives EDD, TPV and timetable displays. Game time controls Roblox lighting. Saved timetables are not rewritten."
-  ],
-  "Herný čas": ["Herný čas", "Game time"],
-  "Nastaviť čas teraz": ["Nastaviť čas teraz", "Set time now"],
-  "Dátum": ["Dátum", "Date"],
-  "Podľa prevádzkového času": ["Podľa prevádzkového času", "Follow operating time"],
-  "Vlastný posun od reálneho času": [
-    "Vlastný posun od reálneho času",
-    "Independent offset from real time"
-  ],
-  "Pevný herný čas": ["Pevný herný čas", "Fixed game time"],
-  "Nemení herný čas": ["Nemení herný čas", "Leave game time unchanged"],
-  "Zjednotiť hodiny": ["Zjednotiť hodiny", "Synchronise clocks"],
-  "Pobyt sa začne automaticky po zápise príchodu a skončí zápisom odchodu. Odhad odchodu a meškanie sa menia s časom; skutočný odchod zostáva prázdny. Východiskový vlak bez potvrdenej prítomnosti nemá vymyslený príchod.": [
-    "Pobyt sa začne automaticky po zápise príchodu a skončí zápisom odchodu. Odhad odchodu a meškanie sa menia s časom; skutočný odchod zostáva prázdny. Východiskový vlak bez potvrdenej prítomnosti nemá vymyslený príchod.",
-    "Layover starts automatically after recording arrival and ends when departure is recorded. Estimated departure and delay advance with time; actual departure stays blank. No arrival is invented for an originating train without confirmed presence."
-  ],
-  "Popisy": ["Popisy", "Labels"],
-  "Odchýlky": ["Odchýlky", "Deviations"],
-  "Časy": ["Časy", "Times"],
-  "Bez popisov": ["Bez popisov", "No labels"],
-  "Nákladné vlaky": ["Nákladné vlaky", "Freight trains"],
-  "Iba vypravené": ["Iba vypravené", "Started trains only"],
-  "Písmo": ["Písmo", "Font size"],
-  "Hrúbka čiar": ["Hrúbka čiar", "Line thickness"],
-  "Zápisy pohybov si časovo odporujú. Opravte skutočné časy v EDD.": [
-    "Zápisy pohybov si časovo odporujú. Opravte skutočné časy v EDD.",
-    "Movement reports contradict each other. Correct the actual times in EDD."
-  ],
-  "Cez dopravný bod": ["Cez dopravný bod", "Via operating point"],
-  "Významné dopravné body": ["Významné dopravné body", "Significant operating points"],
-  "Všetky dopravné body": ["Všetky dopravné body", "All operating points"],
-  "Údaje nie sú aktuálne": ["Údaje nie sú aktuálne", "Data is stale"],
-  "Pripojené": ["Pripojené", "Connected"],
-  "Posledná aktualizácia": ["Posledná aktualizácia", "Last update"],
-  "TPV zobrazuje údaje; úpravy sa vykonávajú v EDD alebo Tvorbe GVD.": [
-    "TPV zobrazuje údaje; úpravy sa vykonávajú v EDD alebo Tvorbe GVD.",
-    "TPV displays data; make changes in EDD or Timetable creation."
-  ],
-  "Spätne odhadnuté": ["Spätne odhadnuté", "Reconstructed estimate"],
-  "Legenda TPV": ["Legenda TPV", "TPV legend"],
-  "Plná čiara: potvrdený pohyb. Tečkovaná: odhad. Červená: zrušená časť trasy. Odhad nie je údaj snímača ani povolenie na jazdu.": [
-    "Plná čiara: potvrdený pohyb. Tečkovaná: odhad. Červená: zrušená časť trasy. Odhad nie je údaj snímača ani povolenie na jazdu.",
-    "Solid: confirmed movement. Dotted: estimate. Red: cancelled route section. An estimate is neither a sensor position nor permission to move."
-  ],
-  "Zrušený vlak": ["Zrušený vlak", "Cancelled train"],
-  "Medzi zvolenými bodmi neexistuje spojenie.": [
-    "Medzi zvolenými bodmi neexistuje spojenie.",
-    "There is no connection between the selected points."
-  ],
-  "Zvuk je stíšený alebo zablokovaný.": [
-    "Zvuk je stíšený alebo zablokovaný.",
-    "Sound is muted or blocked."
-  ],
-  "Prehrať zvuk": ["Prehrať zvuk", "Play sound"],
-  "Vyskúšať predhlášku": ["Vyskúšať predhlášku", "Test approach bell"],
-  "Predhláška je stíšená v nastaveniach.": [
-    "Predhláška je stíšená v nastaveniach.",
-    "The approach bell is muted in Settings."
-  ],
-  "Skúšobná predhláška sa prehráva.": [
-    "Skúšobná predhláška sa prehráva.",
-    "The approach bell test is playing."
-  ],
-  "Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť, výstup a povolenie zvuku.": [
-    "Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť, výstup a povolenie zvuku.",
-    "Sound could not play. Check volume, output device and browser sound permission."
-  ],
-  "Prijatie sa nevytvára z traťového súhlasu. Odhlášku zaznamená potvrdené uvoľnenie TZZ.": [
-    "Prijatie sa nevytvára z traťového súhlasu. Odhlášku zaznamená potvrdené uvoľnenie TZZ.",
-    "Directional block consent is not acceptance of an individual train. Confirmed block release records clearance."
-  ],
-  "Odhláška zo zabezpečovacieho zariadenia": [
-    "Odhláška zo zabezpečovacieho zariadenia",
-    "Clearance from the block equipment"
-  ],
-  "Telefonické dorozumievanie (mimoriadny postup)": [
-    "Telefonické dorozumievanie (mimoriadny postup)",
-    "Telephone working (exceptional procedure)"
-  ],
-  "Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.": [
-    "Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.",
-    "Use the block equipment in normal working. Explicitly identify a telephone exchange."
-  ],
-  "Uveďte dôvod telefonického dorozumievania.": [
-    "Uveďte dôvod telefonického dorozumievania.",
-    "Enter the reason for telephone working."
-  ],
-  "Prijatie je čas výslovného prijatia pri telefonickej výmene. Traťový súhlas nie je prijatím konkrétneho vlaku. Pri normálnom TZZ sa prijatie automaticky nevymýšľa.": [
-    "Prijatie je čas výslovného prijatia pri telefonickej výmene. Traťový súhlas nie je prijatím konkrétneho vlaku. Pri normálnom TZZ sa prijatie automaticky nevymýšľa.",
-    "Acceptance records an explicit acceptance during a telephone exchange. Directional block consent does not accept an individual train. Normal block working does not invent an acceptance."
-  ],
-  "RPB: po vykonanom uvoľnení zariadenia na pulte. AH: po automatickom uvoľnení. Telefonicky: výslovná správa s potvrdením úplného uvoľnenia oddielu. Samotný príchod vlaku nestačí.": [
-    "RPB: po vykonanom uvoľnení zariadenia na pulte. AH: po automatickom uvoľnení. Telefonicky: výslovná správa s potvrdením úplného uvoľnenia oddielu. Samotný príchod vlaku nestačí.",
-    "RPB: after the completed block-release action on the panel. AH: after automatic release. Telephone working: an explicit report confirming that the whole train has cleared the section. Arrival alone is insufficient."
-  ],
+  "Viac prvkov vyberiete cez Ctrl/Cmd + kliknutie.": ["Viac prvkov vyberiete cez Ctrl/Cmd + kliknutie.", "Select multiple pieces with Ctrl/Cmd + click."],
+  "Poloha: {0} · koľaj: {1}": ["Poloha: {0} · koľaj: {1}", "Location: {0} · track: {1}"],
+"Hodiny relácie a herný čas": ["Hodiny relácie a herný čas","Session clocks and game time"],
+"Prevádzkový čas riadi EDD, TPV a cestovné poriadky. Herný čas riadi osvetlenie v Robloxe. Uložený GVD sa neprepisuje.": ["Prevádzkový čas riadi EDD, TPV a cestovné poriadky. Herný čas riadi osvetlenie v Robloxe. Uložený GVD sa neprepisuje.","Operating time drives EDD, TPV and timetable displays. Game time controls Roblox lighting. Saved timetables are not rewritten."],
+"Herný čas": ["Herný čas","Game time"],
+"Nastaviť čas teraz": ["Nastaviť čas teraz","Set time now"],
+"Dátum": ["Dátum","Date"],
+"Podľa prevádzkového času": ["Podľa prevádzkového času","Follow operating time"],
+"Vlastný posun od reálneho času": ["Vlastný posun od reálneho času","Independent offset from real time"],
+"Pevný herný čas": ["Pevný herný čas","Fixed game time"],
+"Nemení herný čas": ["Nemení herný čas","Leave game time unchanged"],
+"Zjednotiť hodiny": ["Zjednotiť hodiny","Synchronise clocks"],
+"Pobyt sa začne automaticky po zápise príchodu a skončí zápisom odchodu. Odhad odchodu a meškanie sa menia s časom; skutočný odchod zostáva prázdny. Východiskový vlak bez potvrdenej prítomnosti nemá vymyslený príchod.": ["Pobyt sa začne automaticky po zápise príchodu a skončí zápisom odchodu. Odhad odchodu a meškanie sa menia s časom; skutočný odchod zostáva prázdny. Východiskový vlak bez potvrdenej prítomnosti nemá vymyslený príchod.","Layover starts automatically after recording arrival and ends when departure is recorded. Estimated departure and delay advance with time; actual departure stays blank. No arrival is invented for an originating train without confirmed presence."],
+"Popisy": ["Popisy","Labels"],
+"Odchýlky": ["Odchýlky","Deviations"],
+"Časy": ["Časy","Times"],
+"Bez popisov": ["Bez popisov","No labels"],
+"Nákladné vlaky": ["Nákladné vlaky","Freight trains"],
+"Iba vypravené": ["Iba vypravené","Started trains only"],
+"Písmo": ["Písmo","Font size"],
+"Hrúbka čiar": ["Hrúbka čiar","Line thickness"],
+"Zápisy pohybov si časovo odporujú. Opravte skutočné časy v EDD.": ["Zápisy pohybov si časovo odporujú. Opravte skutočné časy v EDD.","Movement reports contradict each other. Correct the actual times in EDD."],
+"Cez dopravný bod": ["Cez dopravný bod","Via operating point"],
+"Významné dopravné body": ["Významné dopravné body","Significant operating points"],
+"Všetky dopravné body": ["Všetky dopravné body","All operating points"],
+"Údaje nie sú aktuálne": ["Údaje nie sú aktuálne","Data is stale"],
+"Pripojené": ["Pripojené","Connected"],
+"Posledná aktualizácia": ["Posledná aktualizácia","Last update"],
+"TPV zobrazuje údaje; úpravy sa vykonávajú v EDD alebo Tvorbe GVD.": ["TPV zobrazuje údaje; úpravy sa vykonávajú v EDD alebo Tvorbe GVD.","TPV displays data; make changes in EDD or Timetable creation."],
+"Spätne odhadnuté": ["Spätne odhadnuté","Reconstructed estimate"],
+"Legenda TPV": ["Legenda TPV","TPV legend"],
+"Plná čiara: potvrdený pohyb. Tečkovaná: odhad. Červená: zrušená časť trasy. Odhad nie je údaj snímača ani povolenie na jazdu.": ["Plná čiara: potvrdený pohyb. Tečkovaná: odhad. Červená: zrušená časť trasy. Odhad nie je údaj snímača ani povolenie na jazdu.","Solid: confirmed movement. Dotted: estimate. Red: cancelled route section. An estimate is neither a sensor position nor permission to move."],
+"Zrušený vlak": ["Zrušený vlak","Cancelled train"],
+  "Medzi zvolenými bodmi neexistuje spojenie.": ["Medzi zvolenými bodmi neexistuje spojenie.","There is no connection between the selected points."],
+  "Zvuk je stíšený alebo zablokovaný.": ["Zvuk je stíšený alebo zablokovaný.","Sound is muted or blocked."],
+  "Prehrať zvuk": ["Prehrať zvuk","Play sound"],
+  "Vyskúšať predhlášku": ["Vyskúšať predhlášku","Test approach bell"],
+  "Predhláška je stíšená v nastaveniach.": ["Predhláška je stíšená v nastaveniach.","The approach bell is muted in Settings."],
+  "Skúšobná predhláška sa prehráva.": ["Skúšobná predhláška sa prehráva.","The approach bell test is playing."],
+  "Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť, výstup a povolenie zvuku.": ["Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť, výstup a povolenie zvuku.","Sound could not play. Check volume, output device and browser sound permission."],
+  "Prijatie sa nevytvára z traťového súhlasu. Odhlášku zaznamená potvrdené uvoľnenie TZZ.": ["Prijatie sa nevytvára z traťového súhlasu. Odhlášku zaznamená potvrdené uvoľnenie TZZ.","Directional block consent is not acceptance of an individual train. Confirmed block release records clearance."],
+  "Odhláška zo zabezpečovacieho zariadenia": ["Odhláška zo zabezpečovacieho zariadenia","Clearance from the block equipment"],
+  "Telefonické dorozumievanie (mimoriadny postup)": ["Telefonické dorozumievanie (mimoriadny postup)","Telephone working (exceptional procedure)"],
+  "Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.": ["Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.","Use the block equipment in normal working. Explicitly identify a telephone exchange."],
+  "Uveďte dôvod telefonického dorozumievania.": ["Uveďte dôvod telefonického dorozumievania.","Enter the reason for telephone working."],
+  "Prijatie je čas výslovného prijatia pri telefonickej výmene. Traťový súhlas nie je prijatím konkrétneho vlaku. Pri normálnom TZZ sa prijatie automaticky nevymýšľa.": ["Prijatie je čas výslovného prijatia pri telefonickej výmene. Traťový súhlas nie je prijatím konkrétneho vlaku. Pri normálnom TZZ sa prijatie automaticky nevymýšľa.","Acceptance records an explicit acceptance during a telephone exchange. Directional block consent does not accept an individual train. Normal block working does not invent an acceptance."],
+  "RPB: po vykonanom uvoľnení zariadenia na pulte. AH: po automatickom uvoľnení. Telefonicky: výslovná správa s potvrdením úplného uvoľnenia oddielu. Samotný príchod vlaku nestačí.": ["RPB: po vykonanom uvoľnení zariadenia na pulte. AH: po automatickom uvoľnení. Telefonicky: výslovná správa s potvrdením úplného uvoľnenia oddielu. Samotný príchod vlaku nestačí.","RPB: after the completed block-release action on the panel. AH: after automatic release. Telephone working: an explicit report confirming that the whole train has cleared the section. Arrival alone is insufficient."],
   "Žiadny ďalší dopravný bod": ["Žiadny ďalší dopravný bod", "No remaining cancellation point"],
-  "Mimoriadne vlaky v relácii": ["Mimoriadne vlaky v relácii", "Extra trains for this session"],
-  "Vyberte aktívnu reláciu.": ["Vyberte aktívnu reláciu.", "Select an active session."],
-  "Smer od prvého bodu k druhému": [
-    "Smer od prvého bodu k druhému",
-    "Direction from the first point to the second"
-  ],
-  "Nepárny smer": ["Nepárny smer", "Odd direction"],
-  "Párny smer": ["Párny smer", "Even direction"],
-  "Číslo traťovej koľaje": ["Číslo traťovej koľaje", "Line track number"],
-  "Koľaj v nepárnom smere": ["Koľaj v nepárnom smere", "Track in the odd direction"],
-  "Koľaj v párnom smere": ["Koľaj v párnom smere", "Track in the even direction"],
-  "Údaj sa medzitým zmenil. Zrušte úpravu a otvorte bunku znova.": [
-    "Údaj sa medzitým zmenil. Zrušte úpravu a otvorte bunku znova.",
-    "This value changed while you were editing. Cancel the edit and reopen the cell."
-  ],
-  "Zaviesť telefonické dorozumievanie": [
-    "Zaviesť telefonické dorozumievanie",
-    "Start telephone working"
-  ],
-  "Ukončiť telefonické dorozumievanie": [
-    "Ukončiť telefonické dorozumievanie",
-    "End telephone working"
-  ],
-  "Archivácia": ["Archivácia", "Archive completed trains"],
-  "Zobraziť archivované": ["Zobraziť archivované", "Show archived trains"],
+  "Mimoriadne vlaky v relácii": ["Mimoriadne vlaky v relácii","Extra trains for this session"],
+  "Vyberte aktívnu reláciu.": ["Vyberte aktívnu reláciu.","Select an active session."],
+  "Smer od prvého bodu k druhému": ["Smer od prvého bodu k druhému","Direction from the first point to the second"],
+  "Nepárny smer": ["Nepárny smer","Odd direction"],
+  "Párny smer": ["Párny smer","Even direction"],
+  "Číslo traťovej koľaje": ["Číslo traťovej koľaje","Line track number"],
+  "Koľaj v nepárnom smere": ["Koľaj v nepárnom smere","Track in the odd direction"],
+  "Koľaj v párnom smere": ["Koľaj v párnom smere","Track in the even direction"],
+  "Údaj sa medzitým zmenil. Zrušte úpravu a otvorte bunku znova.": ["Údaj sa medzitým zmenil. Zrušte úpravu a otvorte bunku znova.","This value changed while you were editing. Cancel the edit and reopen the cell."],
+  "Zaviesť telefonické dorozumievanie": ["Zaviesť telefonické dorozumievanie","Start telephone working"],
+  "Ukončiť telefonické dorozumievanie": ["Ukončiť telefonické dorozumievanie","End telephone working"],
+  "Archivácia": ["Archivácia","Archive completed trains"],
+  "Zobraziť archivované": ["Zobraziť archivované","Show archived trains"],
   "Predvídaný prechod": ["Predvídaný prechod", "Expected passage"],
   "Čakajúce hlásenia": ["Čakajúce hlásenia", "Pending reports"],
   "Prijať hlásenie": ["Prijať hlásenie", "Accept report"],
-  "Ponúknuté predvídané odchody": ["Ponúknuté predvídané odchody", "Incoming expected departures"],
-  "Odmietnuté": ["Odmietnuté", "Declined"],
-  "Čaká na potvrdenie": ["Čaká na potvrdenie", "Awaiting response"],
+  "Ponúknuté predvídané odchody": ["Ponúknuté predvídané odchody","Incoming expected departures"],
+  "Odmietnuté": ["Odmietnuté","Declined"],
+  "Čaká na potvrdenie": ["Čaká na potvrdenie","Awaiting response"],
   "Vyhľadať kontakt": ["Vyhľadať kontakt", "Find contact"],
-  "Tento údaj je dostupný iba pri telefonickom dorozumievaní.": [
-    "Tento údaj je dostupný iba pri telefonickom dorozumievaní.",
-    "This entry is only available during telephone working."
-  ]
+  "Tento údaj je dostupný iba pri telefonickom dorozumievaní.": ["Tento údaj je dostupný iba pri telefonickom dorozumievaní.", "This entry is only available during telephone working."],
+  "Núdzovo obnoviť tento traťový oddiel na oboch staniciach? Zruší sa traťový súhlas aj evidencia rozpracovaných prejazdov. Skutočná obsadenosť koľají sa nezmení.": ["Núdzovo obnoviť tento traťový oddiel na oboch staniciach? Zruší sa traťový súhlas aj evidencia rozpracovaných prejazdov. Skutočná obsadenosť koľají sa nezmení.", "Emergency reset this block at both stations? This clears direction consent and pending crossings. Physical track occupancy is retained."],
+  "Dvojité pravé kliknutie: núdzové obnovenie oddielu": ["Dvojité pravé kliknutie: núdzové obnovenie oddielu", "Double right-click: emergency block reset"],
+  "Odhláška je dostupná po zistení príchodu registrovaného vlaku na staničnú koľaj.": ["Odhláška je dostupná po zistení príchodu registrovaného vlaku na staničnú koľaj.", "A clearance report becomes available when the registered train reaches a station track."]
 }
