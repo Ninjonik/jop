@@ -55,7 +55,7 @@ test('origin and terminus do not require fictional endpoint events', () => {
   assert(!canRecord({ ...entry, movement: 'terminus' }, 'departure'));
 });
 test('stopping and passing trains support separate movements and legacy passage', () => {
-  assert(!canRecord(entry, 'departure'));
+  assert(canRecord(entry, 'departure'));
   assert(canRecord({ ...entry, actualArrival: '23:59', status: 'arrived' }, 'departure'));
   assert(canRecord({ ...entry, movement: 'pass' }, 'passage'));
   assert(canRecord({ ...entry, movement: 'pass' }, 'arrival'));
@@ -67,8 +67,23 @@ test('stopping and passing trains support separate movements and legacy passage'
 test('delay handles midnight and actual seconds without changing GVD', () => {
   assert.equal(movementPatch(entry, 'arrival', '00:00:30').delayMinutes, 3);
   assert.equal(movementPatch(entry, 'arrival', '23:57:15').delayMinutes, 0);
-  assert.throws(() => movementPatch(entry, 'departure', '00:03'));
+  assert.equal(movementPatch(entry, 'departure', '00:03').actualDeparture, '00:03');
   assert.equal(entry.actualArrival, '');
+});
+test('departure can be recorded before a missed arrival without inventing an arrival', () => {
+  const departed = { ...entry, ...movementPatch(entry, 'departure', '00:03') };
+  assert.equal(departed.actualArrival, '');
+  assert.equal(departed.status, 'departed');
+  assert.equal(departed.delayMinutes, 2);
+  assert(!canRecord(departed, 'departure'));
+  assert(canRecord(departed, 'arrival'));
+  const backfilled = { ...departed, ...movementPatch(departed, 'arrival', '23:59') };
+  assert.equal(backfilled.actualDeparture, '00:03');
+  assert.equal(backfilled.actualArrival, '23:59');
+  assert.equal(backfilled.status, 'departed');
+  assert.equal(backfilled.delayMinutes, 2);
+  assert(!canRecord(backfilled, 'arrival'));
+  assert(!canRecord({ ...entry, status: 'cancelled' }, 'departure'));
 });
 test('diary entry accepts compact minutes and rejects seconds', () => {
   for (const [input, expected] of [

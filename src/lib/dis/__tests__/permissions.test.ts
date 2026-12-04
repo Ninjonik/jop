@@ -49,18 +49,31 @@ test('server grants admin-only operations to department heads and rejects other 
   await assert.rejects(requireDisProfile(request, ['admin']), { status: 403 });
 });
 
-test('working positions never grant operations to support ranks', async () => {
+test('senior roles can use every working position, operational API and shift assignment', async () => {
   const { canUseWorkingMode, canPublishAnnouncements } = await import('../permissions');
   for (const role of [
-    'other_staff',
+    'driver_instructor',
+    'dispatcher_instructor',
+    'admin',
+    'driver_manager',
+    'dispatcher_manager',
+    'conductor_manager',
+    'workforce_director',
     'vehicle_manager',
     'relations_manager',
     'operations_dispatcher',
   ] as const) {
-    assert.equal(canUseWorkingMode(role, 'admin'), true);
-    assert.equal(canAssignShiftRole({ role } as UserProfile, 'dispatcher'), false);
-    assert.equal(canAssignShiftRole({ role } as UserProfile, 'driver'), false);
+    for (const mode of ['admin', 'dispatcher', 'driver'] as const)
+      assert.equal(canUseWorkingMode(role, mode), true, `${role}: ${mode}`);
+    for (const mode of ['dispatcher', 'driver'] as const) {
+      assert.equal(canAssignShiftRole({ role } as UserProfile, mode), true);
+      assert.equal(hasDisRole(role, [mode]), true);
+    }
+    if (!isDisAdministrator(role)) assert.equal(hasDisRole(role, ['admin']), false);
   }
+  assert.equal(canUseWorkingMode('other_staff', 'dispatcher'), false);
+  assert.equal(canUseWorkingMode('other_staff', 'driver'), false);
+  assert.equal(canAssignShiftRole({ role: 'other_staff' } as UserProfile, 'dispatcher'), false);
   assert.equal(canUseWorkingMode('dispatcher', 'driver'), false);
   assert.equal(canUseWorkingMode('driver', 'dispatcher'), false);
   assert.equal(canPublishAnnouncements('relations_manager'), true);
