@@ -201,7 +201,7 @@ test('inline entry retains a failed draft and safely updates its revision throug
   assert.equal(departure.textContent?.trim(), '');
   assert.equal(
     container.querySelector('button[data-edd-cell="train:arrival:movement"]')?.textContent,
-    'pr',
+    'pr.',
   );
   assert.equal(
     container.querySelector('button[data-edd-cell="train:departure:stationTrack"]')?.textContent,

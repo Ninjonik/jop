@@ -1352,3 +1352,90 @@
 .edd-journal-workspace td.edd-clearance-active button:disabled {
   opacity: 1;
 }
+
+.edd-cell-correction {
+  position: absolute;
+  z-index: 1;
+  top: 1px;
+  inset-inline-start: 2px;
+  color: var(--aero-text-muted);
+  font-size: 9px;
+  line-height: 1;
+}
+.edd-handover-dialog,
+.edd-handover-dialog form,
+.edd-handover-dialog label {
+  display: grid;
+  gap: 8px;
+}
+.edd-handover-dialog textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+.edd-handover-dialog p,
+.edd-handover-rows p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.edd-handover-rows td {
+  padding: 5px 8px;
+  text-align: start;
+  background: var(--aero-ribbon-bg);
+}
+.edd-chat-presets > summary {
+  font-weight: 600;
+  color: var(--aero-text);
+}
+.session-chat-composer .edd-chat-presets .edd-composer {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 8px;
+}
+.edd-chat-presets .edd-composer-fields,
+.edd-chat-presets .edd-composer-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+}
+.edd-chat-presets .edd-composer-fields > label:nth-child(3) {
+  grid-column: 1 / -1;
+}
+.edd-chat-presets .edd-composer-options > label,
+.edd-chat-presets .edd-composer-fields > label {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  font-size: 11px;
+}
+.edd-chat-presets .edd-composer-fields > label:first-child {
+  grid-column: auto;
+}
+.edd-chat-presets .edd-composer-fields > label:has(.edd-message-time) {
+  grid-column: 1 / -1;
+}
+.edd-chat-presets .edd-composer :is(input, select, textarea) {
+  min-width: 0;
+}
+.edd-chat-presets .edd-composer :is(select, input:not([type='checkbox'])) {
+  min-height: 25px;
+  width: 100%;
+}
+.edd-chat-presets .edd-message-preview {
+  min-width: 0;
+  border: 1px solid var(--aero-panel-border);
+  border-inline-start: 3px solid var(--grid-row-selected-border);
+  padding: 6px 8px;
+  background: var(--aero-ribbon-bg);
+}
+.edd-chat-presets .edd-message-preview p {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+.edd-chat-presets .edd-message-preview small,
+.edd-chat-presets .edd-composer-status {
+  color: var(--aero-text-muted);
+}
+.edd-chat-presets .edd-composer-send {
+  justify-self: end;
+}

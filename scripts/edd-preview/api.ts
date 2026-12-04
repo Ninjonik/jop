@@ -13,6 +13,7 @@ import {
   movementPatch,
   stationForms,
   type EddEntry,
+  type EddHandover,
   type EddMessage,
 } from '@/lib/dis/edd';
 import type { BlockMethod } from '@/lib/dis/edd-block';
@@ -26,6 +27,7 @@ import { invalidateDisReads } from '@/lib/dis/read-cache';
 import type { Timetable } from '@/lib/dis/timetable';
 const sessionId = 'edd-preview';
 const rows: EddEntry[] = [];
+const handovers = new Map<string, EddHandover[]>();
 for (const stationId of ['kolarovo', 'vesele'])
   for (const [trainNumber, movement, schedArrival, schedDeparture] of [
     ['5849', stationId === 'kolarovo' ? 'origin' : 'stop', '15:00', '15:01'],
@@ -275,6 +277,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
           },
           suggestedLineTracks: { arrival: '1', departure: '2' },
         })),
+      handovers: handovers.get(stationId) || [],
       messages: messages
         .filter((m) => m.fromStation === stationId || m.toStation === stationId)
         .slice()
@@ -302,6 +305,29 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
       revision: 0,
       eventDates: {},
     });
+  } else if (c.command === 'handover') {
+    const history = handovers.get(stationId) || [];
+    const current = clock();
+    const pending = history.find((item) => !item.to);
+    if (c.action === 'offer' && !pending)
+      history.push({
+        id: crypto.randomUUID(),
+        from: 'Novák',
+        fromId: 'sample-outgoing',
+        date: current.date,
+        time: current.minuteTime,
+        text: c.text,
+      });
+    if (c.action === 'accept' && pending?.id === c.id)
+      Object.assign(pending, {
+        to: 'Kováč',
+        acceptedDate: current.date,
+        acceptedTime: current.minuteTime,
+      });
+    const updated = c.action === 'withdraw' ? history.filter((item) => item.id !== c.id) : history;
+    handovers.set(stationId, updated);
+    invalidateDisReads(['/api/dis/edd']);
+    return { handovers: updated } as T;
   } else if (c.command === 'record' || c.command === 'edit') {
     const r = rows.find((r) => r.$id === c.id && r.stationId === stationId)!;
     if (r.revision !== c.expectedRevision)
@@ -456,6 +482,9 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
       ...(c.kind === 'accept' && original
         ? {
             time: original.time,
+            passage: original.passage,
+            lineTrack: original.lineTrack,
+            receivingStation: forms.stationName,
             stationName: original.stationName,
             stationLocative: original.stationLocative,
             stationGenitive: original.stationGenitive,

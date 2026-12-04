@@ -15,6 +15,7 @@ import {
   receiveDiaryMessage,
   sendDiaryMessage,
 } from '@/lib/server/dis/edd-diary';
+import { editHandover, listHandovers } from '@/lib/server/dis/edd-handover';
 import { disResponse } from '@/lib/server/dis/http';
 import { z } from 'zod';
 export async function GET(request: Request) {
@@ -22,11 +23,12 @@ export async function GET(request: Request) {
     const profile = await requireDisProfile(request, dispatchers);
     const scope = scopeSchema.parse(Object.fromEntries(new URL(request.url).searchParams));
     await requireStationClaim(scope.sessionId, scope.stationId, profile);
-    const [records, messages, contacts, claims] = await Promise.all([
+    const [records, messages, contacts, claims, handovers] = await Promise.all([
       listEdd(scope),
       listDiaryMessages(scope.sessionId, scope.stationId),
       diaryContacts(scope.sessionId, scope.stationId),
       listStationClaims(scope.sessionId),
+      listHandovers(scope.sessionId, scope.stationId),
     ]);
     const owner = claims.find((claim) => claim.stationId === scope.stationId);
     return {
@@ -38,6 +40,7 @@ export async function GET(request: Request) {
       ),
       messages,
       contacts,
+      handovers,
       operator: owner?.userName || null,
       canWrite: owner?.userId === profile.userId,
     };
@@ -48,8 +51,14 @@ export async function POST(request: Request) {
     const profile = await requireDisProfile(request, dispatchers);
     const body = await request.json();
     const { command } = z
-      .object({ command: z.enum(['create', 'import', 'record', 'edit', 'send', 'receive']) })
+      .object({
+        command: z.enum(['create', 'import', 'record', 'edit', 'send', 'receive', 'handover']),
+      })
       .parse(body);
+    if (command === 'handover') {
+      const scope = scopeSchema.parse(body);
+      return editHandover(scope.sessionId, scope.stationId, body, profile);
+    }
     if (command === 'create') return createEdd(body, profile);
     if (command === 'import') return importTimetable(body, profile);
     if (command === 'edit') return editDiary(body, profile);

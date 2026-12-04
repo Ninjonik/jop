@@ -1,6 +1,6 @@
 'use client';
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
-import { eddClock, type EddEntry } from '@/lib/dis/edd';
+import { eddClock, type EddEntry, type EddHandover } from '@/lib/dis/edd';
 import {
   canEditJournalColumn,
   isJournalEntry,
@@ -44,7 +44,9 @@ function cellValue(r: EddEntry, side: JournalSide, field: Field) {
     return (side === 'arrival' ? r.actualArrival : r.actualDeparture)?.slice(0, 5) || '';
   if (r.journal?.[side]?.[field]) return r.journal[side]![field]!.value;
   if (field === 'lineTrack') return r.suggestedLineTracks?.[side] || '';
-  return field === 'stationTrack' ? r.track : '';
+  if (field !== 'stationTrack') return '';
+  const otherSide = side === 'arrival' ? 'departure' : 'arrival';
+  return r.journal?.[otherSide]?.stationTrack ? '' : r.track;
 }
 const isTrack = (field: Field) => field === 'lineTrack' || field === 'stationTrack';
 export function EddJournalGrid({
@@ -57,6 +59,7 @@ export function EddJournalGrid({
   writable,
   onCommand,
   messages = [],
+  handovers = [],
   stationId = '',
   onOpen,
   onCopy,
@@ -71,6 +74,7 @@ export function EddJournalGrid({
   busy: boolean;
   writable: boolean;
   onCommand: (payload: object, reportError?: (message: string) => void) => Promise<boolean>;
+  handovers?: EddHandover[];
   messages?: import('@/lib/dis/edd').EddMessage[];
   stationId?: string;
   onOpen: (record: EddEntry) => void;
@@ -264,8 +268,6 @@ export function EddJournalGrid({
             d.side === 'arrival' ? d.record.schedArrival : d.record.schedDeparture,
             d.date,
           );
-      if (d.original && d.original !== parsed.time && !d.reason.trim())
-        throw new Error('Uveďte dôvod opravy.');
       const telephoneWorking = isTelephoneJournalColumn(d.field);
       const neighbour = telephoneNeighbour(d.record, d.side);
       if (telephoneWorking && !neighbour) {
@@ -280,6 +282,7 @@ export function EddJournalGrid({
         const offer = {
           command: 'send',
           kind: 'expected',
+          passage: d.record.movement === 'pass' && !d.record.actualArrival,
           toStation,
           trainNumber: d.record.trainNumber,
           time: parsed.time,
@@ -597,6 +600,25 @@ export function EddJournalGrid({
               <th title={t('Opravený záznam')}>{'Z'}</th>
             </tr>
           </thead>
+          {view === 'journal' && handovers.some((handover) => handover.to) && (
+            <tbody className="edd-handover-rows">
+              {handovers
+                .filter((handover) => handover.to)
+                .map((handover) => (
+                  <tr key={handover.id}>
+                    <td colSpan={99}>
+                      <details>
+                        <summary>
+                          {handover.date} · {handover.time} · {t('Odovzdal')} {handover.from} ·{' '}
+                          {t('Prevzal')} {handover.to} · {handover.acceptedTime}
+                        </summary>
+                        <p>{handover.text}</p>
+                      </details>
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          )}
           {shown.map((record) => {
             const rows = journalRows(record);
             const cancelled = record.status === 'cancelled' || isCancelled(record);
@@ -630,6 +652,9 @@ export function EddJournalGrid({
                       draft.side === side &&
                       draft.field === field;
                     const value = cellValue(record, side, field);
+                    const correction = record.history.findLast(
+                      (event) => event.cell?.side === side && event.cell.field === field,
+                    );
                     const neighbour = record.neighbourStations?.[side];
                     const expectedSource = record.journal?.[
                       side
@@ -690,6 +715,23 @@ export function EddJournalGrid({
                               : ''
                         }
                       >
+                        {correction?.cell && (
+                          <span
+                            className="edd-cell-correction"
+                            title={
+                              correction.cell.previous +
+                              ' → ' +
+                              value +
+                              ' · ' +
+                              correction.operator +
+                              ' · ' +
+                              eddClock(correction.operatingTime)
+                            }
+                            aria-label={t('Opravené')}
+                          >
+                            Z
+                          </span>
+                        )}
                         {offer && (
                           <span
                             className={'edd-offer-mark ' + offerStatus}
@@ -749,7 +791,12 @@ export function EddJournalGrid({
                               !writable ||
                               cancelled ||
                               locked ||
-                              (field !== 'movement' && !canEditJournalColumn(side, field, true))
+                              (field !== 'movement' &&
+                                !canEditJournalColumn(
+                                  side,
+                                  field,
+                                  !!telephoneNeighbour(record, side),
+                                ))
                             }
                             title={
                               locked
@@ -769,15 +816,13 @@ export function EddJournalGrid({
                                       ? t('Odhláška zo zabezpečovacieho zariadenia')
                                       : field === 'movement'
                                         ? t('Plán') + ': ' + eddClock(plan)
-                                        : t(
-                                            'Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie.',
-                                          )
+                                        : undefined
                             }
                             onClick={() => begin(record, side, field)}
                             onKeyDown={(e) => keyDown(e, record, side, field)}
                           >
                             {passage
-                              ? 'pr'
+                              ? 'pr.'
                               : value ||
                                 (field === 'movement' && waiting
                                   ? '~' + formatMinute(forecast!.departure).slice(0, 5)
@@ -987,6 +1032,8 @@ export function EddJournalGrid({
                   '',
                   'Riadenie dopravy',
                   'Predĺžený pobyt',
+                  'Mimoriadne zastavenie',
+                  'Zmena súpravy / postrk',
                   'Porucha vozidla',
                   'Porucha infraštruktúry',
                   'Personál / cestujúci',
