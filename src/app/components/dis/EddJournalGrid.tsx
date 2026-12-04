@@ -159,18 +159,13 @@ export function EddJournalGrid({
   const incoming = messages
     .filter((m) => m.kind === 'expected' && m.toStation === stationId && !responses.has(m.id))
     .reverse();
-  const [dismissedOffers, setDismissedOffers] = useState<Set<string>>(() => new Set());
-  const offer = incoming[0];
-  const offerId = offer?.id;
+  const [selectedOfferId, setSelectedOfferId] = useState('');
+  const offer = incoming.find((message) => message.id === selectedOfferId) || incoming[0];
+  const firstOfferId = incoming[0]?.id;
   useEffect(() => {
-    if (active && writable && offerId) playDepartureOfferSound(offerId);
-  }, [active, writable, offerId]);
-  const showOffers =
-    active &&
-    writable &&
-    !notes &&
-    !menu &&
-    incoming.some((message) => !dismissedOffers.has(message.id));
+    if (active && writable && firstOfferId) playDepartureOfferSound(firstOfferId);
+  }, [active, writable, firstOfferId]);
+  const showOffers = active && writable && !notes && !menu && !!offer;
   function telephoneNeighbour(record: EddEntry, side: JournalSide, field: Field = 'clearanceAt') {
     const neighbour = record.neighbourStations?.[side];
     if (!neighbour) return undefined;
@@ -185,9 +180,9 @@ export function EddJournalGrid({
       ? neighbour
       : undefined;
   }
-  function answerOffer(message: (typeof messages)[number], accept: boolean) {
+  async function answerOffer(message: (typeof messages)[number], accept: boolean) {
     setError('');
-    void onCommand(
+    const saved = await onCommand(
       {
         command: 'send',
         requestId: crypto.randomUUID(),
@@ -199,6 +194,7 @@ export function EddJournalGrid({
       },
       (error) => setError(t(error)),
     );
+    if (saved) setSelectedOfferId(incoming[incoming.indexOf(message) + 1]?.id || '');
   }
   const shown = records.filter((r) =>
     view === 'journal' ? isJournalEntry(r) && !archived.has(r.$id) : !isJournalEntry(r),
@@ -458,62 +454,61 @@ export function EddJournalGrid({
               </button>
             </div>
           ))}
-      {!showOffers && active && writable && incoming.length > 0 && (
-        <div className="edd-toolbar edd-offer-reopen">
-          <button type="button" className="aero-btn" onClick={() => setDismissedOffers(new Set())}>
-            {t('Ponúknuté predvídané odchody')} ({incoming.length})
-          </button>
-        </div>
-      )}
       {showOffers && offer && (
-        <GvdDialog
-          compact
-          title={t('Ponúknuté predvídané odchody')}
-          onClose={() => setDismissedOffers(new Set(incoming.map((message) => message.id)))}
-        >
+        <GvdDialog compact title={t('Ponúknuté predvídané odchody')}>
           <div className="edd-offer-dialog">
-            <div className="edd-offer-heading">
-              <strong>
-                {t('Vlak')} {offer.trainNumber}
-              </strong>
-              <span>
-                {getStationDisplayName(offer.fromStation)} → {getStationDisplayName(stationId)}
-              </span>
+            <div className="edd-offer-list">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('Číslo vlaku')}</th>
+                    <th scope="col">{t('Predv. odchod')}</th>
+                    <th scope="col">{t('Plánovaný odchod')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {incoming.map((message) => {
+                    const planned = timetables
+                      .find((train) => train.trainNumber === message.trainNumber)
+                      ?.stops.find((stop) =>
+                        [message.fromStation, getStationDisplayName(message.fromStation)].some(
+                          (name) => stationKey(stop.station) === stationKey(name),
+                        ),
+                      )?.departure;
+                    return (
+                      <tr
+                        key={message.id}
+                        className={message.id === offer.id ? 'edd-offer-selected' : undefined}
+                        onClick={() => setSelectedOfferId(message.id)}
+                      >
+                        <td>
+                          <button
+                            type="button"
+                            aria-pressed={message.id === offer.id}
+                            onClick={() => setSelectedOfferId(message.id)}
+                            title={getStationDisplayName(message.fromStation)}
+                          >
+                            {message.trainNumber}
+                          </button>
+                        </td>
+                        <td title={message.passage ? t('Predvídaný prechod') : undefined}>
+                          {eddClock(message.time)}
+                        </td>
+                        <td>{eddClock(planned)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-            <dl className="edd-offer-times">
-              <div>
-                <dt>{t(offer.passage ? 'Predvídaný prechod' : 'Predv. odchod')}</dt>
-                <dd>{eddClock(offer.time)}</dd>
-              </div>
-              <div>
-                <dt>{t('Plán')}</dt>
-                <dd>
-                  {eddClock(
-                    timetables
-                      .find((train) => train.trainNumber === offer.trainNumber)
-                      ?.stops.find(
-                        (stop) =>
-                          stationKey(stop.station) ===
-                            stationKey(getStationDisplayName(offer.fromStation)) ||
-                          stationKey(stop.station) === stationKey(offer.fromStation),
-                      )?.departure,
-                  )}
-                </dd>
-              </div>
-            </dl>
             {offer.text && <p>{offer.text}</p>}
             {error && <p role="alert">{error}</p>}
             <div className="edd-offer-actions">
-              {incoming.length > 1 && (
-                <span>
-                  {t('Čakajúce hlásenia')} ({incoming.length})
-                </span>
-              )}
               <button
                 type="button"
-                className="aero-btn"
+                className="aero-btn edd-offer-refuse"
                 disabled={busy}
-                onClick={() => answerOffer(offer, false)}
+                onClick={() => void answerOffer(offer, false)}
               >
                 {t('Odmietnuť')}
               </button>
@@ -521,9 +516,9 @@ export function EddJournalGrid({
                 type="button"
                 className="aero-btn edd-offer-confirm"
                 disabled={busy}
-                onClick={() => answerOffer(offer, true)}
+                onClick={() => void answerOffer(offer, true)}
               >
-                {t('Potvrdiť')}
+                {t('Prijať hlásenie')}
               </button>
             </div>
           </div>

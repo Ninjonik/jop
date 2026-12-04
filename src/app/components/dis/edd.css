@@ -1455,48 +1455,69 @@
 
 .edd-offer-dialog {
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
-.edd-offer-heading {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-.edd-offer-heading strong {
-  font-size: 15px;
-}
-.edd-offer-heading span,
-.edd-offer-times dt,
-.edd-offer-actions span {
-  color: var(--aero-text-muted);
-}
-.edd-offer-times {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin: 0;
-}
-.edd-offer-times > div {
-  background: var(--aero-ribbon-bg);
+.edd-offer-list {
   border: 1px solid var(--aero-panel-border);
-  padding: 6px 8px;
+  max-height: min(320px, 42vh);
+  overflow: auto;
 }
-.edd-offer-times dd {
-  margin: 2px 0 0;
-  font-size: 16px;
+.edd-offer-list table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
   font-variant-numeric: tabular-nums;
+}
+.edd-offer-list th,
+.edd-offer-list td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--aero-panel-border);
+}
+.edd-offer-list th {
+  position: sticky;
+  top: 0;
+  background: var(--aero-ribbon-bg);
+  font-weight: 500;
+}
+.edd-offer-list td:first-child {
+  padding: 0;
+}
+.edd-offer-list td button {
+  text-align: left;
+  width: 100%;
+  padding: 6px 10px;
+  color: inherit;
+  font-weight: 600;
+}
+.edd-offer-list tr:last-child td {
+  border-bottom: 0;
+}
+.edd-offer-list tbody tr {
+  cursor: pointer;
+}
+.edd-offer-list tbody tr:hover {
+  background: var(--aero-ribbon-bg);
+}
+.edd-offer-list tbody .edd-offer-selected {
+  background: var(--grid-row-selected-bottom);
+  color: var(--grid-row-selected-text);
 }
 .edd-offer-actions {
   display: flex;
-  align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  flex-wrap: wrap;
 }
-.edd-offer-actions span {
-  margin-inline-end: auto;
+.edd-offer-actions button {
+  min-width: 76px;
 }
 .edd-offer-confirm {
   font-weight: 600;
+}
+.gvd-dialog:has(.edd-offer-dialog) .dialog-feedback-status {
+  display: none;
+}
+
+.gvd-tool-dialog:has(.edd-offer-dialog) {
+  width: min(475px, 94vw);
 }

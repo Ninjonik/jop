@@ -372,21 +372,43 @@ test('inline entry retains a failed draft and safely updates its revision throug
 
   props.active = true;
   props.stationId = 'kolarovo';
-  props.messages = [offer];
+  const second = { ...offer, id: 'offer-2', trainNumber: '3150' };
+  const third = { ...offer, id: 'offer-3', trainNumber: '5849' };
+  props.messages = [third, second, offer];
   await render();
-  assert.match(container.querySelector('[role="dialog"]')?.textContent || '', /6206/);
+  const dialog = () => container.querySelector('[role="dialog"]');
+  const selectedNumber = () =>
+    dialog()?.querySelector('button[aria-pressed="true"]')?.textContent?.trim();
+  assert.equal(dialog()?.querySelectorAll('tbody tr').length, 3);
+  assert.equal(selectedNumber(), offer.trainNumber);
   await act(async () =>
     win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
   );
-  assert.equal(container.querySelector('[role="dialog"]'), null);
-  const reopen = container.querySelector(
-    '.edd-offer-reopen button',
-  ) as unknown as HTMLButtonElement;
-  await act(async () => reopen.click());
-  const confirm = container.querySelector('.edd-offer-confirm') as unknown as HTMLButtonElement;
-  await act(async () => confirm.click());
-  assert.equal(commands.at(-1)?.replyToId, offer.id);
-  assert.equal(commands.at(-1)?.kind, 'accept');
+  assert.ok(dialog(), 'The queue remains open until all offers are answered');
+  const answer = async (choice: string, message: EddMessage, kind: 'accept' | 'wait') => {
+    const button = dialog()?.querySelector(choice) as unknown as HTMLButtonElement;
+    await act(async () => button.click());
+    assert.equal(commands.at(-1)?.replyToId, message.id);
+    assert.equal(commands.at(-1)?.kind, kind);
+    props.messages = [
+      {
+        ...message,
+        id: 'reply-' + message.id,
+        kind,
+        expectedDepartureReply: true,
+        replyToId: message.id,
+      },
+      ...props.messages,
+    ];
+    await render();
+  };
+  await answer('.edd-offer-confirm', offer, 'accept');
+  assert.equal(dialog()?.querySelectorAll('tbody tr').length, 2);
+  assert.equal(selectedNumber(), second.trainNumber);
+  await answer('.edd-offer-refuse', second, 'wait');
+  assert.equal(selectedNumber(), third.trainNumber);
+  await answer('.edd-offer-confirm', third, 'accept');
+  assert.equal(dialog(), null);
 });
 
 test('telephone scope stays pending until confirmed and only affects the selected track and direction', () => {

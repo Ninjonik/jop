@@ -12,7 +12,7 @@ export function GvdDialog({
   compact = false,
 }: {
   title: string;
-  onClose: () => void;
+  onClose?: () => void;
   children: ReactNode;
   compact?: boolean;
 }) {
@@ -30,7 +30,7 @@ export function GvdDialog({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        close.current();
+        close.current?.();
       }
       if (event.key !== 'Tab') return;
       const controls = Array.from(
@@ -65,9 +65,11 @@ export function GvdDialog({
       >
         <header>
           <strong>{title}</strong>
-          <button className="aero-btn" onClick={onClose}>
-            {t('Zavrieť')}
-          </button>
+          {onClose && (
+            <button className="aero-btn" onClick={onClose}>
+              {t('Zavrieť')}
+            </button>
+          )}
         </header>
         <DispatcherFeedbackProvider>
           {children}
