@@ -33,8 +33,8 @@ export async function ensurePersonnelCallsigns() {
   }
   return profiles;
 }
-export async function allocatePersonnelCallsign(userId: string) {
+export async function allocatePersonnelCallsign(userId: string, legacyProfilesSeeded = false) {
   // Seed all legacy profiles first so a new member cannot steal an existing code.
-  await ensurePersonnelCallsigns();
+  if (!legacyProfilesSeeded) await ensurePersonnelCallsigns();
   return `ZSSK-${await allocateNumber(userId)}`;
 }
