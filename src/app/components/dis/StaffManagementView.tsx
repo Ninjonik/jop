@@ -28,8 +28,13 @@ export function StaffManagementView() {
     const generation = ++profileGeneration.current;
     try {
       setError(null);
-      const res = await disFetch<{ profiles: UserProfile[] }>('/api/dis/staff');
-      if (generation === profileGeneration.current) setEmployees(res.profiles);
+      const res = await disFetch<{ profiles: UserProfile[]; syncWarning?: string }>(
+        '/api/dis/staff',
+      );
+      if (generation === profileGeneration.current) {
+        setEmployees(res.profiles);
+        if (res.syncWarning) setError(t(res.syncWarning));
+      }
     } catch (err: unknown) {
       if (generation !== profileGeneration.current) return;
       setError(

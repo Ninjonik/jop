@@ -46,7 +46,7 @@ test('roster pagination includes secondary roles and chooses the highest authori
   assert.equal(profiles.find((profile) => profile.robloxUserId === '57')?.role, 'dispatcher');
 });
 
-test('personnel import is rerunnable and preserves existing assessments without updates', async (context) => {
+test('personnel import refreshes roles, is rerunnable and preserves existing assessments', async (context) => {
   roster(context);
   const previous = process.env.APPWRITE_API_KEY;
   process.env.APPWRITE_API_KEY = 'synthetic-test-key';
@@ -84,22 +84,37 @@ test('personnel import is rerunnable and preserves existing assessments without 
       return profile;
     },
   );
-  context.mock.method(Databases.prototype, 'updateDocument', async () => {
-    throw new Error('Existing profiles must not be updated');
-  });
+  context.mock.method(
+    Databases.prototype,
+    'updateDocument',
+    async (_database: string, _collection: string, id: string, fields: Record<string, unknown>) => {
+      stored.set(id, { ...stored.get(id), ...fields });
+      return stored.get(id);
+    },
+  );
   const preview = await importRobloxPersonnel('34', false);
   assert.equal(preview.missing, 1);
   assert.equal(writes.mock.callCount(), 0);
   assert.equal((await importRobloxPersonnel('34', true)).created, 1);
   assert.equal((await importRobloxPersonnel('34', true)).created, 0);
-  assert.deepEqual(stored.get('rbx_56'), {
-    $id: 'rbx_56',
-    userId: 'rbx_56',
-    callsign: 'ZSSK-056',
-    strikes: 4,
-    trainingStage: 'exam',
-    notes: 'Preserve',
-  });
+  const repaired = stored.get('rbx_56')!;
+  assert.ok(repaired.robloxRoleName);
+  assert.deepEqual(
+    Object.fromEntries(
+      ['$id', 'userId', 'callsign', 'strikes', 'trainingStage', 'notes'].map((key) => [
+        key,
+        repaired[key],
+      ]),
+    ),
+    {
+      $id: 'rbx_56',
+      userId: 'rbx_56',
+      callsign: 'ZSSK-056',
+      strikes: 4,
+      trainingStage: 'exam',
+      notes: 'Preserve',
+    },
+  );
 });
 
 test('an unavailable roster aborts before writing any profile', async (context) => {

@@ -1304,8 +1304,11 @@
 }
 .edd-offer-mark.accepted,
 .edd-offer-mark.refused {
-  width: 10px;
-  height: 3px;
+  top: 50%;
+  right: 3px;
+  width: 3px;
+  height: 16px;
+  transform: translateY(-50%);
 }
 .edd-offer-mark.accepted {
   background: #35a65b;
