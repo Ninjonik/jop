@@ -1,11 +1,12 @@
-import { AppwriteException } from 'node-appwrite';
+import type { UserProfile } from '@/lib/dis/appwrite-client';
+import { AppwriteException, type Models } from 'node-appwrite';
 import { readRobloxGroupPersonnel } from '../roblox/group-personnel';
 import { databaseId, disDatabase, listDocuments } from './appwrite';
 import { allocatePersonnelCallsign, ensurePersonnelCallsigns } from './callsigns';
 
 export async function importRobloxPersonnel(groupId: string, apply: boolean) {
   const roster = await readRobloxGroupPersonnel(groupId);
-  const existing = await listDocuments('profiles');
+  const existing = await listDocuments<Models.Document & UserProfile>('profiles');
   const existingIds = new Set(existing.map((profile) => profile.$id));
   const existingById = new Map(existing.map((profile) => [profile.$id, profile]));
   let updated = 0;
@@ -25,7 +26,11 @@ export async function importRobloxPersonnel(groupId: string, apply: boolean) {
           robloxRoleName: profile.robloxRoleName,
           robloxRank: profile.robloxRank,
         };
-        if (Object.entries(fields).some(([key, value]) => current[key] !== value)) {
+        if (
+          Object.entries(fields).some(
+            ([key, value]) => current[key as keyof typeof fields] !== value,
+          )
+        ) {
           await db.updateDocument(databaseId, 'profiles', current.$id, fields);
           updated++;
         }
