@@ -2,7 +2,7 @@
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 import type { ChatMessage } from '@/lib/dis/chat';
 import { chatSystemText } from '@/lib/dis/chat-system';
-import { formatEddMessage, messageLabels, type EddReply } from '@/lib/dis/edd';
+import { formatEddMessage, type EddReply } from '@/lib/dis/edd';
 import { useLocale, useLocaleTag, useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
 import { useTrainWorkspace } from './TrainWorkspace';
@@ -81,14 +81,19 @@ export function ChatMessageView({
               data-role={message.senderRole || message.sender.kind}
             >
               <span className="chat-role-dot" aria-hidden="true" />
-              {t(message.senderRole || message.sender.kind)} ·{' '}
+              {t(
+                message.senderRole ||
+                  (message.sender.kind === 'station' ? 'Stanica' : 'Rušňovodič'),
+              )}{' '}
+              ·{' '}
               {message.sender.kind === 'station'
                 ? getStationDisplayName(message.sender.id)
                 : message.sender.name}
             </strong>
-            {(message.sender.kind === 'station' || message.sender.name !== message.senderName) && (
-              <span> ({message.senderName})</span>
-            )}
+            {message.senderName &&
+              (message.sender.kind === 'station' || message.sender.name !== message.senderName) && (
+                <span> ({message.senderName})</span>
+              )}
             {message.senderRobloxUsername && (
               <small className="chat-roblox-name">
                 {t('Roblox: {0}', message.senderRobloxUsername)}
@@ -97,7 +102,6 @@ export function ChatMessageView({
           </>
         )}
       </header>
-      {edd && <div className="comms-message-kind">{t(messageLabels[edd.kind])}</div>}
       <div className="comms-message-body">
         {message.announcement && (
           <strong>
@@ -132,12 +136,12 @@ export function ChatMessageView({
               <small>{formatEddMessage(edd, locale, true)}</small>
             </details>
           )}
-          {actionsVisible &&
+          {(actionsVisible || edd.telephoneScope) &&
             stationId === edd.toStation &&
             !edd.acknowledgedAt &&
             onAcknowledge && (
               <button className="aero-btn" onClick={() => onAcknowledge(edd.id)}>
-                {t('Potvrdiť príjem')}
+                {t(edd.telephoneScope ? 'Potvrdiť účinnosť' : 'Potvrdiť príjem')}
               </button>
             )}
           {stationId === edd.toStation && edd.kind === 'offer' && !offerAnswered && onEddReply && (

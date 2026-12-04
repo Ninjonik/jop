@@ -1,24 +1,27 @@
 'use client';
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
-import { eddClock, type EddEntry } from '@/lib/dis/edd';
+import { eddClock, formatEddMessage, type EddEntry, type EddHandover } from '@/lib/dis/edd';
 import {
   canEditJournalColumn,
+  confirmedTelephoneMode,
   isJournalEntry,
   isTelephoneJournalColumn,
   journalClearanceActive,
   journalDeviation,
   journalRows,
   parseJournalTime,
+  telephoneProcedureApplies,
   type JournalColumn,
   type JournalSide,
 } from '@/lib/dis/edd-journal';
 import { clockMinutes, formatMinute, stationKey, type Timetable } from '@/lib/dis/timetable';
 import { trainProgress, type TrainStopProgress } from '@/lib/dis/train-progress';
-import { useTranslation } from '@/lib/i18n/client';
+import { useLocale, useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { EddHelp } from './EddHelp';
 import { GvdDialog } from './GvdDialog';
+import { playDepartureOfferSound } from './message-sounds';
 
 type Field = JournalColumn | 'movement';
 type Draft = {
@@ -44,10 +47,13 @@ function cellValue(r: EddEntry, side: JournalSide, field: Field) {
     return (side === 'arrival' ? r.actualArrival : r.actualDeparture)?.slice(0, 5) || '';
   if (r.journal?.[side]?.[field]) return r.journal[side]![field]!.value;
   if (field === 'lineTrack') return r.suggestedLineTracks?.[side] || '';
-  return field === 'stationTrack' ? r.track : '';
+  if (field !== 'stationTrack') return '';
+  const otherSide = side === 'arrival' ? 'departure' : 'arrival';
+  return r.journal?.[otherSide]?.stationTrack ? '' : r.track;
 }
 const isTrack = (field: Field) => field === 'lineTrack' || field === 'stationTrack';
 export function EddJournalGrid({
+  active = true,
   records,
   timetables,
   controlledStations,
@@ -57,12 +63,14 @@ export function EddJournalGrid({
   writable,
   onCommand,
   messages = [],
+  handovers = [],
   stationId = '',
   onOpen,
   onCopy,
   onDetails,
   isCancelled,
 }: {
+  active?: boolean;
   records: EddEntry[];
   timetables: Timetable[];
   controlledStations: string[];
@@ -71,6 +79,7 @@ export function EddJournalGrid({
   busy: boolean;
   writable: boolean;
   onCommand: (payload: object, reportError?: (message: string) => void) => Promise<boolean>;
+  handovers?: EddHandover[];
   messages?: import('@/lib/dis/edd').EddMessage[];
   stationId?: string;
   onOpen: (record: EddEntry) => void;
@@ -79,6 +88,7 @@ export function EddJournalGrid({
   isCancelled: (record: EddEntry) => boolean;
 }) {
   const t = useTranslation();
+  const locale = useLocale();
   const [view, setView] = useState<'journal' | 'plan'>('journal');
   const [drafts, setDrafts] = useState<Partial<Record<'journal' | 'plan', Draft>>>({});
   const draft = drafts[view] || null;
@@ -130,6 +140,7 @@ export function EddJournalGrid({
     };
   }, [draft, notes, busy, setDraft]);
   const submitting = useRef(false);
+  const expectedRequest = useRef<{ signature: string; id: string } | null>(null);
   const trains = useMemo(
     () => new Map(timetables.map((train) => [train.$id, train])),
     [timetables],
@@ -148,19 +159,30 @@ export function EddJournalGrid({
   const incoming = messages
     .filter((m) => m.kind === 'expected' && m.toStation === stationId && !responses.has(m.id))
     .reverse();
-  function telephoneNeighbour(record: EddEntry, side: JournalSide) {
+  const [selectedOfferId, setSelectedOfferId] = useState('');
+  const offer = incoming.find((message) => message.id === selectedOfferId) || incoming[0];
+  const firstOfferId = incoming[0]?.id;
+  useEffect(() => {
+    if (active && writable && firstOfferId) playDepartureOfferSound(firstOfferId);
+  }, [active, writable, firstOfferId]);
+  const showOffers = active && writable && !notes && !menu && !!offer;
+  function telephoneNeighbour(record: EddEntry, side: JournalSide, field: Field = 'clearanceAt') {
     const neighbour = record.neighbourStations?.[side];
-    const mode = messages.find(
-      (m) =>
-        (m.kind === 'telephone-start' || m.kind === 'telephone-end') &&
-        [m.fromStation, m.toStation].includes(stationId) &&
-        !!neighbour &&
-        [m.fromStation, m.toStation].includes(neighbour),
-    );
-    return mode?.kind === 'telephone-start' ? neighbour : undefined;
+    if (!neighbour) return undefined;
+    if (record.blockWorking?.[side] === 'telephone') return neighbour;
+    const track = record.journal?.[side]?.lineTrack?.value || record.suggestedLineTracks?.[side];
+    const mode = confirmedTelephoneMode(messages, stationId, neighbour, track);
+    return telephoneProcedureApplies(
+      mode,
+      field === 'acceptedAt' ? 'acceptedAt' : 'clearanceAt',
+      side === 'departure' ? stationId : neighbour,
+    )
+      ? neighbour
+      : undefined;
   }
-  function answerOffer(message: (typeof messages)[number], accept: boolean) {
-    void onCommand(
+  async function answerOffer(message: (typeof messages)[number], accept: boolean) {
+    setError('');
+    const saved = await onCommand(
       {
         command: 'send',
         requestId: crypto.randomUUID(),
@@ -172,6 +194,7 @@ export function EddJournalGrid({
       },
       (error) => setError(t(error)),
     );
+    if (saved) setSelectedOfferId(incoming[incoming.indexOf(message) + 1]?.id || '');
   }
   const shown = records.filter((r) =>
     view === 'journal' ? isJournalEntry(r) && !archived.has(r.$id) : !isJournalEntry(r),
@@ -202,7 +225,7 @@ export function EddJournalGrid({
   function begin(record: EddEntry, side: JournalSide, field: Field, initial?: string) {
     if (
       field !== 'movement' &&
-      !canEditJournalColumn(side, field, !!telephoneNeighbour(record, side))
+      !canEditJournalColumn(side, field, !!telephoneNeighbour(record, side, field))
     )
       return;
     if (busy || !writable || isCancelled(record) || record.status === 'cancelled') return;
@@ -263,16 +286,33 @@ export function EddJournalGrid({
             d.side === 'arrival' ? d.record.schedArrival : d.record.schedDeparture,
             d.date,
           );
-      if (d.original && d.original !== parsed.time && !d.reason.trim())
-        throw new Error('Uveďte dôvod opravy.');
       const telephoneWorking = isTelephoneJournalColumn(d.field);
-      const neighbour = telephoneNeighbour(d.record, d.side);
+      const neighbour = telephoneNeighbour(d.record, d.side, d.field);
       if (telephoneWorking && !neighbour) {
         setError(t('Tento údaj je dostupný iba pri telefonickom dorozumievaní.'));
         return;
       }
       let payload: object;
-      if (d.field === 'movement') {
+      if (d.field === 'expectedDeparture' && d.side === 'departure') {
+        const toStation = (latest || d.record).neighbourStations?.departure;
+        if (!toStation)
+          throw new Error('Pre tento vlak sa nepodarilo určiť nasledujúcu riadenú dopravňu.');
+        const offer = {
+          command: 'send',
+          kind: 'expected',
+          eddOnly: true,
+          passage: d.record.movement === 'pass' && !d.record.actualArrival,
+          toStation,
+          trainNumber: d.record.trainNumber,
+          time: parsed.time,
+          date: parsed.date,
+          text: d.reason.trim(),
+        };
+        const signature = JSON.stringify([stationId, d.record.$id, offer]);
+        if (expectedRequest.current?.signature !== signature)
+          expectedRequest.current = { signature, id: crypto.randomUUID() };
+        payload = { ...offer, requestId: expectedRequest.current.id };
+      } else if (d.field === 'movement') {
         const event =
           d.side === 'departure' && d.record.movement === 'pass' && !d.record.actualArrival
             ? 'passage'
@@ -288,6 +328,8 @@ export function EddJournalGrid({
           action: 'journal',
           telephoneWorking,
           telephoneNeighbour: neighbour,
+          lineTrackContext:
+            latest?.journal?.[d.side]?.lineTrack?.value || d.record.suggestedLineTracks?.[d.side],
           date: parsed.date,
           journalEdit: { side: d.side, column: d.field, value: parsed.time },
         };
@@ -306,6 +348,7 @@ export function EddJournalGrid({
           },
         )
       ) {
+        expectedRequest.current = null;
         setDraft(null);
         setView('journal');
         moveFocus(key, offset);
@@ -387,53 +430,99 @@ export function EddJournalGrid({
           </button>
         )}
       </div>
-      {incoming.length > 0 && (
-        <section aria-label={t('Ponúknuté predvídané odchody')} className="edd-toolbar">
-          <strong>{t('Ponúknuté predvídané odchody')}</strong>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('Číslo vlaku')}</th>
-                <th>{t('Predv. odchod')}</th>
-                <th>{t('Plán')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {incoming.map((message) => (
-                <tr key={message.id}>
-                  <td>{message.trainNumber}</td>
-                  <td>{message.time}</td>
-                  <td>
-                    {timetables
+      {view === 'journal' &&
+        messages
+          .filter(
+            (message) =>
+              message.telephoneScope && message.toStation === stationId && !message.acknowledgedAt,
+          )
+          .map((message) => (
+            <div className="edd-toolbar edd-telephone-agreement" key={message.id}>
+              <span>{formatEddMessage(message, locale)}</span>
+              <button
+                type="button"
+                className="aero-btn"
+                disabled={!writable || busy}
+                onClick={() =>
+                  void onCommand(
+                    { command: 'receive', id: message.id, acknowledge: true },
+                    (error) => setError(t(error)),
+                  )
+                }
+              >
+                {t('Potvrdiť účinnosť')}
+              </button>
+            </div>
+          ))}
+      {showOffers && offer && (
+        <GvdDialog compact title={t('Ponúknuté predvídané odchody')}>
+          <div className="edd-offer-dialog">
+            <div className="edd-offer-list">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('Číslo vlaku')}</th>
+                    <th scope="col">{t('Predv. odchod')}</th>
+                    <th scope="col">{t('Plánovaný odchod')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {incoming.map((message) => {
+                    const planned = timetables
                       .find((train) => train.trainNumber === message.trainNumber)
-                      ?.stops.find(
-                        (stop) => stationKey(stop.station) === stationKey(message.fromStation),
-                      )
-                      ?.departure?.slice(0, 5) || '—'}
-                  </td>
-                  <td>
-                    <button
-                      className="aero-btn"
-                      disabled={busy || !writable}
-                      onClick={() => answerOffer(message, true)}
-                    >
-                      {t('Potvrdiť')}
-                    </button>
-                  </td>
-                  <td>
-                    <button
-                      className="aero-btn"
-                      disabled={busy || !writable}
-                      onClick={() => answerOffer(message, false)}
-                    >
-                      {t('Odmietnuť')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+                      ?.stops.find((stop) =>
+                        [message.fromStation, getStationDisplayName(message.fromStation)].some(
+                          (name) => stationKey(stop.station) === stationKey(name),
+                        ),
+                      )?.departure;
+                    return (
+                      <tr
+                        key={message.id}
+                        className={message.id === offer.id ? 'edd-offer-selected' : undefined}
+                        onClick={() => setSelectedOfferId(message.id)}
+                      >
+                        <td>
+                          <button
+                            type="button"
+                            aria-pressed={message.id === offer.id}
+                            onClick={() => setSelectedOfferId(message.id)}
+                            title={getStationDisplayName(message.fromStation)}
+                          >
+                            {message.trainNumber}
+                          </button>
+                        </td>
+                        <td title={message.passage ? t('Predvídaný prechod') : undefined}>
+                          {eddClock(message.time)}
+                        </td>
+                        <td>{eddClock(planned)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {offer.text && <p>{offer.text}</p>}
+            {error && <p role="alert">{error}</p>}
+            <div className="edd-offer-actions">
+              <button
+                type="button"
+                className="aero-btn edd-offer-refuse"
+                disabled={busy}
+                onClick={() => void answerOffer(offer, false)}
+              >
+                {t('Odmietnuť')}
+              </button>
+              <button
+                type="button"
+                className="aero-btn edd-offer-confirm"
+                disabled={busy}
+                onClick={() => void answerOffer(offer, true)}
+              >
+                {t('Prijať hlásenie')}
+              </button>
+            </div>
+          </div>
+        </GvdDialog>
       )}
       {menu && (
         <GvdDialog compact title={menu.trainNumber} onClose={() => setMenu(null)}>
@@ -578,6 +667,45 @@ export function EddJournalGrid({
               <th title={t('Opravený záznam')}>{'Z'}</th>
             </tr>
           </thead>
+          {view === 'journal' &&
+            messages.some((message) => message.telephoneScope && message.acknowledgedAt) && (
+              <tbody className="edd-telephone-journal">
+                {messages
+                  .filter((message) => message.telephoneScope && message.acknowledgedAt)
+                  .slice()
+                  .reverse()
+                  .map((message) => (
+                    <tr key={message.id}>
+                      <td colSpan={columns.length + 8}>
+                        {message.date} · {formatEddMessage(message, locale)}
+                        {' · '}
+                        {t('Potvrdené')}: {message.acknowledgedBy}
+                        {message.acknowledgedOperatingTime &&
+                          ' · ' + message.acknowledgedOperatingTime}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            )}
+          {view === 'journal' && handovers.some((handover) => handover.to) && (
+            <tbody className="edd-handover-rows">
+              {handovers
+                .filter((handover) => handover.to)
+                .map((handover) => (
+                  <tr key={handover.id}>
+                    <td colSpan={columns.length + 8}>
+                      <details>
+                        <summary>
+                          {handover.date} · {handover.time} · {t('Odovzdal')} {handover.from} ·{' '}
+                          {t('Prevzal')} {handover.to} · {handover.acceptedTime}
+                        </summary>
+                        <p>{handover.text}</p>
+                      </details>
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          )}
           {shown.map((record) => {
             const rows = journalRows(record);
             const cancelled = record.status === 'cancelled' || isCancelled(record);
@@ -611,7 +739,13 @@ export function EddJournalGrid({
                       draft.side === side &&
                       draft.field === field;
                     const value = cellValue(record, side, field);
+                    const correction = record.history.findLast(
+                      (event) => event.cell?.side === side && event.cell.field === field,
+                    );
                     const neighbour = record.neighbourStations?.[side];
+                    const expectedSource = record.journal?.[
+                      side
+                    ]?.expectedDeparture?.source?.replace(/^telephone:/, '');
                     const offer =
                       field === 'expectedDeparture'
                         ? messages.find((message) => {
@@ -624,7 +758,13 @@ export function EddJournalGrid({
                               side === 'arrival' ? message.toStation : message.fromStation;
                             const remote =
                               side === 'arrival' ? message.fromStation : message.toStation;
-                            return local === stationId && (!neighbour || neighbour === remote);
+                            return (
+                              local === stationId &&
+                              (expectedSource && expectedSource !== 'manual'
+                                ? message.id === expectedSource
+                                : (!neighbour || neighbour === remote) &&
+                                  (!value || message.time.slice(0, 5) === value))
+                            );
                           })
                         : undefined;
                     const answer = offer && responses.get(offer.id);
@@ -662,6 +802,23 @@ export function EddJournalGrid({
                               : ''
                         }
                       >
+                        {correction?.cell && (
+                          <span
+                            className="edd-cell-correction"
+                            title={
+                              correction.cell.previous +
+                              ' → ' +
+                              value +
+                              ' · ' +
+                              correction.operator +
+                              ' · ' +
+                              eddClock(correction.operatingTime)
+                            }
+                            aria-label={t('Opravené')}
+                          >
+                            Z
+                          </span>
+                        )}
                         {offer && (
                           <span
                             className={'edd-offer-mark ' + offerStatus}
@@ -721,7 +878,12 @@ export function EddJournalGrid({
                               !writable ||
                               cancelled ||
                               locked ||
-                              (field !== 'movement' && !canEditJournalColumn(side, field, true))
+                              (field !== 'movement' &&
+                                !canEditJournalColumn(
+                                  side,
+                                  field,
+                                  !!telephoneNeighbour(record, side, field),
+                                ))
                             }
                             title={
                               locked
@@ -741,15 +903,13 @@ export function EddJournalGrid({
                                       ? t('Odhláška zo zabezpečovacieho zariadenia')
                                       : field === 'movement'
                                         ? t('Plán') + ': ' + eddClock(plan)
-                                        : t(
-                                            'Ručný zápis neodosiela správu ani neovláda zabezpečovacie zariadenie.',
-                                          )
+                                        : undefined
                             }
                             onClick={() => begin(record, side, field)}
                             onKeyDown={(e) => keyDown(e, record, side, field)}
                           >
                             {passage
-                              ? 'pr'
+                              ? 'pr.'
                               : value ||
                                 (field === 'movement' && waiting
                                   ? '~' + formatMinute(forecast!.departure).slice(0, 5)
@@ -824,15 +984,18 @@ export function EddJournalGrid({
             );
           })}
         </table>
-        {!shown.length && (
-          <p className="edd-journal-empty">
-            {t(
-              view === 'journal'
-                ? 'Denník zatiaľ nemá prevádzkové zápisy. Vyberte vlak v Pláne vlakov.'
-                : 'Žiadne ďalšie plánované vlaky.',
-            )}
-          </p>
-        )}
+        {!shown.length &&
+          (view !== 'journal' ||
+            (!handovers.some((handover) => handover.to) &&
+              !messages.some((message) => message.telephoneScope && message.acknowledgedAt))) && (
+            <p className="edd-journal-empty">
+              {t(
+                view === 'journal'
+                  ? 'Denník zatiaľ nemá prevádzkové zápisy. Vyberte vlak v Pláne vlakov.'
+                  : 'Žiadne ďalšie plánované vlaky.',
+              )}
+            </p>
+          )}
       </div>
       {draft && (
         <div
@@ -959,6 +1122,8 @@ export function EddJournalGrid({
                   '',
                   'Riadenie dopravy',
                   'Predĺžený pobyt',
+                  'Mimoriadne zastavenie',
+                  'Zmena súpravy / postrk',
                   'Porucha vozidla',
                   'Porucha infraštruktúry',
                   'Personál / cestujúci',

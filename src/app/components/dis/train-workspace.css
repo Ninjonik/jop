@@ -495,3 +495,19 @@
   font-size: 10px;
   color: var(--aero-text-muted);
 }
+
+.timetable-graph .tpv-live-canvas {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.tpv-live-canvas > div > svg {
+  cursor: grab;
+}
+.tpv-live-canvas > div > svg:active {
+  cursor: grabbing;
+}
+@media screen {
+  .tpv-live-canvas .tpv-inline-time {
+    display: none;
+  }
+}

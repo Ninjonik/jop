@@ -10,6 +10,7 @@ const soundPaths = {
 
 /** Plays short local UI cues without making chat delivery depend on audio support. */
 export function playMessageSound(kind: keyof typeof soundPaths) {
+  if (typeof Audio === 'undefined') return;
   const settings = getBrowserSettings();
   if (
     (kind !== 'outgoing' && !settings.incomingMessageSounds) ||
@@ -47,4 +48,16 @@ export function playMessageSound(kind: keyof typeof soundPaths) {
       }, 10000);
     }
   })();
+}
+
+const heardDepartureOffers = new Set<string>();
+
+export function playDepartureOfferSound(id: string) {
+  if (heardDepartureOffers.has(id)) return;
+  if (heardDepartureOffers.size >= 300) {
+    const oldest = heardDepartureOffers.values().next().value;
+    if (oldest) heardDepartureOffers.delete(oldest);
+  }
+  heardDepartureOffers.add(id);
+  playMessageSound('departureOffer');
 }

@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import type { EddEntry, EddMessage } from '../edd';
 import {
   canEditJournalColumn,
+  confirmedTelephoneMode,
   isJournalEntry,
   journalClearanceActive,
   journalDeviation,
@@ -14,6 +15,7 @@ import {
   journalMessageUpdates,
   journalRows,
   parseJournalTime,
+  telephoneProcedureApplies,
 } from '../edd-journal';
 const entry: EddEntry = {
   $id: 'train',
@@ -144,6 +146,7 @@ test('inline entry retains a failed draft and safely updates its revision throug
       : Promise.resolve(false);
   };
   const props = {
+    active: false,
     records: [{ ...entry, journalStartedAt: '2005-06-01T10:00:00Z' }],
     timetables: [],
     controlledStations: ['kolarovo'],
@@ -201,7 +204,7 @@ test('inline entry retains a failed draft and safely updates its revision throug
   assert.equal(departure.textContent?.trim(), '');
   assert.equal(
     container.querySelector('button[data-edd-cell="train:arrival:movement"]')?.textContent,
-    'pr',
+    'pr.',
   );
   assert.equal(
     container.querySelector('button[data-edd-cell="train:departure:stationTrack"]')?.textContent,
@@ -314,7 +317,24 @@ test('inline entry retains a failed draft and safely updates its revision throug
             ...props,
             stationId,
             messages,
-            records: [{ ...props.records[0], stationId, movement }],
+            records: [
+              {
+                ...props.records[0],
+                stationId,
+                movement,
+                neighbourStations: { [side]: 'different-neighbour' },
+                journal: {
+                  [side]: {
+                    expectedDeparture: {
+                      value: offer.time,
+                      date: props.date,
+                      at: '2005-06-01T10:00:00Z',
+                      source: offer.id,
+                    },
+                  },
+                },
+              },
+            ],
           }),
         ),
       );
@@ -327,4 +347,98 @@ test('inline entry retains a failed draft and safely updates its revision throug
       );
     }
   }
+
+  deferred = false;
+  props.writable = true;
+  props.stationId = 'vesele';
+  props.messages = [];
+  props.records = [{ ...props.records[0], neighbourStations: { departure: 'kolarovo' } }];
+  await render();
+  const expected = container.querySelector(
+    'button[data-edd-cell="train:departure:expectedDeparture"]',
+  )!;
+  await act(async () =>
+    expected.dispatchEvent(
+      new win.KeyboardEvent('keydown', { key: 't', altKey: true, bubbles: true }),
+    ),
+  );
+  await act(async () =>
+    input().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),
+  );
+  assert.equal(commands.at(-1)?.kind, 'expected');
+  assert.equal(commands.at(-1)?.eddOnly, true);
+  assert.equal(commands.at(-1)?.toStation, 'kolarovo');
+  assert.equal(commands.at(-1)?.time, '14:55');
+
+  props.active = true;
+  props.stationId = 'kolarovo';
+  const second = { ...offer, id: 'offer-2', trainNumber: '3150' };
+  const third = { ...offer, id: 'offer-3', trainNumber: '5849' };
+  props.messages = [third, second, offer];
+  await render();
+  const dialog = () => container.querySelector('[role="dialog"]');
+  const selectedNumber = () =>
+    dialog()?.querySelector('button[aria-pressed="true"]')?.textContent?.trim();
+  assert.equal(dialog()?.querySelectorAll('tbody tr').length, 3);
+  assert.equal(selectedNumber(), offer.trainNumber);
+  await act(async () =>
+    win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+  );
+  assert.ok(dialog(), 'The queue remains open until all offers are answered');
+  const answer = async (choice: string, message: EddMessage, kind: 'accept' | 'wait') => {
+    const button = dialog()?.querySelector(choice) as unknown as HTMLButtonElement;
+    await act(async () => button.click());
+    assert.equal(commands.at(-1)?.replyToId, message.id);
+    assert.equal(commands.at(-1)?.kind, kind);
+    props.messages = [
+      {
+        ...message,
+        id: 'reply-' + message.id,
+        kind,
+        expectedDepartureReply: true,
+        replyToId: message.id,
+      },
+      ...props.messages,
+    ];
+    await render();
+  };
+  await answer('.edd-offer-confirm', offer, 'accept');
+  assert.equal(dialog()?.querySelectorAll('tbody tr').length, 2);
+  assert.equal(selectedNumber(), second.trainNumber);
+  await answer('.edd-offer-refuse', second, 'wait');
+  assert.equal(selectedNumber(), third.trainNumber);
+  await answer('.edd-offer-confirm', third, 'accept');
+  assert.equal(dialog(), null);
+});
+
+test('telephone scope stays pending until confirmed and only affects the selected track and direction', () => {
+  const change = {
+    fromStation: 'kolarovo',
+    toStation: 'vesele',
+    kind: 'telephone-start',
+    telephoneScope: 'clearance',
+    telephoneDirection: 'towards-recipient',
+    lineTrack: '2',
+    createdAt: '2026-12-04T15:00:00Z',
+  } as EddMessage;
+  assert.equal(confirmedTelephoneMode([change], 'kolarovo', 'vesele', '2'), undefined);
+  const confirmed = { ...change, acknowledgedAt: '2026-12-04T15:02:00Z' };
+  assert.equal(confirmedTelephoneMode([confirmed], 'kolarovo', 'vesele', '1'), undefined);
+  const mode = confirmedTelephoneMode([confirmed], 'vesele', 'kolarovo', '2');
+  assert.equal(telephoneProcedureApplies(mode, 'clearanceAt', 'kolarovo'), true);
+  assert.equal(telephoneProcedureApplies(mode, 'clearanceAt', 'vesele'), false);
+  assert.equal(telephoneProcedureApplies(mode, 'acceptedAt', 'kolarovo'), false);
+  const restoration = {
+    ...confirmed,
+    kind: 'telephone-end' as const,
+    createdAt: '2026-12-04T15:03:00Z',
+  };
+  assert.equal(
+    telephoneProcedureApplies(
+      confirmedTelephoneMode([confirmed, restoration], 'kolarovo', 'vesele', '2'),
+      'clearanceAt',
+      'kolarovo',
+    ),
+    false,
+  );
 });

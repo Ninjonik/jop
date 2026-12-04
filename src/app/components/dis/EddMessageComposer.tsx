@@ -16,11 +16,12 @@ import {
   type EddReply,
   type EddSendCommand,
 } from '@/lib/dis/edd';
+import { confirmedTelephoneMode, telephoneProcedureApplies } from '@/lib/dis/edd-journal';
 import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useSessionClock } from '@/lib/dis/use-session-clock';
 import { useLocale, useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import './edd.css';
 import type { EddSnapshot } from './EddWorkstation';
 import { playMessageSound } from './message-sounds';
@@ -68,16 +69,26 @@ export function EddMessageComposer({
     [error, setError] = useState('');
   const commandLock = useRef(false);
   const [toStation, setToStation] = useState(''),
-    [kind, setKind] = useState<EddMessageKind>('offer');
+    [kind, setKind] = useState<EddMessageKind>('expected');
   const [trainNumber, setTrainNumber] = useState(''),
     [messageTime, setMessageTime] = useState(''),
     [text, setText] = useState('');
+  const [passage, setPassage] = useState(false);
+  const [lineTrack, setLineTrack] = useState('');
+  const [telephoneScope, setTelephoneScope] =
+    useState<NonNullable<EddMessage['telephoneScope']>>('full');
+  const [telephoneDirection, setTelephoneDirection] =
+    useState<NonNullable<EddMessage['telephoneDirection']>>('towards-recipient');
+  const [expectedWait, setExpectedWait] = useState('');
+  const [connection, setConnection] = useState('');
+  const [boundary, setBoundary] = useState<'time' | 'train'>('time');
   const [replyToId, setReplyToId] = useState(''),
     [wholeTrainConfirmed, setWholeTrainConfirmed] = useState(false);
   const ownName = getStationDisplayName(stationId),
     ownForms = stationForms(ownName);
   const [locative, setLocative] = useState(ownForms.stationLocative),
     [genitive, setGenitive] = useState(ownForms.stationGenitive);
+  const trainList = useId();
   const requestId = useRef(crypto.randomUUID());
 
   useEffect(() => {
@@ -92,11 +103,19 @@ export function EddMessageComposer({
     locative,
     genitive,
     wholeTrainConfirmed,
+    passage,
+    lineTrack,
+    telephoneScope,
+    telephoneDirection,
+    boundary,
+    expectedWait,
+    connection,
   ]);
   const [appliedSelection, setAppliedSelection] = useState<EddEntry>();
   if (selected && selected !== appliedSelection) {
     setAppliedSelection(selected);
     setTrainNumber(selected.trainNumber);
+    setPassage(selected.movement === 'pass' && !selected.actualArrival);
     setMessageTime(
       (kind === 'arrival' || kind === 'odhlaska'
         ? selected.actualArrival || selected.actualDeparture || ''
@@ -126,34 +145,62 @@ export function EddMessageComposer({
   const original =
     value.messages?.find((m) => m.id === replyToId) ||
     (incomingReply?.message.id === replyToId ? incomingReply.message : undefined);
+  const modeChange = kind === 'telephone-start' || kind === 'telephone-end';
+  const showMovement = ['offer', 'expected', 'departure'].includes(kind);
+  const destination = stationForms(getStationDisplayName(toStation));
   const preview: EddMessage = {
     id: '',
     sessionId,
     fromStation: stationId,
     toStation,
     kind,
-    trainNumber,
+    trainNumber: modeChange && boundary === 'time' ? '' : trainNumber,
     time: kind === 'accept' && original ? original.time : messageTime || current.minuteTime,
     date: current.date,
     createdAt: '',
     operator: profile?.name || '',
     userId: profile?.userId || '',
     text,
-
+    passage: kind === 'accept' ? original?.passage : showMovement && passage,
+    lineTrack: kind === 'accept' ? original?.lineTrack : lineTrack.trim() || undefined,
+    ...(modeChange && { telephoneScope, telephoneDirection }),
+    expectedWaitMinutes: kind === 'wait' && expectedWait ? Number(expectedWait) : undefined,
+    alternateConnection: kind === 'odhlaska' && connection.trim() ? connection.trim() : undefined,
+    expectedDepartureReply: original?.kind === 'expected' && ['accept', 'wait'].includes(kind),
+    receivingStation:
+      kind === 'query' || modeChange ? (toStation ? destination.stationName : '—') : ownName,
+    destinationGenitive: kind === 'query' && toStation ? destination.stationGenitive : undefined,
     stationName: kind === 'accept' && original ? original.stationName : ownName,
     stationLocative: kind === 'accept' && original ? original.stationLocative : locative,
     stationGenitive: kind === 'accept' && original ? original.stationGenitive : genitive,
   };
 
   const equipment = value.contacts.find((c) => c.stationId === toStation)?.blockMethod;
-  const mode = value.messages?.find(
-    (m) =>
-      ['telephone-start', 'telephone-end'].includes(m.kind) &&
-      [m.fromStation, m.toStation].includes(toStation) &&
-      [m.fromStation, m.toStation].includes(stationId),
-  );
+  const activeTrack = original?.lineTrack || lineTrack.trim();
+  const mode = confirmedTelephoneMode(value.messages || [], stationId, toStation, activeTrack);
   const telephone = mode?.kind === 'telephone-start';
-  const modeChange = kind === 'telephone-start' || kind === 'telephone-end';
+  const tracks = [
+    ...new Set(
+      value.records.flatMap((record) =>
+        (['arrival', 'departure'] as const).flatMap((side) =>
+          record.neighbourStations?.[side] === toStation
+            ? [record.journal?.[side]?.lineTrack?.value, record.suggestedLineTracks?.[side]].filter(
+                (track): track is string => !!track,
+              )
+            : [],
+        ),
+      ),
+    ),
+  ].sort();
+  const timedReport =
+    (modeChange && boundary === 'time') ||
+    (kind === 'odhlaska' && !!connection.trim()) ||
+    ['offer', 'accept', 'expected', 'arrival', 'departure'].includes(kind);
+  const applies = telephoneProcedureApplies(
+    mode,
+    kind === 'odhlaska' ? 'clearanceAt' : 'acceptedAt',
+    kind === 'odhlaska' || ['accept', 'wait'].includes(kind) ? toStation : stationId,
+  );
   const equipmentOnly = equipment && equipment !== 'telephone';
   const operationalExchange = ['offer', 'accept', 'wait', 'cancel', 'odhlaska'].includes(kind);
   return (
@@ -162,17 +209,6 @@ export function EddMessageComposer({
       <div className="edd-global-composer">
         <ActionFeedback message={t(error || loadError || clockError)} error />
         <section className="edd-presets">
-          <div className="edd-toolbar">
-            <strong>{t('Dopravné správy')}</strong>
-            <span className="edd-muted">
-              {t('Správy sa odosielajú do existujúcej staničnej komunikácie.')}
-            </span>
-            {toStation && (
-              <button className="aero-btn" onClick={() => onOpenChat?.(toStation)}>
-                {t('Otvoriť rozhovor')}
-              </button>
-            )}
-          </div>
           {writable && (
             <form
               className="edd-composer"
@@ -187,13 +223,18 @@ export function EddMessageComposer({
                   stationId,
                   requestId: requestId.current,
                   toStation,
-                  trainNumber,
+                  trainNumber: preview.trainNumber,
                   kind,
                   time: preview.time,
                   date: preview.date,
                   text,
                   ...(replyToId && { replyToId }),
                   wholeTrainConfirmed,
+                  passage: showMovement ? passage : undefined,
+                  lineTrack: preview.lineTrack,
+                  expectedWaitMinutes: preview.expectedWaitMinutes,
+                  alternateConnection: preview.alternateConnection,
+                  ...(modeChange && { telephoneScope, telephoneDirection }),
                   telephoneWorking: telephone,
                   stationLocative: locative,
                   stationGenitive: genitive,
@@ -204,7 +245,7 @@ export function EddMessageComposer({
                 setText('');
                 setWholeTrainConfirmed(false);
                 setReplyToId('');
-                setKind('offer');
+                setKind('expected');
                 onOpenChat?.(toStation);
                 playMessageSound('outgoing');
                 try {
@@ -218,6 +259,56 @@ export function EddMessageComposer({
                 }
               }}
             >
+              {modeChange && (
+                <div className="edd-composer-options">
+                  <label>
+                    {t('Účinnosť')}
+                    <select
+                      className="aero-select"
+                      value={boundary}
+                      onChange={(event) =>
+                        setBoundary(event.target.value === 'train' ? 'train' : 'time')
+                      }
+                    >
+                      <option value="time">{t('Od času')}</option>
+                      <option value="train">{t('Od vlaku')}</option>
+                    </select>
+                  </label>
+                  <label>
+                    {t('Rozsah')}
+                    <select
+                      className="aero-select"
+                      value={telephoneScope}
+                      onChange={(event) =>
+                        setTelephoneScope(event.target.value as typeof telephoneScope)
+                      }
+                    >
+                      <option value="full">{t('Telefonické dorozumievanie')}</option>
+                      <option value="clearance">{t('Len telefonické odhlášky')}</option>
+                      <option value="directional">{t('Odhlášky len v určenom smere')}</option>
+                    </select>
+                  </label>
+                  {telephoneScope !== 'full' && (
+                    <label>
+                      {t('Smer')}
+                      <select
+                        className="aero-select"
+                        value={telephoneDirection}
+                        onChange={(event) =>
+                          setTelephoneDirection(event.target.value as typeof telephoneDirection)
+                        }
+                      >
+                        <option value="towards-recipient">
+                          {ownName} → {destination.stationName || '—'}
+                        </option>
+                        <option value="towards-sender">
+                          {destination.stationName || '—'} → {ownName}
+                        </option>
+                      </select>
+                    </label>
+                  )}
+                </div>
+              )}
               <div className="edd-composer-fields">
                 <label>
                   {t('Adresát')}
@@ -227,6 +318,7 @@ export function EddMessageComposer({
                     value={toStation}
                     onChange={(e) => {
                       setToStation(e.target.value);
+                      setLineTrack('');
                       onOpenChat?.(e.target.value);
                       setReplyToId('');
                     }}
@@ -244,8 +336,13 @@ export function EddMessageComposer({
                   {t('Číslo vlaku')}
                   <input
                     className="aero-input"
-                    required={!modeChange}
-                    disabled={modeChange}
+                    required={
+                      modeChange ? boundary === 'train' : kind !== 'note' && kind !== 'occupied'
+                    }
+                    disabled={
+                      (modeChange && boundary === 'time') || kind === 'note' || kind === 'occupied'
+                    }
+                    list={trainList}
                     maxLength={32}
                     value={trainNumber}
                     onChange={(e) => {
@@ -253,6 +350,13 @@ export function EddMessageComposer({
                       setReplyToId('');
                     }}
                   />
+                  <datalist id={trainList}>
+                    {[...new Set(value.records.map((record) => record.trainNumber))].map(
+                      (number) => (
+                        <option key={number} value={number} />
+                      ),
+                    )}
+                  </datalist>
                 </label>
                 <label>
                   {t('Druh správy')}
@@ -261,7 +365,9 @@ export function EddMessageComposer({
                     value={kind}
                     onChange={(e) => {
                       setKind(e.target.value as EddMessageKind);
-                      if (selected)
+                      if (['telephone-start', 'telephone-end'].includes(e.target.value))
+                        setMessageTime(current.minuteTime);
+                      else if (selected)
                         setMessageTime(
                           (e.target.value === 'arrival' || e.target.value === 'odhlaska'
                             ? selected.actualArrival || selected.actualDeparture || ''
@@ -288,40 +394,53 @@ export function EddMessageComposer({
                     ))}
                   </select>
                 </label>
-                <label>
-                  {t('Čas hláseného pohybu')}
-                  <span className="edd-message-time">
-                    <input
-                      className="aero-input"
-                      placeholder={current.minuteTime}
-                      value={messageTime}
-                      disabled={kind === 'accept'}
-                      onChange={(e) => setMessageTime(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="aero-btn"
-                      disabled={kind === 'accept'}
-                      onClick={() => setMessageTime(current.minuteTime)}
-                    >
-                      <AeroIcon name="refresh" />
-                      {t('Teraz')}
-                    </button>
-                  </span>
-                </label>
+                {timedReport && (
+                  <label>
+                    {t(modeChange ? 'Čas účinnosti' : 'Čas hláseného pohybu')}
+                    <span className="edd-message-time">
+                      <input
+                        className="aero-input"
+                        placeholder={current.minuteTime}
+                        value={messageTime}
+                        disabled={kind === 'accept'}
+                        required={modeChange || (kind === 'odhlaska' && !!connection.trim())}
+                        onChange={(e) => setMessageTime(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="aero-btn"
+                        disabled={kind === 'accept'}
+                        onClick={() => setMessageTime(current.minuteTime)}
+                      >
+                        <AeroIcon name="refresh" />
+                        {t('Teraz')}
+                      </button>
+                    </span>
+                  </label>
+                )}
               </div>
+              {modeChange && (
+                <p className="edd-composer-status">
+                  {t(
+                    kind === 'telephone-start'
+                      ? 'Zmenu potvrďte po dohode o vlakoch v medzistaničnom úseku.'
+                      : 'Obnovenie potvrďte po dohode a po overení pripravenosti zariadenia.',
+                  )}
+                </p>
+              )}
               {telephone && (
                 <p>
                   {t('Telefonické dorozumievanie (mimoriadny postup)')} · {mode.text}
                 </p>
               )}
-              {equipmentOnly && !telephone && operationalExchange && (
-                <p>
-                  {t(
-                    'Prijatie sa nevytvára z traťového súhlasu. Odhlášku zaznamená potvrdené uvoľnenie TZZ.',
-                  )}
-                </p>
-              )}
+              {equipmentOnly &&
+                !applies &&
+                operationalExchange &&
+                original?.kind !== 'expected' && (
+                  <p className="edd-composer-status">
+                    {t('Táto správa vyžaduje telefonické dorozumievanie.')}
+                  </p>
+                )}
               {replyToId && (
                 <p>
                   {t('Odpoveď na vybranú správu')}{' '}
@@ -330,7 +449,7 @@ export function EddMessageComposer({
                     className="aero-btn"
                     onClick={() => {
                       setReplyToId('');
-                      setKind('offer');
+                      setKind('expected');
                     }}
                   >
                     {t('Zrušiť')}
@@ -364,52 +483,133 @@ export function EddMessageComposer({
                 <textarea
                   rows={1}
                   className="aero-input"
-                  aria-label={t('Doplňujúci text alebo dôvod')}
-                  placeholder={t('Doplňujúci text alebo dôvod')}
+                  required={['note', 'correction'].includes(kind)}
+                  aria-label={t(
+                    ['note', 'correction'].includes(kind)
+                      ? 'Text správy'
+                      : 'Doplňujúci text (nepovinné)',
+                  )}
+                  placeholder={t(
+                    ['note', 'correction'].includes(kind)
+                      ? 'Text správy'
+                      : 'Doplňujúci text (nepovinné)',
+                  )}
                   maxLength={500}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                 />
               ) : null}
-              <details className="edd-compose-extra">
-                <summary>{t('Ďalšie možnosti')}</summary>
+              {(showMovement || modeChange || operationalExchange) && (
+                <div className="edd-composer-options">
+                  {showMovement && (
+                    <label>
+                      {t('Pohyb')}
+                      <select
+                        className="aero-select"
+                        value={passage ? 'passage' : 'departure'}
+                        onChange={(event) => setPassage(event.target.value === 'passage')}
+                      >
+                        <option value="departure">{t('Odchod')}</option>
+                        <option value="passage">{t('Prechod')}</option>
+                      </select>
+                    </label>
+                  )}
+                  <label>
+                    {t(modeChange ? 'Trať. koľ.' : 'Iná traťová koľaj')}
+                    {tracks.length ? (
+                      <select
+                        className="aero-select"
+                        required={modeChange && tracks.length > 1}
+                        disabled={!!original}
+                        value={activeTrack}
+                        onChange={(event) => setLineTrack(event.target.value)}
+                      >
+                        <option value="">—</option>
+                        {tracks.map((track) => (
+                          <option key={track} value={track}>
+                            {track}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        className="aero-input"
+                        maxLength={16}
+                        disabled={!!original}
+                        value={activeTrack}
+                        onChange={(event) => setLineTrack(event.target.value)}
+                        placeholder="—"
+                      />
+                    )}
+                  </label>
+                </div>
+              )}
+              {timedReport && kind !== 'accept' && (
+                <details className="edd-compose-extra">
+                  <summary>{t('Ďalšie možnosti')}</summary>
+                  <label>
+                    {t('Posun (min)')}
+                    <input
+                      className="aero-input edd-offset"
+                      type="number"
+                      defaultValue="0"
+                      disabled={kind === 'accept'}
+                      onChange={(e) => {
+                        try {
+                          setMessageTime(
+                            offsetEddTime(
+                              (kind === 'arrival'
+                                ? selected?.actualArrival || selected?.schedArrival
+                                : selected?.actualDeparture || selected?.schedDeparture) ||
+                                current.minuteTime,
+                              current.date,
+                              Number(e.target.value),
+                            ).time,
+                          );
+                        } catch (err) {
+                          setError((err as Error).message);
+                        }
+                      }}
+                    />
+                  </label>
+                  {!modeChange && !['cancel', 'correction', 'note', 'wait'].includes(kind) && (
+                    <textarea
+                      rows={1}
+                      className="aero-input"
+                      aria-label={t('Doplňujúci text (nepovinné)')}
+                      placeholder={t('Doplňujúci text (nepovinné)')}
+                      maxLength={500}
+                      value={text}
+                      onChange={(e) => setText(e.target.value)}
+                    />
+                  )}
+                </details>
+              )}
+              {kind === 'wait' && original?.kind === 'offer' && (
                 <label>
-                  {t('Posun (min)')}
+                  {t('Predpokladané čakanie (min)')}
                   <input
-                    className="aero-input edd-offset"
+                    className="aero-input"
                     type="number"
-                    defaultValue="0"
-                    disabled={kind === 'accept'}
-                    onChange={(e) => {
-                      try {
-                        setMessageTime(
-                          offsetEddTime(
-                            (kind === 'arrival'
-                              ? selected?.actualArrival || selected?.schedArrival
-                              : selected?.actualDeparture || selected?.schedDeparture) ||
-                              current.minuteTime,
-                            current.date,
-                            Number(e.target.value),
-                          ).time,
-                        );
-                      } catch (err) {
-                        setError((err as Error).message);
-                      }
-                    }}
+                    min={1}
+                    max={1440}
+                    value={expectedWait}
+                    onChange={(event) => setExpectedWait(event.target.value)}
                   />
                 </label>
-                {!modeChange && !['cancel', 'correction', 'note', 'wait'].includes(kind) && (
-                  <textarea
-                    rows={1}
+              )}
+              {kind === 'odhlaska' && (
+                <label>
+                  {t('Náhradné spojenie')}
+                  <input
                     className="aero-input"
-                    aria-label={t('Doplňujúci text alebo dôvod')}
-                    placeholder={t('Doplňujúci text alebo dôvod')}
-                    maxLength={500}
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
+                    maxLength={80}
+                    value={connection}
+                    onChange={(event) => setConnection(event.target.value)}
+                    placeholder={t('Prázdne pri bežnom spojení')}
                   />
-                )}
-              </details>
+                </label>
+              )}
               {kind === 'odhlaska' && (
                 <label>
                   <input
@@ -420,12 +620,19 @@ export function EddMessageComposer({
                   {t('Celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.')}
                 </label>
               )}
-              <p className="edd-message-preview">{formatEddMessage(preview, locale)}</p>
+              <div className="edd-message-preview">
+                <small>{t('Náhľad správy')}</small>
+                <p>{formatEddMessage(preview, locale)}</p>
+              </div>
               <button
-                className="aero-btn"
+                className="aero-btn edd-composer-send"
                 disabled={
-                  (equipmentOnly && operationalExchange && !telephone) ||
-                  (kind === 'telephone-start' && !text.trim()) ||
+                  !toStation ||
+                  (equipmentOnly &&
+                    operationalExchange &&
+                    !applies &&
+                    original?.kind !== 'expected') ||
+                  (['note', 'correction'].includes(kind) && !text.trim()) ||
                   busy ||
                   !clock ||
                   !!clockError ||

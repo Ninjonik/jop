@@ -13,19 +13,23 @@ import {
   movementPatch,
   stationForms,
   type EddEntry,
+  type EddHandover,
   type EddMessage,
 } from '@/lib/dis/edd';
 import type { BlockMethod } from '@/lib/dis/edd-block';
 import {
   canEditJournalColumn,
+  confirmedTelephoneMode,
   journalEditSchema,
   journalMessageUpdates,
+  telephoneProcedureApplies,
 } from '@/lib/dis/edd-journal';
 import { seedRailwayNetwork } from '@/lib/dis/railway-network';
 import { invalidateDisReads } from '@/lib/dis/read-cache';
 import type { Timetable } from '@/lib/dis/timetable';
 const sessionId = 'edd-preview';
 const rows: EddEntry[] = [];
+const handovers = new Map<string, EddHandover[]>();
 for (const stationId of ['kolarovo', 'vesele'])
   for (const [trainNumber, movement, schedArrival, schedDeparture] of [
     ['5849', stationId === 'kolarovo' ? 'origin' : 'stop', '15:00', '15:01'],
@@ -275,6 +279,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
           },
           suggestedLineTracks: { arrival: '1', departure: '2' },
         })),
+      handovers: handovers.get(stationId) || [],
       messages: messages
         .filter((m) => m.fromStation === stationId || m.toStation === stationId)
         .slice()
@@ -302,6 +307,29 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
       revision: 0,
       eventDates: {},
     });
+  } else if (c.command === 'handover') {
+    const history = handovers.get(stationId) || [];
+    const current = clock();
+    const pending = history.find((item) => !item.to);
+    if (c.action === 'offer' && !pending)
+      history.push({
+        id: crypto.randomUUID(),
+        from: 'Novák',
+        fromId: 'sample-outgoing',
+        date: current.date,
+        time: current.minuteTime,
+        text: c.text,
+      });
+    if (c.action === 'accept' && pending?.id === c.id)
+      Object.assign(pending, {
+        to: 'Kováč',
+        acceptedDate: current.date,
+        acceptedTime: current.minuteTime,
+      });
+    const updated = c.action === 'withdraw' ? history.filter((item) => item.id !== c.id) : history;
+    handovers.set(stationId, updated);
+    invalidateDisReads(['/api/dis/edd']);
+    return { handovers: updated } as T;
   } else if (c.command === 'record' || c.command === 'edit') {
     const r = rows.find((r) => r.$id === c.id && r.stationId === stationId)!;
     if (r.revision !== c.expectedRevision)
@@ -413,15 +441,18 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     r.revision++;
   } else if (c.command === 'send') {
     const source = messages.find((m) => m.id === c.replyToId);
-    const mode = messages
-      .filter(
-        (m) =>
-          ['telephone-start', 'telephone-end'].includes(m.kind) &&
-          [m.fromStation, m.toStation].includes(stationId) &&
-          [m.fromStation, m.toStation].includes(c.toStation),
-      )
-      .at(-1);
-    const telephoneWorking = mode?.kind === 'telephone-start';
+    const mode = confirmedTelephoneMode(
+      messages,
+      stationId,
+      c.toStation,
+      source?.lineTrack || c.lineTrack,
+    );
+    const telephoneWorking =
+      telephoneProcedureApplies(
+        mode,
+        c.kind === 'odhlaska' ? 'clearanceAt' : 'acceptedAt',
+        c.kind === 'odhlaska' || ['accept', 'wait'].includes(c.kind) ? c.toStation : stationId,
+      ) || blockMode === 'telephone';
     if (
       blockMode !== 'telephone' &&
       ['offer', 'accept', 'wait', 'cancel', 'odhlaska'].includes(c.kind) &&
@@ -431,13 +462,10 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
       throw new Error(
         'Pri prevádzke TZZ použite obsluhu zariadenia. Telefonickú výmenu označte výslovne.',
       );
-    if (c.kind === 'telephone-start' && !c.text?.trim())
-      throw new Error('Uveďte dôvod telefonického dorozumievania.');
     if (requests.has(c.requestId)) return { message: requests.get(c.requestId) } as T;
     if (c.kind === 'odhlaska' && !c.wholeTrainConfirmed)
       throw new Error('Potvrďte, že celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.');
-    if (['cancel', 'correction', 'note'].includes(c.kind) && !c.text)
-      throw new Error('Doplňte text alebo dôvod správy.');
+    if (['correction', 'note'].includes(c.kind) && !c.text) throw new Error('Zadajte text správy.');
     const original = messages.find((m) => m.id === c.replyToId);
     if (c.kind === 'accept' && !original) throw new Error('Vyberte pôvodnú správu.');
     const forms = stationForms(stationId === 'kolarovo' ? 'Kolárovo' : 'Veselé');
@@ -453,9 +481,24 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
       operator: stationId === 'kolarovo' ? 'Novák' : 'Kováč',
       userId: stationId,
       ...forms,
+      ...((c.telephoneScope || c.kind === 'query' || c.alternateConnection) && {
+        receivingStation:
+          c.toStation === 'vesele' ? 'Veselé' : c.toStation === 'kolarovo' ? 'Kolárovo' : 'Lubina',
+      }),
+      ...(c.kind === 'query' && {
+        destinationGenitive:
+          c.toStation === 'vesele'
+            ? 'Veselého'
+            : c.toStation === 'kolarovo'
+              ? 'Kolárova'
+              : 'Lubiny',
+      }),
       ...(c.kind === 'accept' && original
         ? {
             time: original.time,
+            passage: original.passage,
+            lineTrack: original.lineTrack,
+            receivingStation: forms.stationName,
             stationName: original.stationName,
             stationLocative: original.stationLocative,
             stationGenitive: original.stationGenitive,
@@ -482,6 +525,14 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     return { message: m } as T;
   } else if (c.command === 'receive') {
     const m = messages.find((m) => m.id === c.id && m.toStation === stationId)!;
+    if (
+      c.acknowledge &&
+      m.telephoneScope &&
+      !m.trainNumber &&
+      !m.acknowledgedAt &&
+      m.date + 'T' + m.time > clock().date + 'T' + clock().minuteTime
+    )
+      throw new Error('Potvrďte zmenu až po dosiahnutí času účinnosti.');
     m.deliveredAt ||= new Date().toISOString();
     if (c.acknowledge) {
       m.acknowledgedAt ||= new Date().toISOString();
@@ -501,6 +552,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
         record.revision++;
       }
     }
+    invalidateDisReads(['/api/dis/edd']);
     return { message: m } as T;
   }
   return {} as T;

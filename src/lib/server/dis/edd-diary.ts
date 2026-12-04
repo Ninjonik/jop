@@ -12,9 +12,11 @@ import {
 import { blockMethod } from '@/lib/dis/edd-block';
 import {
   canEditJournalColumn,
+  confirmedTelephoneMode,
   isTelephoneJournalColumn,
   journalEditSchema,
   journalMessageUpdates,
+  telephoneProcedureApplies,
 } from '@/lib/dis/edd-journal';
 import { canManageTrainCancellations } from '@/lib/dis/permissions';
 import type { EddRecord } from '@/lib/dis/records';
@@ -163,6 +165,7 @@ export const editDiarySchema = scope.extend({
   cancellationFrom: identity.optional(),
   journalEdit: journalEditSchema.optional(),
   telephoneNeighbour: identity.optional(),
+  lineTrackContext: z.string().trim().max(16).optional(),
   telephoneWorking: z.boolean().optional(),
   disruption: z
     .object({
@@ -249,20 +252,27 @@ export async function editDiary(input: unknown, profile: UserProfile) {
       (side === 'departure' && entry.movement === 'terminus')
     )
       throw new DisError(400, 'Tento druh pohybu nepatrí vlaku.');
+    const telephoneMode =
+      isTelephoneJournalColumn(column) && c.telephoneNeighbour
+        ? await latestTelephoneMode(
+            await messages(),
+            c.sessionId,
+            c.stationId,
+            c.telephoneNeighbour,
+            entry.journal?.[side]?.lineTrack?.value || c.lineTrackContext,
+          )
+        : undefined;
     const activeTelephone =
       isTelephoneJournalColumn(column) &&
-      c.telephoneNeighbour &&
-      (await latestTelephoneMode(
-        await messages(),
-        c.sessionId,
-        c.stationId,
-        c.telephoneNeighbour,
-      )) === 'telephone-start';
+      (telephoneProcedureApplies(
+        telephoneMode,
+        column === 'acceptedAt' ? 'acceptedAt' : 'clearanceAt',
+        side === 'departure' ? c.stationId : c.telephoneNeighbour || '',
+      ) ||
+        entry.blockWorking?.[side] === 'telephone');
     if (isTelephoneJournalColumn(column) && !activeTelephone)
       throw new DisError(403, 'Tento údaj je dostupný iba pri telefonickom dorozumievaní.');
     const previous = entry.journal?.[side]?.[column];
-    if (previous && previous.value !== value && !c.reason)
-      throw new DisError(400, 'Uveďte dôvod opravy.');
     patch.journal = {
       ...entry.journal,
       [side]: {
@@ -381,7 +391,6 @@ export async function editDiary(input: unknown, profile: UserProfile) {
       throw new DisError(409, 'Potvrdený čas už nemožno meniť.');
     if (!c.event) throw new DisError(400, 'Vyberte druh pohybu.');
     const correction = c.action === 'correct';
-    if (correction && !c.reason) throw new DisError(400, 'Uveďte dôvod opravy.');
     if (correction && !(c.event === 'arrival' ? entry.actualArrival : entry.actualDeparture))
       throw new DisError(400, 'Nie je čo opraviť.');
     if (entry.status === 'cancelled') throw new DisError(409, 'Najprv obnovte zrušený vlak.');
@@ -441,6 +450,23 @@ export async function editDiary(input: unknown, profile: UserProfile) {
             before,
             after: JSON.stringify(patch),
             reason: c.reason,
+            ...(c.action === 'journal' &&
+              c.journalEdit &&
+              entry.journal?.[c.journalEdit.side]?.[c.journalEdit.column] && {
+                cell: {
+                  side: c.journalEdit.side,
+                  field: c.journalEdit.column,
+                  previous: entry.journal[c.journalEdit.side]![c.journalEdit.column]!.value,
+                },
+              }),
+            ...(c.action === 'correct' &&
+              c.event && {
+                cell: {
+                  side: c.event === 'arrival' ? 'arrival' : 'departure',
+                  field: 'movement',
+                  previous: c.event === 'arrival' ? entry.actualArrival : entry.actualDeparture,
+                },
+              }),
             operatingDate: clock.date,
             operatingTime: clock.time,
           },
@@ -540,8 +566,10 @@ export async function projectJournalAnnouncements(
     for (const fact of facts) {
       const previous = journal[fact.side]?.[fact.column];
       if (
-        (previous?.source === 'manual' && canEditJournalColumn(fact.side, fact.column, false)) ||
-        (previous?.source !== 'manual' && previous && previous.at >= message.createdAt)
+        (previous?.source === 'manual' &&
+          fact.column !== 'expectedDeparture' &&
+          canEditJournalColumn(fact.side, fact.column, false)) ||
+        (previous && previous.at >= message.createdAt)
       )
         continue;
       journal[fact.side] = {
@@ -608,47 +636,66 @@ export const sendDiarySchema = scope.extend({
   date: date.optional(),
   text: z.string().trim().max(500).default(''),
   replyToId: z.string().max(64).optional(),
+  eddOnly: z.boolean().optional(),
   stationLocative: z.string().trim().min(1).max(128).optional(),
   stationGenitive: z.string().trim().min(1).max(128).optional(),
   wholeTrainConfirmed: z.boolean().optional(),
+  passage: z.boolean().optional(),
+  lineTrack: z.string().trim().max(16).optional(),
   telephoneWorking: z.boolean().optional(),
+  expectedWaitMinutes: z.number().int().min(1).max(1440).optional(),
+  alternateConnection: z.string().trim().min(1).max(80).optional(),
+  telephoneScope: z.enum(['full', 'clearance', 'directional']).optional(),
+  telephoneDirection: z.enum(['towards-recipient', 'towards-sender']).optional(),
 });
 async function latestTelephoneMode(
   collection: Awaited<ReturnType<typeof messages>>,
   sessionId: string,
   a: string,
   b: string,
+  track?: string,
 ) {
-  return (
-    await collection.findOne(
-      {
-        sessionId,
-        'edd.kind': { $in: ['telephone-start', 'telephone-end'] },
-        $or: [
-          { 'edd.fromStation': a, 'edd.toStation': b },
-          { 'edd.fromStation': b, 'edd.toStation': a },
-        ],
-      },
-      { sort: { createdAt: -1, _id: -1 } },
-    )
-  )?.edd?.kind;
+  const history = await collection
+    .find({
+      sessionId,
+      'edd.kind': { $in: ['telephone-start', 'telephone-end'] },
+      $or: [
+        { 'edd.fromStation': a, 'edd.toStation': b },
+        { 'edd.fromStation': b, 'edd.toStation': a },
+      ],
+    })
+    .toArray();
+  return confirmedTelephoneMode(
+    history.map((message) => message.edd!),
+    a,
+    b,
+    track,
+  );
 }
 export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
   const c = sendDiarySchema.parse(input);
   const modeChange = c.kind === 'telephone-start' || c.kind === 'telephone-end';
-  if (!modeChange && !c.trainNumber) throw new DisError(400, 'Zadajte číslo vlaku.');
-  if (c.kind === 'telephone-start' && !c.text)
-    throw new DisError(400, 'Uveďte dôvod telefonického dorozumievania.');
+  if (!modeChange && !['note', 'occupied'].includes(c.kind) && !c.trainNumber)
+    throw new DisError(400, 'Zadajte číslo vlaku.');
+  if (
+    modeChange &&
+    (!c.telephoneScope ||
+      (!c.trainNumber && !c.time) ||
+      (c.telephoneScope !== 'full' && !c.telephoneDirection))
+  )
+    throw new DisError(400, 'Vyberte režim, smer a čas alebo prvý vlak.');
   await requireStationClaim(c.sessionId, c.stationId, profile);
   if (!(await diaryContacts(c.sessionId, c.stationId)).some((s) => s.stationId === c.toStation))
     throw new DisError(400, 'Vyberte platnú cieľovú stanicu.');
+  if (c.kind === 'odhlaska' && c.alternateConnection && !c.time)
+    throw new DisError(400, 'Pri náhradnom spojení zadajte čas príchodu alebo prechodu.');
   if (c.kind === 'odhlaska' && !c.wholeTrainConfirmed)
     throw new DisError(
       400,
       'Potvrďte, že celý vlak uvoľnil oddiel a sú splnené podmienky odhlášky.',
     );
-  if (['note', 'correction', 'cancel'].includes(c.kind) && !c.text)
-    throw new DisError(400, 'Doplňte text alebo dôvod správy.');
+  if (['note', 'correction'].includes(c.kind) && !c.text)
+    throw new DisError(400, 'Zadajte text správy.');
   const collection = await messages();
   const _id = createHash('sha256')
     .update(JSON.stringify([profile.userId, c.requestId]))
@@ -699,9 +746,20 @@ export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
     equipmentSession && equipmentBoard
       ? blockMethod(equipmentSession, [equipmentBoard], c.stationId, c.toStation)
       : 'unknown';
+  const track = original?.lineTrack || c.lineTrack;
+  const telephoneMode = await latestTelephoneMode(
+    collection,
+    c.sessionId,
+    c.stationId,
+    c.toStation,
+    track,
+  );
   const telephoneWorking =
-    (await latestTelephoneMode(collection, c.sessionId, c.stationId, c.toStation)) ===
-    'telephone-start';
+    telephoneProcedureApplies(
+      telephoneMode,
+      c.kind === 'odhlaska' ? 'clearanceAt' : 'acceptedAt',
+      c.kind === 'odhlaska' || ['accept', 'wait'].includes(c.kind) ? c.toStation : c.stationId,
+    ) || method === 'telephone';
   if (
     ['offer', 'accept', 'wait', 'cancel', 'odhlaska'].includes(c.kind) &&
     original?.kind !== 'expected' &&
@@ -722,6 +780,7 @@ export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
   )
     throw new DisError(400, 'Doplňte skloňovaný názov stanice.');
   const acceptedOffer = c.kind === 'accept' ? original : null;
+  const destination = stationForms(getStationDisplayName(c.toStation));
   const message: EddMessage = {
     id: _id,
     sessionId: c.sessionId,
@@ -733,6 +792,7 @@ export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
     date: acceptedOffer?.date || c.date || clock.date,
     createdAt: new Date().toISOString(),
     telephoneWorking,
+    ...(c.kind === 'expected' && c.eddOnly && { eddOnly: true }),
     expectedDepartureReply: original?.kind === 'expected' && ['accept', 'wait'].includes(c.kind),
     sentOperatingDate: clock.date,
     sentOperatingTime: clock.time.slice(0, 5),
@@ -746,6 +806,25 @@ export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
       acceptedOffer?.stationGenitive ||
       (forms.known ? forms.stationGenitive : c.stationGenitive || forms.stationGenitive),
     text: c.text,
+    ...(c.kind === 'wait' &&
+      c.expectedWaitMinutes && { expectedWaitMinutes: c.expectedWaitMinutes }),
+    ...(c.kind === 'odhlaska' &&
+      c.alternateConnection && {
+        alternateConnection: c.alternateConnection,
+        receivingStation: destination.stationName,
+      }),
+    passage: acceptedOffer?.passage ?? c.passage,
+    ...(modeChange && {
+      telephoneScope: c.telephoneScope,
+      telephoneDirection: c.telephoneDirection,
+      receivingStation: destination.stationName,
+    }),
+    lineTrack: acceptedOffer?.lineTrack ?? c.lineTrack,
+    ...(c.kind === 'query' && {
+      destinationGenitive: destination.stationGenitive,
+      receivingStation: destination.stationName,
+    }),
+    ...(original?.kind === 'expected' && c.kind === 'accept' && { receivingStation: name }),
     ...(c.replyToId && { replyToId: c.replyToId }),
   };
   try {
@@ -783,7 +862,15 @@ export async function receiveDiaryMessage(input: unknown, profile: UserProfile) 
     { ...filter, 'edd.deliveredAt': { $exists: false } },
     { $set: { 'edd.deliveredAt': now, 'edd.deliveredOperatingTime': clock.time.slice(0, 5) } },
   );
-  if (c.acknowledge)
+  if (c.acknowledge) {
+    const pending = (await collection.findOne(filter))?.edd;
+    if (
+      pending?.telephoneScope &&
+      !pending.trainNumber &&
+      !pending.acknowledgedAt &&
+      pending.date + 'T' + pending.time > clock.date + 'T' + clock.time.slice(0, 5)
+    )
+      throw new DisError(409, 'Potvrďte zmenu až po dosiahnutí času účinnosti.');
     await collection.updateOne(
       { ...filter, 'edd.acknowledgedAt': { $exists: false } },
       {
@@ -794,6 +881,7 @@ export async function receiveDiaryMessage(input: unknown, profile: UserProfile) 
         },
       },
     );
+  }
   const message = await collection.findOne(filter);
   if (!message) throw new DisError(404, 'Správa nepatrí vybranej stanici.');
   if (c.acknowledge && message.edd && ['arrival', 'departure'].includes(message.edd.kind)) {

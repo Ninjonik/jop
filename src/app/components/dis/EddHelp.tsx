@@ -69,7 +69,7 @@ export function EddHelp({ onClose }: { onClose: () => void }) {
           <h3>{t('Význam stĺpcov')}</h3>
           <p>
             {t(
-              'Prichádzajúce hlásenia sa preberajú automaticky. Predvídaný odchod upravujete iba v riadku O.',
+              'Enter v bunke Predv. odchod na riadku O odošle hlásenie susednej dopravni. Tá ho potvrdí alebo odmietne priamo v EDD.',
             )}
           </p>
           <dl>

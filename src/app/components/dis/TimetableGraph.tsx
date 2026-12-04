@@ -71,6 +71,7 @@ export function TimetableGraph({
   const t = useTranslation();
   const workspace = useTrainWorkspace();
   const markerId = 'railway-arrow-' + useId().replaceAll(':', '');
+  const stationGridId = markerId + '-station-grid';
   const [preferences, setPreferences, preferenceError] = useUserPreference<{
     onlySelected: boolean;
     dragEnabled: boolean;
@@ -162,15 +163,15 @@ export function TimetableGraph({
           node.scrollLeft = Math.max(0, minute * next + 180 - at);
         });
         setFollowPaused(true);
-      } else if (event.shiftKey) {
+      } else if (event.shiftKey || (live && Math.abs(event.deltaX) > Math.abs(event.deltaY))) {
         event.preventDefault();
-        node.scrollLeft += event.deltaY || event.deltaX;
+        node.scrollLeft += event.shiftKey ? event.deltaX || event.deltaY : event.deltaX;
         setFollowPaused(true);
       }
     };
     node.addEventListener('wheel', wheel, { passive: false });
     return () => node.removeEventListener('wheel', wheel);
-  }, [timeScale, setPreferences]);
+  }, [timeScale, setPreferences, live]);
   const svg = useRef<SVGSVGElement>(null);
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const highlightedStations = preferences.highlights;
@@ -180,13 +181,17 @@ export function TimetableGraph({
         ? highlightedStations.filter((item) => item !== id)
         : [...highlightedStations, id],
     });
-  const [viewportWidth, setViewportWidth] = useState(0);
+  const [{ width: viewportWidth, height: viewportHeight }, setViewport] = useState({
+    width: 0,
+    height: 0,
+  });
   useEffect(() => {
     const element = scroll.current;
     if (!element) return;
-    const observer = new ResizeObserver((entries) =>
-      setViewportWidth(Math.round(entries[0].contentRect.width)),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setViewport({ width: Math.round(width), height: Math.round(height) });
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -275,9 +280,19 @@ export function TimetableGraph({
     minimum + Math.ceil(Math.max(60, (viewportWidth - 200) / timeScale) / 30) * 30,
   );
   const tickMinutes =
-    [5, 10, 15, 30, 60, 120, 180, 240, 360].find((minutes) => minutes * timeScale >= 55) || 360;
+    (live ? [10, 30, 60, 120, 180, 240, 360] : [5, 10, 15, 30, 60, 120, 180, 240, 360]).find(
+      (minutes) => minutes * timeScale >= 55,
+    ) || 360;
+  const gridLines = Array.from(
+    { length: Math.floor((maximum - minimum) / 5) + 1 },
+    (_, index) => minimum + index * 5,
+  );
   const width = Math.max(420, 200 + (maximum - minimum) * timeScale);
-  const height = Math.max(260, 65 + stations.length * stationScale);
+  const height = live
+    ? Math.max(260, viewportHeight, 100 + Math.max(0, stations.length - 1) * stationScale)
+    : Math.max(260, 65 + stations.length * stationScale);
+  const stationSpacing =
+    live && stations.length > 1 ? (height - 100) / (stations.length - 1) : stationScale;
   const distances = stations.map((s) => stationPositions?.[s.stationId]);
   const proportional =
     stations.length >= 2 &&
@@ -294,7 +309,7 @@ export function TimetableGraph({
           : stationPositions![id] - minDistance) /
           (maxDistance - minDistance)) *
           (height - 100)
-      : 60 + stations.findIndex((s) => stationKey(s.stationId) === stationKey(id)) * stationScale;
+      : 60 + stations.findIndex((s) => stationKey(s.stationId) === stationKey(id)) * stationSpacing;
   const visible = (id: string) => stations.some((s) => stationKey(s.stationId) === stationKey(id));
   const actual = (train: Timetable) =>
     records.filter(
@@ -354,7 +369,16 @@ export function TimetableGraph({
     );
     // All inputs to the inline graph coordinate functions are listed; hover/pan must not redo label layout.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [validSchedules, minimum, timeScale, stationScale, stationPositions, stationOrderKey, live]);
+  }, [
+    validSchedules,
+    minimum,
+    timeScale,
+    stationScale,
+    stationPositions,
+    stationOrderKey,
+    live,
+    stationSpacing,
+  ]);
   function zoom(next: number, anchor = (scroll.current?.clientWidth || 900) / 2) {
     if (live && preferences.followTime) setFollowPaused(true);
     const container = scroll.current;
@@ -854,7 +878,24 @@ export function TimetableGraph({
       )}
       <div className="gvd-graph-body">
         <div
-          className="timetable-graph-scroll gvd-graph-canvas"
+          className={'timetable-graph-scroll gvd-graph-canvas' + (live ? ' tpv-live-canvas' : '')}
+          tabIndex={live ? 0 : undefined}
+          aria-label={live ? t('Časový graf vlakov podľa GVD a EDD') : undefined}
+          onKeyDown={(event) => {
+            if (
+              !live ||
+              event.target !== event.currentTarget ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.altKey ||
+              !['ArrowLeft', 'ArrowRight'].includes(event.key)
+            )
+              return;
+            event.preventDefault();
+            setFollowPaused(true);
+            event.currentTarget.scrollLeft +=
+              (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 30 : 5) * timeScale;
+          }}
           ref={scroll}
           onPointerDown={(event) => {
             if (event.target === event.currentTarget && live && preferences.followTime)
@@ -880,22 +921,25 @@ export function TimetableGraph({
                       {formatMinute(current).slice(0, 5)}
                     </text>
                   )}
-                  {Array.from(
-                    { length: Math.ceil((maximum - minimum) / tickMinutes) + 1 },
-                    (_, i) => minimum + i * tickMinutes,
-                  ).map((minute) => (
-                    <text
-                      key={minute}
-                      x={x(minute)}
-                      y={36}
-                      textAnchor="middle"
-                      fill="var(--aero-text)"
-                      fontSize={11}
-                    >
-                      {formatMinute(minute)}
-                      {minute >= 1440 ? ' +1' : ''}
-                    </text>
-                  ))}
+                  {gridLines
+                    .filter((minute) =>
+                      live
+                        ? minute % tickMinutes === 0 || (tickMinutes === 10 && minute % 30 === 0)
+                        : (minute - minimum) % tickMinutes === 0,
+                    )
+                    .map((minute) => (
+                      <text
+                        key={minute}
+                        x={x(minute)}
+                        y={36}
+                        textAnchor="middle"
+                        fill="var(--aero-text)"
+                        fontSize={11}
+                      >
+                        {formatMinute(minute)}
+                        {minute >= 1440 ? ' +1' : ''}
+                      </text>
+                    ))}
                 </svg>
               </div>
               <div className="gvd-sticky-stations" style={{ height }}>
@@ -967,6 +1011,27 @@ export function TimetableGraph({
                 }}
               >
                 <defs>
+                  {live && (
+                    <pattern
+                      id={stationGridId}
+                      patternUnits="userSpaceOnUse"
+                      x={180}
+                      y={0}
+                      width={timeScale * 5}
+                      height={10}
+                    >
+                      <path d="M 0 0 V 10" stroke="var(--tpv-grid-line)" strokeWidth={1.2} />
+                      {timeScale >= 6 &&
+                        [1, 2, 3, 4].map((minute) => (
+                          <path
+                            key={minute}
+                            d={'M ' + timeScale * minute + ' 3 V 7'}
+                            stroke="var(--tpv-grid-line)"
+                            strokeWidth={0.65}
+                          />
+                        ))}
+                    </pattern>
+                  )}
                   <marker
                     id={markerId}
                     viewBox="0 0 10 10"
@@ -980,42 +1045,38 @@ export function TimetableGraph({
                   </marker>
                 </defs>
                 <rect width={width} height={height} fill="var(--tpv-bg)" />
-                {Array.from(
-                  { length: Math.ceil((maximum - minimum) / 5) + 1 },
-                  (_, i) => minimum + i * 5,
-                ).map((minute) => (
-                  <g key={minute}>
-                    <line
-                      x1={x(minute)}
-                      x2={x(minute)}
-                      y1={38}
-                      y2={minute % 10 === 0 ? height - 20 : 49}
-                      stroke="var(--tpv-grid-line)"
-                      strokeWidth={
-                        minute % 60 === 0
-                          ? 2
-                          : minute % 30 === 0
-                            ? 1.3
-                            : minute % 10 === 0
-                              ? 0.6
-                              : 0.35
-                      }
-                      strokeDasharray={minute % 60 !== 0 && minute % 30 === 0 ? '6 4' : undefined}
-                    />
-                    <text x={x(minute) - 15} y={25} fill="var(--aero-text)" fontSize={11}>
-                      {formatMinute(minute)}
-                      {minute >= 1440 ? ' +1' : ''}
-                    </text>
-                  </g>
-                ))}
-                {timeScale >= 5 &&
-                  Array.from({ length: Math.ceil(maximum - minimum) + 1 }, (_, i) => minimum + i)
-                    .filter((minute) => minute % 5 !== 0)
-                    .map((minute) => (
-                      <g key={'minute-' + minute} stroke="var(--tpv-grid-line)" strokeWidth={0.6}>
-                        <line x1={x(minute)} x2={x(minute)} y1={38} y2={43} />
-                      </g>
-                    ))}
+                {gridLines.map((minute) => {
+                  const hour = minute % 60 === 0;
+                  const halfHour = minute % 30 === 0 && !hour;
+                  const major = minute % 10 === 0;
+                  return (
+                    <g key={minute}>
+                      <line
+                        x1={x(minute)}
+                        x2={x(minute)}
+                        y1={44}
+                        y2={major ? height - 20 : 49}
+                        stroke="var(--tpv-grid-line)"
+                        strokeWidth={hour ? 2 : halfHour ? 2 : major ? 0.75 : 0.55}
+                        strokeDasharray={halfHour ? '5 5' : undefined}
+                        opacity={major ? 1 : 0.75}
+                      />
+                      {(!live || major) && (
+                        <text
+                          className="tpv-inline-time"
+                          x={x(minute)}
+                          y={32}
+                          textAnchor="middle"
+                          fill="var(--aero-text)"
+                          fontSize={11}
+                        >
+                          {formatMinute(minute)}
+                          {minute >= 1440 ? ' +1' : ''}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
                 {stations.map((station) => (
                   <g
                     key={station.stationId}
@@ -1031,6 +1092,16 @@ export function TimetableGraph({
                     }}
                     style={{ cursor: 'pointer' }}
                   >
+                    {live && (
+                      <rect
+                        x={180}
+                        y={y(station.stationId) - 5}
+                        width={width - 200}
+                        height={10}
+                        fill={'url(#' + stationGridId + ')'}
+                        pointerEvents="none"
+                      />
+                    )}
                     <line
                       x1={175}
                       x2={width - 20}
@@ -1425,9 +1496,15 @@ export function TimetableGraph({
                       y1={35}
                       y2={height - 20}
                       stroke="#31bc36"
-                      strokeWidth={2}
+                      strokeWidth={live ? 3 : 2}
                     />
-                    <text x={x(current)} y={13} fontSize={11} fill="#31bc36">
+                    <text
+                      className="tpv-inline-time"
+                      x={x(current)}
+                      y={13}
+                      fontSize={11}
+                      fill="#31bc36"
+                    >
                       {formatMinute(current)}
                     </text>
                   </g>

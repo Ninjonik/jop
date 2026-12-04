@@ -175,8 +175,8 @@
   border-radius: 5px;
   background: var(--aero-panel-bg);
 }
-.comms-redesign .session-chat-message[data-own='true']:not([data-announcement]) {
-  background: color-mix(in srgb, var(--aero-panel-bg) 72%, var(--aero-ribbon-bg));
+.comms-redesign .session-chat-message:nth-of-type(even):not([data-announcement]) {
+  background: color-mix(in srgb, var(--aero-panel-bg) 89%, var(--aero-ribbon-bg));
 }
 .comms-redesign .session-chat-message[data-operating='true'] {
   border-inline-start: 3px solid var(--grid-row-selected-border);
@@ -234,11 +234,6 @@
 }
 .comms-redesign .edd-chat-presets > .edd-global-composer {
   max-height: min(250px, 33vh);
-}
-.comms-redesign .comms-message-kind {
-  font-size: 11px;
-  font-weight: 600;
-  margin-top: 5px;
 }
 .comms-redesign .session-chat-message[data-announcement='info'] {
   border-inline-start: 3px solid #3476cf;

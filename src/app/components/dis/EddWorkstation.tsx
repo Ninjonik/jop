@@ -5,7 +5,13 @@ import { WorkspacePage } from '@/app/components/ui/WorkspacePage';
 import { disFetch } from '@/lib/dis/api-client';
 import { useDisAuth } from '@/lib/dis/auth-context';
 import { operatingClockParts } from '@/lib/dis/clock';
-import { eddClock, type EddEntry, type EddMessage, type EddMovement } from '@/lib/dis/edd';
+import {
+  eddClock,
+  type EddEntry,
+  type EddHandover,
+  type EddMessage,
+  type EddMovement,
+} from '@/lib/dis/edd';
 import { trainCancellation } from '@/lib/dis/train-progress';
 import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useSessionClock } from '@/lib/dis/use-session-clock';
@@ -29,6 +35,7 @@ export type EddProps = {
   onSelectEntry?: (entry: EddEntry) => void;
 };
 export type EddSnapshot = {
+  handovers?: EddHandover[];
   canWrite?: boolean;
   operator?: string | null;
   records: EddEntry[];
@@ -83,6 +90,8 @@ export function EddWorkstation({
     [error, setError] = useState(''),
     [notice, setNotice] = useState('');
   const commandLock = useRef(false);
+  const [handoverText, setHandoverText] = useState<string>();
+  const pendingHandover = value.handovers?.find((item) => !item.to);
   const [creating, setCreating] = useState(false);
   const [manual, setManual] = useState({
     trainNumber: '',
@@ -111,7 +120,11 @@ export function EddWorkstation({
     setError('');
     setNotice('');
     try {
-      const result = await disFetch<{ record?: EddEntry }>('/api/dis/edd', {
+      const result = await disFetch<{
+        record?: EddEntry;
+        handovers?: EddHandover[];
+        message?: EddMessage;
+      }>('/api/dis/edd', {
         method: 'POST',
         body: JSON.stringify({ ...scope, ...payload }),
       });
@@ -122,6 +135,18 @@ export function EddWorkstation({
         setEditRevision(result.record.revision);
       setNotice('Uložené.');
       if ((payload as { command?: string }).command === 'send') playMessageSound('outgoing');
+      if (result.handovers)
+        applyConfirmed((previous) => ({ ...previous, handovers: result.handovers }));
+      if (result.message) {
+        const updated = result.message;
+        applyConfirmed((previous) => ({
+          ...previous,
+          messages: [
+            updated,
+            ...previous.messages.filter((message) => message.id !== updated.id),
+          ].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        }));
+      }
       if (result.record) {
         const saved = result.record;
         traffic.applyRecord(saved);
@@ -203,9 +228,50 @@ export function EddWorkstation({
               <AeroIcon name="add" /> {t('Mimoriadny vlak')}
             </button>
           )}
-          <span className="edd-muted">{t('Plán a prevádzkové zápisy sú oddelené.')}</span>
           <button className="aero-btn" disabled={busy} onClick={refresh}>
             <AeroIcon name="refresh" /> {t('Obnoviť')}
+          </button>
+          <button
+            type="button"
+            className="aero-btn"
+            disabled={!writable}
+            onClick={() => {
+              const active = value.records.filter(
+                (record) =>
+                  ['approaching', 'arrived'].includes(record.status) &&
+                  (!record.actualArrival || record.movement !== 'terminus'),
+              );
+              const answered = new Set(value.messages.map((message) => message.replyToId));
+              const reports = value.messages.filter(
+                (message) =>
+                  message.toStation === stationId &&
+                  ['offer', 'expected'].includes(message.kind) &&
+                  !answered.has(message.id),
+              );
+              setHandoverText(
+                [
+                  ...active.map((record) =>
+                    [
+                      record.trainType,
+                      record.trainNumber,
+                      record.track && t('Koľaj') + ' ' + record.track,
+                      record.notes,
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+                  ),
+                  ...reports.map(
+                    (message) =>
+                      t('Čaká na potvrdenie') + ' · ' + message.trainNumber + ' · ' + message.time,
+                  ),
+                ]
+                  .join('\n')
+                  .slice(0, 4000),
+              );
+            }}
+          >
+            <AeroIcon name="staff" />{' '}
+            {t(pendingHandover ? 'Otvorená odovzdávka' : 'Odovzdávka služby')}
           </button>
           <button className="aero-btn" onClick={() => window.print()}>
             <AeroIcon name="print" /> {t('Tlač denníka')}
@@ -275,6 +341,7 @@ export function EddWorkstation({
         <main className="edd-diary">
           {loading && <p className="p-3">{t('Načítavam denník...')}</p>}
           <EddJournalGrid
+            active={active}
             records={records}
             timetables={traffic.value.timetables}
             controlledStations={[stationId, ...value.contacts.map((c) => c.stationId)]}
@@ -284,6 +351,7 @@ export function EddWorkstation({
             writable={writable}
             onCommand={command}
             messages={value.messages}
+            handovers={value.handovers}
             stationId={stationId}
             isCancelled={cancelledAt}
             onOpen={(record) => traffic.openTrain(record.trainNumber)}
@@ -297,6 +365,68 @@ export function EddWorkstation({
                 );
             }}
           />
+          {handoverText !== undefined && (
+            <GvdDialog title={t('Odovzdávka služby')} onClose={() => setHandoverText(undefined)}>
+              <div className="edd-handover-dialog">
+                {pendingHandover ? (
+                  <>
+                    <strong>
+                      {pendingHandover.from} · {pendingHandover.date} · {pendingHandover.time}
+                    </strong>
+                    <p>{pendingHandover.text}</p>
+                    <button
+                      className="aero-btn"
+                      disabled={busy || !writable}
+                      onClick={async () => {
+                        if (
+                          await command({
+                            command: 'handover',
+                            action:
+                              pendingHandover.fromId === profile?.userId ? 'withdraw' : 'accept',
+                            id: pendingHandover.id,
+                          })
+                        )
+                          setHandoverText(undefined);
+                      }}
+                    >
+                      {t(
+                        pendingHandover.fromId === profile?.userId
+                          ? 'Stiahnuť odovzdávku'
+                          : 'Prevziať službu',
+                      )}
+                    </button>
+                  </>
+                ) : (
+                  <form
+                    onSubmit={async (event) => {
+                      event.preventDefault();
+                      if (
+                        await command({ command: 'handover', action: 'offer', text: handoverText })
+                      )
+                        setHandoverText(undefined);
+                    }}
+                  >
+                    <label>
+                      {t('Poznámka k odovzdávke')}
+                      <textarea
+                        className="aero-input"
+                        required
+                        maxLength={4000}
+                        value={handoverText}
+                        onChange={(event) => setHandoverText(event.target.value)}
+                      />
+                    </label>
+                    <button
+                      className="aero-btn"
+                      disabled={busy || !writable || !handoverText.trim()}
+                    >
+                      {t('Odovzdať službu')}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </GvdDialog>
+          )}
           {selected && (
             <GvdDialog
               title={t('Údaje vlaku') + ' · ' + selected.trainNumber}
@@ -443,9 +573,6 @@ export function EddWorkstation({
         </main>
       </div>
       <footer className="edd-footer">
-        {t(
-          'Zápis ani správa nemenia návestidlá a neuvoľňujú traťový oddiel. Odhlášku na pulte vykonajte samostatne.',
-        )}
         {preferenceError && <span> {t(preferenceError)}</span>}
       </footer>
     </WorkspacePage>

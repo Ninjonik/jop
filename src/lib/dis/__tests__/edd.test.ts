@@ -148,3 +148,32 @@ test('manual minute offsets retain the correct date and never add seconds', () =
   for (const offset of [NaN, Infinity, 1.5, 1441, -1441])
     assert.throws(() => offsetEddTime('15:34', '2005-06-01', offset));
 });
+
+test('Z1 presets distinguish passage, alternate track, acknowledgement and arrival query', () => {
+  const report: EddMessage = {
+    ...message,
+    kind: 'expected',
+    trainNumber: '3150',
+    time: '15:20',
+    passage: true,
+    lineTrack: '2',
+    operator: 'Novák',
+    ...stationForms('Veselé'),
+  };
+  assert.match(formatEddMessage(report, 'sk'), /Vlak 3150 prejde vo Veselom o 15:20 po 2\. koľaji/);
+  assert.match(
+    formatEddMessage(
+      { ...report, kind: 'accept', expectedDepartureReply: true, receivingStation: 'Kolárovo' },
+      'sk',
+    ),
+    /Rozumiem, Kolárovo/,
+  );
+  assert.match(
+    formatEddMessage({ ...report, kind: 'offer' }, 'sk'),
+    /po 2\. koľaji vlak 3150 s prechodom vo Veselom/,
+  );
+  assert.match(
+    formatEddMessage({ ...report, kind: 'query', destinationGenitive: 'Kolárova' }, 'sk'),
+    /Došiel vlak 3150 do Kolárova/,
+  );
+});

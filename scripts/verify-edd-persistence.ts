@@ -529,18 +529,20 @@ async function main() {
       },
     });
     await assert.rejects(sendDiaryMessage({ ...offer, requestId: randomUUID() }, a), /TZZ/);
-    await assert.rejects(
-      sendDiaryMessage({ ...offer, requestId: randomUUID(), kind: 'telephone-start', text: '' }, a),
-      /dôvod/,
-    );
-    await sendDiaryMessage(
+    const start = await sendDiaryMessage(
       {
         ...offer,
         requestId: randomUUID(),
         kind: 'telephone-start',
-        text: 'Skúška telefonického dorozumievania',
+        telephoneScope: 'full',
+        text: '',
       },
       a,
+    );
+    await assert.rejects(sendDiaryMessage({ ...offer, requestId: randomUUID() }, a), /TZZ/);
+    await receiveDiaryMessage(
+      { sessionId, stationId: 'vesele', id: start.message.id, acknowledge: true },
+      b,
     );
     const telephone = (
       await sendDiaryMessage(
@@ -605,9 +607,13 @@ async function main() {
       afterExpected[0].journal?.departure?.acceptedAt,
       phone[0].journal?.departure?.acceptedAt,
     );
-    await sendDiaryMessage(
-      { ...offer, requestId: randomUUID(), kind: 'telephone-end', trainNumber: '' },
+    const end = await sendDiaryMessage(
+      { ...offer, requestId: randomUUID(), kind: 'telephone-end', telephoneScope: 'full' },
       a,
+    );
+    await receiveDiaryMessage(
+      { sessionId, stationId: 'vesele', id: end.message.id, acknowledge: true },
+      b,
     );
     await assert.rejects(sendDiaryMessage({ ...offer, requestId: randomUUID() }, a), /TZZ/);
     console.log(
