@@ -14,7 +14,7 @@ export async function importRobloxPersonnel(groupId: string, apply: boolean) {
   let created = 0,
     alreadyPresent = roster.length - missing.length;
   if (apply) {
-    await ensurePersonnelCallsigns();
+    if (missing.length) await ensurePersonnelCallsigns();
     const db = disDatabase();
     for (const profile of roster) {
       const current = existingById.get(profile.userId);
@@ -39,7 +39,7 @@ export async function importRobloxPersonnel(groupId: string, apply: boolean) {
       try {
         await db.createDocument(databaseId, 'profiles', profile.userId, {
           ...profile,
-          callsign: await allocatePersonnelCallsign(profile.userId),
+          callsign: await allocatePersonnelCallsign(profile.userId, true),
         });
         created++;
       } catch (error) {
