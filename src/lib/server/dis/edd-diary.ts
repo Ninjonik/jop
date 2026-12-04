@@ -405,7 +405,7 @@ export async function editDiary(input: unknown, profile: UserProfile) {
       ...entry.eventDates,
       [c.event === 'passage' ? 'departure' : c.event]: actualDate,
     };
-    patch.dwell = c.event === 'arrival' && entry.movement !== 'terminus';
+    patch.dwell = c.event === 'arrival' && !patch.actualDeparture && entry.movement !== 'terminus';
     const arrivalStamp =
       patch.actualArrival &&
       `${patch.eventDates.arrival || actualDate}T${patch.actualArrival.padEnd(8, ':00')}`;

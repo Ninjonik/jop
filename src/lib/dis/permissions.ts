@@ -11,18 +11,32 @@ export function isDisAdministrator(role: UserRole | undefined): boolean {
   );
 }
 
+/** Senior staff may work either operational position without gaining administrator-only powers. */
+export function canUseAllWorkingModes(role: UserRole | undefined): boolean {
+  return (
+    isDisAdministrator(role) ||
+    role === 'driver_instructor' ||
+    role === 'dispatcher_instructor' ||
+    role === 'operations_dispatcher' ||
+    role === 'vehicle_manager' ||
+    role === 'relations_manager'
+  );
+}
+
 export function hasDisRole(role: UserRole | undefined, allowed: readonly UserRole[]): boolean {
   return (
     role !== undefined &&
     (isDisAdministrator(role) ||
       allowed.includes(role) ||
-      (role === 'operations_dispatcher' && allowed.includes('dispatcher_manager')))
+      (role === 'operations_dispatcher' && allowed.includes('dispatcher_manager')) ||
+      (canUseAllWorkingModes(role) &&
+        (allowed.includes('dispatcher') || allowed.includes('driver'))))
   );
 }
 
 export type WorkingMode = 'admin' | 'dispatcher' | 'driver';
 export function canUseWorkingMode(role: UserRole, mode: WorkingMode) {
-  if (isDisAdministrator(role)) return true;
+  if (canUseAllWorkingModes(role)) return true;
   if (mode === 'dispatcher')
     return ['dispatcher', 'dispatcher_trainee', 'dispatcher_instructor'].includes(role);
   if (mode === 'driver')

@@ -58,16 +58,13 @@ export type EddEntry = EddRecord & {
   lockedEvents?: Partial<Record<'arrival' | 'departure', string>>;
 };
 export function canRecord(entry: EddEntry, event: EddEvent) {
-  if (['cancelled', 'departed', 'passed'].includes(entry.status)) return false;
+  if (['cancelled', 'passed'].includes(entry.status)) return false;
   if (event === 'arrival')
     return !entry.actualArrival && ['stop', 'terminus', 'pass'].includes(entry.movement);
+  if (entry.status === 'departed') return false;
   if (event === 'passage')
     return entry.movement === 'pass' && !entry.actualArrival && !entry.actualDeparture;
-  return (
-    !entry.actualDeparture &&
-    (entry.movement === 'origin' ||
-      (['stop', 'pass'].includes(entry.movement) && !!entry.actualArrival))
-  );
+  return !entry.actualDeparture && ['stop', 'origin', 'pass'].includes(entry.movement);
 }
 export function timeSeconds(time: string) {
   const [h, m, s = 0] = time.split(':').map(Number);
@@ -82,8 +79,14 @@ export function movementPatch(entry: EddEntry, event: EddEvent, time: string, co
     (event === 'passage' && entry.movement !== 'pass')
   )
     throw new Error('Tento druh pohybu nepatrí vlaku.');
-  const planned = event === 'arrival' ? entry.schedArrival : entry.schedDeparture;
-  const delay = planned ? ((timeSeconds(time) - timeSeconds(planned) + 129600) % 86400) - 43200 : 0;
+  // Backfilling arrival must preserve the already-recorded departure's deviation.
+  const backfillArrival = event === 'arrival' && !!entry.actualDeparture;
+  const planned =
+    event === 'arrival' && !backfillArrival ? entry.schedArrival : entry.schedDeparture;
+  const observed = backfillArrival ? entry.actualDeparture : time;
+  const delay = planned
+    ? ((timeSeconds(observed) - timeSeconds(planned) + 129600) % 86400) - 43200
+    : 0;
   return {
     actualArrival: event === 'arrival' ? time : entry.actualArrival,
     actualDeparture: event === 'arrival' ? entry.actualDeparture : time,
