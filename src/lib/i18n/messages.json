@@ -1,4 +1,8 @@
 {
+  "Druh pohybu tohto vlaku určuje GVD.": ["Druh pohybu tohto vlaku určuje GVD.", "The timetable determines this train movement type."],
+  "Vlak s týmto číslom už v stanici existuje. Vyberte ho v Denníku alebo v Pláne vlakov.": ["Vlak s týmto číslom už v stanici existuje. Vyberte ho v Denníku alebo v Pláne vlakov.", "A train with this number already exists at this station. Select it in the diary or train plan."],
+  "Záznam bol zlúčený s vlakom z GVD. Obnovte denník.": ["Záznam bol zlúčený s vlakom z GVD. Obnovte denník.", "This entry was consolidated into the timetable train. Refresh the diary."],
+  "Vlak už existuje. Použijú sa jeho uložené údaje.": ["Vlak už existuje. Použijú sa jeho uložené údaje.", "This train already exists. Its saved details will be used."],
   "Roblox skupinu sa nepodarilo obnoviť. Zobrazený je uložený personál.": ["Roblox skupinu sa nepodarilo obnoviť. Zobrazený je uložený personál.", "The Roblox group could not be refreshed. Showing saved personnel."],
   "Riadok": ["Riadok", "Row"],
   "Východisková stanica": ["Východisková stanica", "Origin"],

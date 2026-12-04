@@ -43,6 +43,7 @@ export type EddEntry = EddRecord & {
   blockWorking?: Partial<Record<'arrival' | 'departure', import('./edd-block').BlockMethod>>;
   journalStartedAt?: string;
   journalStandalone?: boolean;
+  supersededBy?: string;
   disruption?: { category: string; minutes: number; explanation: string };
   revision: number;
   movement: EddMovement;

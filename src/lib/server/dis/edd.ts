@@ -7,7 +7,7 @@ import { clockSchema, stationKey, type Timetable } from '@/lib/dis/timetable';
 import { trainCategorySchema } from '@/lib/dis/train-categories';
 import { getStationDisplayName } from '@/lib/station/display-name';
 import { isPublicStation } from '@/lib/station/visibility';
-import { AppwriteException, ID, Query, type Models } from 'node-appwrite';
+import { AppwriteException, Query, type Models } from 'node-appwrite';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { sessionRepository } from '../repositories/session-repository';
@@ -129,62 +129,65 @@ export async function listEdd(scope: DisScope) {
   return [
     ...(await projectDiary(imported ? await listStoredEdd(scope) : records, hints)),
     ...standalone,
-  ].map((record) => {
-    const previous = neighbours.find(
-      (n) =>
-        n.stationId === predecessors.get(record.$id) &&
-        n.timetableId === record.timetableId &&
-        n.trainNumber === record.trainNumber,
-    );
-    return {
-      ...record,
-      ...onward.get(record.$id),
-      suggestedLineTracks: suggestedTracks.get(record.$id),
-      neighbourStations: {
-        arrival: predecessors.get(record.$id),
-        departure: controlledAreas.find(
-          (a) => getStationDisplayName(a.stationId) === onward.get(record.$id)?.nextControlledArea,
-        )?.stationId,
-      },
-      blockWorking:
-        session && board
-          ? {
-              arrival: predecessors.has(record.$id)
-                ? blockMethod(session, [board], scope.stationId, predecessors.get(record.$id)!)
-                : undefined,
-              departure: (() => {
-                const next = controlledAreas.find(
-                  (a) =>
-                    getStationDisplayName(a.stationId) ===
-                    onward.get(record.$id)?.nextControlledArea,
-                );
-                return next
-                  ? blockMethod(session, [board], scope.stationId, next.stationId)
-                  : undefined;
-              })(),
-            }
-          : {},
-      ...((previous?.actualDeparture || previous?.journal?.departure?.expectedDeparture) && {
-        journal: {
-          ...record.journal,
-          arrival: {
-            ...record.journal?.arrival,
-            ...(previous?.journal?.departure?.expectedDeparture && {
-              expectedDeparture: previous.journal.departure.expectedDeparture,
-            }),
-            ...(previous?.actualDeparture && {
-              neighbourDeparture: {
-                value: previous.actualDeparture,
-                date: previous.eventDates?.departure || '',
-                source: 'neighbour-record',
-                at: previous.history?.at(-1)?.at || '',
-              },
-            }),
-          },
+  ]
+    .filter((record) => !record.supersededBy)
+    .map((record) => {
+      const previous = neighbours.find(
+        (n) =>
+          n.stationId === predecessors.get(record.$id) &&
+          n.timetableId === record.timetableId &&
+          n.trainNumber === record.trainNumber,
+      );
+      return {
+        ...record,
+        ...onward.get(record.$id),
+        suggestedLineTracks: suggestedTracks.get(record.$id),
+        neighbourStations: {
+          arrival: predecessors.get(record.$id),
+          departure: controlledAreas.find(
+            (a) =>
+              getStationDisplayName(a.stationId) === onward.get(record.$id)?.nextControlledArea,
+          )?.stationId,
         },
-      }),
-    };
-  });
+        blockWorking:
+          session && board
+            ? {
+                arrival: predecessors.has(record.$id)
+                  ? blockMethod(session, [board], scope.stationId, predecessors.get(record.$id)!)
+                  : undefined,
+                departure: (() => {
+                  const next = controlledAreas.find(
+                    (a) =>
+                      getStationDisplayName(a.stationId) ===
+                      onward.get(record.$id)?.nextControlledArea,
+                  );
+                  return next
+                    ? blockMethod(session, [board], scope.stationId, next.stationId)
+                    : undefined;
+                })(),
+              }
+            : {},
+        ...((previous?.actualDeparture || previous?.journal?.departure?.expectedDeparture) && {
+          journal: {
+            ...record.journal,
+            arrival: {
+              ...record.journal?.arrival,
+              ...(previous?.journal?.departure?.expectedDeparture && {
+                expectedDeparture: previous.journal.departure.expectedDeparture,
+              }),
+              ...(previous?.actualDeparture && {
+                neighbourDeparture: {
+                  value: previous.actualDeparture,
+                  date: previous.eventDates?.departure || '',
+                  source: 'neighbour-record',
+                  at: previous.history?.at(-1)?.at || '',
+                },
+              }),
+            },
+          },
+        }),
+      };
+    });
 }
 export function timetableEntryId(scope: DisScope, timetableId: string, index: number) {
   return createHash('sha256')
@@ -212,17 +215,37 @@ export async function createEdd(body: unknown, profile: UserProfile) {
   const command = createSchema.parse(body);
   await requireStationClaim(command.sessionId, command.stationId, profile);
   await requireStation(command);
+  if ((await listEdd(command)).some((record) => record.trainNumber === command.trainNumber))
+    throw new DisError(
+      409,
+      'Vlak s týmto číslom už v stanici existuje. Vyberte ho v Denníku alebo v Pláne vlakov.',
+    );
   if (!command.movement && !command.schedArrival && !command.schedDeparture)
     throw new DisError(400, 'Zadajte aspoň jeden plánovaný čas.');
   const { movement, ...stored } = command;
-  const record = await disDatabase().createDocument(databaseId, 'edd_records', ID.unique(), {
-    ...stored,
-    actualArrival: '',
-    actualDeparture: '',
-    delayMinutes: 0,
-    status: 'scheduled',
-    reportedBy: profile.userId,
-  });
+  // Concurrent submissions for the same manual train must share one identity.
+  const manualId = createHash('sha256')
+    .update(JSON.stringify(['manual', command.sessionId, command.stationId, command.trainNumber]))
+    .digest('hex')
+    .slice(0, 36);
+  let record;
+  try {
+    record = await disDatabase().createDocument(databaseId, 'edd_records', manualId, {
+      ...stored,
+      actualArrival: '',
+      actualDeparture: '',
+      delayMinutes: 0,
+      status: 'scheduled',
+      reportedBy: profile.userId,
+    });
+  } catch (error) {
+    if (error instanceof AppwriteException && error.code === 409)
+      throw new DisError(
+        409,
+        'Vlak s týmto číslom už v stanici existuje. Vyberte ho v Denníku alebo v Pláne vlakov.',
+      );
+    throw error;
+  }
   const [entry] = await projectDiary([record as unknown as EddRecord]);
   const journalStartedAt = new Date().toISOString();
   const chosenMovement = movement || entry.movement;

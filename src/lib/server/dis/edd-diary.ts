@@ -97,7 +97,8 @@ export async function projectDiary(
     const record = byId.get(id);
     return (
       record &&
-      record.revision === 0 &&
+      !record.actualArrival &&
+      !record.actualDeparture &&
       (record.movement !== hint.movement || record.timetableId !== hint.timetableId)
     );
   });
@@ -134,8 +135,8 @@ export async function projectDiary(
     await collection.bulkWrite(
       changedHints.map(([id, hint]) => ({
         updateOne: {
-          filter: { _id: entryKey({ ...records[0], $id: id }), revision: 0 },
-          update: { $set: hint },
+          filter: { _id: entryKey({ ...records[0], $id: id }), revision: byId.get(id)!.revision },
+          update: { $set: hint, $inc: { revision: 1 } },
         },
       })),
     );
@@ -199,6 +200,8 @@ export async function editDiary(input: unknown, profile: UserProfile) {
   const _id = entryKey({ ...c, $id: c.id });
   const entry = await collection.findOne({ _id });
   if (!entry) throw new DisError(404, 'Záznam nepatrí vybranej stanici.');
+  if (entry.supersededBy)
+    throw new DisError(409, 'Záznam bol zlúčený s vlakom z GVD. Obnovte denník.');
   if (entry.revision !== c.expectedRevision)
     throw new DisError(409, 'Záznam zmenil iný používateľ. Obnovte denník.');
   if (['train', 'record', 'correct'].includes(c.action)) {
@@ -415,6 +418,8 @@ export async function editDiary(input: unknown, profile: UserProfile) {
     if (arrivalStamp && departureStamp && arrivalStamp > departureStamp)
       throw new DisError(400, 'Odchod je pred príchodom. Skontrolujte dátum a čas.');
   } else if (c.action === 'details') {
+    if (entry.timetableId && c.movement && c.movement !== entry.movement)
+      throw new DisError(409, 'Druh pohybu tohto vlaku určuje GVD.');
     if (
       c.movement &&
       c.movement !== entry.movement &&
