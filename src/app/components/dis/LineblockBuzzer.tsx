@@ -4,7 +4,11 @@ import { useTranslation } from '@/lib/i18n/client';
 import type { StationDocument } from '@/lib/station/domain';
 import { getLineblockAudioState } from '@/lib/station/lineblock-audio';
 import { useEffect, useRef, useState } from 'react';
-import { lineblockSoundPaths, playLineblockAudio } from './lineblock-audio';
+import {
+  createLineblockRequestPlayer,
+  lineblockSoundPaths,
+  playLineblockAudio,
+} from './lineblock-audio';
 
 export function LineblockBuzzer({
   station,
@@ -54,15 +58,15 @@ export function LineblockBuzzer({
 
   useEffect(() => {
     if (!scope || !requestKey || settings.lineblockVolume <= 0) return;
-    const sound = new Audio(lineblockSoundPaths.request);
-    sound.loop = true;
+    const sound = createLineblockRequestPlayer();
     let active = true;
     const play = () => {
       if (!active) return;
-      void playLineblockAudio(sound)
+      void sound
+        .play()
         .then(() => {
           if (active) setBlocked(null);
-          else sound.pause();
+          else sound.stop();
         })
         .catch(() => {
           if (active) setBlocked('request');
@@ -74,9 +78,7 @@ export function LineblockBuzzer({
     window.addEventListener('keydown', play);
     return () => {
       active = false;
-      sound.pause();
-      sound.removeAttribute('src');
-      sound.load();
+      sound.stop();
       retry.current = null;
       window.removeEventListener('pointerdown', play);
       window.removeEventListener('keydown', play);

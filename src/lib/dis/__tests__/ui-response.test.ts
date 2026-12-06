@@ -1,5 +1,6 @@
 import { ApproachBell } from '@/app/components/dis/ApproachBell';
 import { DocumentCenterView } from '@/app/components/dis/DocumentCenterView';
+import { createLineblockRequestPlayer } from '@/app/components/dis/lineblock-audio';
 import { LineblockBuzzer } from '@/app/components/dis/LineblockBuzzer';
 import { PassengerBoardsPanel } from '@/app/components/dis/PassengerBoardsView';
 import { useRadioTerminal } from '@/app/components/dis/RadioTerminal';
@@ -1254,4 +1255,70 @@ test('lineblock buzzer uses confirmed transitions, deduplicates snapshots and st
   station = { ...station, stationId: 'b' };
   await view.render();
   assert.ok(sounds[0].pauses > 0);
+});
+
+test('lineblock continuous buffer loops once without restarting on repeated play', async (context) => {
+  const sources: {
+    loop: boolean;
+    starts: number;
+    stops: number;
+    buffer?: unknown;
+    connect: () => void;
+    disconnect: () => void;
+    start: () => void;
+    stop: () => void;
+  }[] = [];
+  let closes = 0;
+  class TestContext {
+    destination = {};
+    createGain() {
+      return { gain: { value: 0 }, connect() {}, disconnect() {} };
+    }
+    createBufferSource() {
+      const source = {
+        loop: false,
+        starts: 0,
+        stops: 0,
+        connect() {},
+        disconnect() {},
+        start() {
+          this.starts++;
+        },
+        stop() {
+          this.stops++;
+        },
+      };
+      sources.push(source);
+      return source;
+    }
+    async resume() {}
+    async close() {
+      closes++;
+    }
+    async decodeAudioData() {
+      return {};
+    }
+  }
+  const audioDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
+  const originalFetch = globalThis.fetch;
+  Object.defineProperty(globalThis, 'AudioContext', { configurable: true, value: TestContext });
+  globalThis.fetch = async () =>
+    ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }) as Response;
+  context.after(() => {
+    globalThis.fetch = originalFetch;
+    if (audioDescriptor) Object.defineProperty(globalThis, 'AudioContext', audioDescriptor);
+    else Reflect.deleteProperty(globalThis, 'AudioContext');
+  });
+  const player = createLineblockRequestPlayer();
+  await Promise.all([player.play(), player.play()]);
+  await player.play();
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].loop, true);
+  assert.equal(sources[0].starts, 1, 'no seek/restart between repetitions or retry clicks');
+  player.stop();
+  player.stop();
+  await player.play();
+  assert.equal(sources[0].stops, 1);
+  assert.equal(closes, 1);
+  assert.equal(sources.length, 1);
 });

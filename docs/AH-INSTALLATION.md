@@ -1,5 +1,7 @@
 # AH-83 / AH-82A integration and commissioning
 
+For the complete step-by-step installation, first AH-82A and then conversion to AH-83, see [AH setup tutorial](AH-SETUP-TUTORIAL.md). The optional read-only Studio checker is in `roblox/StudioTools/ValidateAhInstallation.lua`; its deterministic contracts run with `node --import tsx scripts/verify-ah-installation.ts <luau executable>`.
+
 This change is additive and is not a conversion of the existing Kolárovo–Veselé RPB. There are no existing physical `blockSignal` installations to migrate. Do not change the RPB sensors or its links to try this feature.
 
 ## Reference and scope
@@ -96,16 +98,16 @@ The follow-up review corrected an overly broad earlier interpretation of table 8
 
 ## Acoustic indications and repeated AH-82A cycles
 
-The audio follows SŽ Z1 §14.2.1.1c (AH-83 consent receipt) and §14.2.1.4c (acoustic request at the station asked to transfer consent). Exact historical timbre and duration are not prescribed by those passages. Audio now uses the owner-supplied `vyzva.wav`: AH-83 plays the byte-identical recording once, while AH-82A loops a phase-matched steady portion without the fade-out.
+The audio follows SŽ Z1 §14.2.1.1c (AH-83 consent receipt) and §14.2.1.4c (acoustic request at the station asked to transfer consent). Exact historical timbre and duration are not prescribed by those passages. Audio uses two separately supplied recordings: AH-83 plays the byte-identical original `vyzva.wav` once; AH-82A loops the new continuous `vyzva.mp3`, decoded to PCM with encoder padding removed and a phase-matched loop join.
 
 | Event                                   | Where it sounds                      | Behaviour                                                                                                                                                      |
 | --------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | New AH-83 consent receipt               | Station receiving consent            | One short buzzer; not replayed by duplicate snapshots or initial page load.                                                                                    |
-| Pending AH-82A consent-transfer request | Current consent holder being asked   | Pulsed loop, stopped by confirmed acceptance/cancellation, losing the station claim, mute or leaving the session. A pending request on reload remains audible. |
+| Pending AH-82A consent-transfer request | Current consent holder being asked   | Continuous buzz, stopped by confirmed acceptance/cancellation, losing the station claim, mute or leaving the session. A pending request on reload remains audible. |
 | Approach / RPB arrival bell             | Existing receiving-station bell path | Existing sound and sensor timing retained. Panel acknowledgement now also stops the client loop once its token is removed.                                     |
 
 In DiS Settings, **Hlasitosť traťových bzučiakov** controls the new cues independently (55% default). The existing selected speaker is honoured. Browser playback denial displays a retry action; request retries are removed when the request ends. Claimed-station alarms remain enabled while viewing another DiS workspace. No request sound is played merely because a user clicks a button before the server confirms the operation.
 
 The disconnected preview has the same player, volume setting and a **Vyskúšať bzučiak** button. Its AH-82A whole-line sensor now marks the simulated departure as used regardless of its labelled endpoint; this removes a stale preview route flag that wrongly prevented a second departure from the opposite endpoint. Canonical AH-82A block/arrival safeguards are unchanged.
 
-Reproduce with `python scripts/prepare-lineblock-sounds.py public/sounds/lineblock-consent-vyzva.wav` using a separate source path if replacing that file. WAVs retain mono 44,100 Hz, 16-bit PCM. The AH-83 asset is byte-identical to the supplied source; the AH-82A loop preserves pitch and level, excludes the fade-out and uses a phase-matched 40 ms overlap. Trigger rules, volume and speaker controls are unchanged.
+Reproduce with `python scripts/prepare-lineblock-sounds.py path/to/vyzva.mp3 --ffmpeg path/to/ffmpeg`. AH-83 remains byte-identical to its original source. AH-82A preserves the new recording’s pitch and volume, with only encoder padding removed and a phase-matched 20 ms overlap at the join; no level stabilization is applied. Modern browsers use a looping AudioBufferSourceNode for sample-continuous playback without media-element seek gaps. The preview test button uses the selected AH type and offers explicit Stop for the continuous AH-82A test. Trigger rules, volume and speaker controls are unchanged.

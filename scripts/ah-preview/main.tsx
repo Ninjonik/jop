@@ -1,5 +1,9 @@
 import { LineblockBuzzer } from '@/app/components/dis/LineblockBuzzer';
-import { lineblockSoundPaths, playLineblockAudio } from '@/app/components/dis/lineblock-audio';
+import {
+  createLineblockRequestPlayer,
+  lineblockSoundPaths,
+  playLineblockAudio,
+} from '@/app/components/dis/lineblock-audio';
 import { AhTileControls } from '@/app/components/runtime/AhTileControls';
 import TileSvg from '@/app/components/tiles/TileSvg';
 import { stateGroups, tiles } from '@/app/data/tiles';
@@ -24,7 +28,7 @@ import {
   placePieceAt,
 } from '@/lib/station/layout';
 import '@/styles/aero-theme.css';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './preview.css';
 function fixture(variant: AhConfiguration['variant'], arrangement: AhConfiguration['arrangement']) {
@@ -114,6 +118,25 @@ function App() {
   const [view, setView] = useState(() => fixture('ah83', 'split'));
   const [error, setError] = useState('');
   const [dark, setDark] = useState(false);
+  const testSound = useRef<{ play: () => Promise<void>; stop: () => void } | null>(null);
+  const [testing, setTesting] = useState(false);
+  const stopTestSound = () => {
+    testSound.current?.stop();
+    testSound.current = null;
+    setTesting(false);
+  };
+  useEffect(
+    () => () => {
+      testSound.current?.stop();
+      testSound.current = null;
+    },
+    [],
+  );
+  useEffect(() => {
+    void testSound.current
+      ?.play()
+      .catch(() => setError('Zvuk je zablokovaný. Skontrolujte povolenie zvuku.'));
+  }, [audioSettings.lineblockVolume]);
   const update = (fn: (v: typeof view) => void) => {
     try {
       const next = structuredClone(view);
@@ -154,6 +177,7 @@ function App() {
           aria-label="Ukážka typu"
           value={view.config.variant + ':' + view.config.arrangement}
           onChange={(e) => {
+            stopTestSound();
             const [variant, arrangement] = e.target.value.split(':');
             setView(
               fixture(
@@ -194,12 +218,43 @@ function App() {
         <button
           className="aero-btn"
           onClick={() => {
-            void playLineblockAudio(new Audio(lineblockSoundPaths.consent)).catch(() =>
-              setError('Zvuk je zablokovaný. Skontrolujte povolenie zvuku.'),
-            );
+            if (testing) {
+              stopTestSound();
+              return;
+            }
+            testSound.current?.stop();
+            const continuous = view.config.variant === 'ah82a';
+            const sound = new Audio(lineblockSoundPaths.consent);
+            const player = continuous
+              ? createLineblockRequestPlayer()
+              : {
+                  play: () => playLineblockAudio(sound),
+                  stop: () => sound.pause(),
+                };
+            testSound.current = player;
+            setTesting(continuous);
+            sound.onended = () => {
+              if (testSound.current === player) {
+                testSound.current = null;
+                setTesting(false);
+              }
+            };
+            void player
+              .play()
+              .then(() => {
+                if (testSound.current !== player) player.stop();
+              })
+              .catch(() => {
+                if (testSound.current === player) {
+                  player.stop();
+                  testSound.current = null;
+                  setTesting(false);
+                  setError('Zvuk je zablokovaný. Skontrolujte povolenie zvuku.');
+                }
+              });
           }}
         >
-          Vyskúšať bzučiak
+          {testing ? 'Vypnúť skúšobný bzučiak' : 'Vyskúšať bzučiak'}
         </button>
       </div>
       <section className="ah-panels">
@@ -376,4 +431,8 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById('root')!).render(<App />);
+const root = createRoot(document.getElementById('root')!);
+root.render(<App />);
+// Dispose audio players as well as the React tree during preview hot reload.
+const hot = (import.meta as ImportMeta & { hot?: { dispose: (callback: () => void) => void } }).hot;
+hot?.dispose(() => root.unmount());
