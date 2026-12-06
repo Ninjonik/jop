@@ -12,7 +12,7 @@ import type { ChangeEvent, MouseEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { StateGroupRegistry, TileCatalog } from '@/app/components/tiles/tile-catalog';
-import type { StationDocument } from '@/lib/station/domain';
+import { normalizeStationLayout, type StationDocument } from '@/lib/station/domain';
 
 import EditorControls from './components/EditorControls';
 import PlacementToolbar from './components/PlacementToolbar';
@@ -340,10 +340,12 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
     }
 
     const parsed = JSON.parse(await file.text()) as EditorState;
-    setEditorState({
-      ...parsed,
-      connections: parsed.connections ?? {},
-    });
+    setEditorState(
+      normalizeStationLayout({
+        ...parsed,
+        connections: parsed.connections ?? {},
+      }),
+    );
     setDraftWidth(parsed.width);
     setDraftHeight(parsed.height);
     setSelectedCells([]);

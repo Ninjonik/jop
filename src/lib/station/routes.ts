@@ -1502,7 +1502,7 @@ export type SignalRoutePlan = {
   clearsStation: boolean;
 };
 
-type NormalSignalAspect = 'default' | 'caution' | 'departure';
+type NormalSignalAspect = 'danger' | 'caution' | 'departure';
 
 function getPlatformRouteKey(
   station: StationDocument,
@@ -1739,7 +1739,7 @@ function resolveSignalAspect(
 
   const plan = plans.get(pieceId);
   if (!plan) {
-    return 'default';
+    return 'danger';
   }
 
   if (plan.clearsStation) {
@@ -1756,7 +1756,7 @@ function resolveSignalAspect(
   const nextAspect = resolveSignalAspect(plan.nextSignalPieceId, plans, resolved, resolving);
   resolving.delete(pieceId);
 
-  const aspect = nextAspect === 'default' ? 'caution' : 'departure';
+  const aspect = nextAspect === 'danger' ? 'caution' : 'departure';
   resolved.set(pieceId, aspect);
   return aspect;
 }
@@ -1923,7 +1923,7 @@ export function applyActiveRouteVisualState(station: StationDocument, tiles: Til
 
     if (piece.state.groups.signal) {
       piece.state.groups.signal = {
-        state: 'default',
+        state: tiles[piece.type]?.groups?.signal?.defaultState ?? 'default',
         variant: 'normal',
       };
     }

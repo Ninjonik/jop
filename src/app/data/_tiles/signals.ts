@@ -37,8 +37,8 @@ export const signalTiles: TileCatalog = {
     },
     groups: {
       signal: {
-        states: ['default', 'danger', 'departure', 'caution', 'shunt'],
-        defaultState: 'default',
+        states: ['danger', 'departure', 'caution', 'shunt'],
+        defaultState: 'danger',
       },
       occupation: { states: ['default', 'reserved', 'occupied'], defaultState: 'default' },
     },
@@ -135,8 +135,8 @@ export const signalTiles: TileCatalog = {
     },
     groups: {
       signal: {
-        states: ['default', 'danger', 'departure', 'caution', 'shunt'],
-        defaultState: 'default',
+        states: ['danger', 'departure', 'caution', 'shunt'],
+        defaultState: 'danger',
       },
     },
     texts: {
@@ -174,8 +174,8 @@ export const signalTiles: TileCatalog = {
     },
     groups: {
       signal: {
-        states: ['default', 'danger', 'departure', 'caution', 'shunt'],
-        defaultState: 'default',
+        states: ['danger', 'departure', 'caution', 'shunt'],
+        defaultState: 'danger',
       },
       occupation: {
         states: ['default', 'reserved', 'occupied'],

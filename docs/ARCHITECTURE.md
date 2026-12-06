@@ -605,6 +605,20 @@ Verify registered arrivals, repeated reports, recovery and both endpoints with
 Active routes persist an ordered `path`. `reservedOccupations` is intentionally
 not used as a movement path because it is an unordered visual aggregation.
 
+Block and entry signals use explicit `danger` as their inactive state; layout
+normalization maps their legacy signal `default` selections to `danger`. Other
+signal families retain their existing inactive representations.
+
+A newly occupied interior section of a normal route cancels that entire route
+when free reservations remain before and after the occupation in its ordered
+path. This applies to physical reports, mock placement and mock movement, while
+normal contiguous progress and compatible crossover branches remain valid.
+Cancellation preserves physical occupancy and switch alignment, stops queued
+mock movement using the cancelled route, and sends a station-scoped RADIOSTOP
+chat alarm to that station and its identified local drivers. It does not open a
+voice broadcast or apply Roblox brakes. The regression surface is
+`node --env-file=.env.local --import tsx scripts/verify-interrupted-route.ts`.
+
 An entered route may retain reservations under a train while a newer route uses
 the same source control. Source cancellation prefers the route whose starting
 signal has not been passed; the retained route keeps its occupied reservations.

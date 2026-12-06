@@ -1063,7 +1063,11 @@ function normalizePieceRecord(pieceId: string, piece: PieceRecord): PieceRecord 
       groups: Object.fromEntries(
         Object.entries(defaultGroups).map(([groupKey, defaultSelection]) => [
           groupKey,
-          existingGroups[groupKey] ?? { ...defaultSelection },
+          groupKey === 'signal' &&
+          defaultSelection.state === 'danger' &&
+          existingGroups[groupKey]?.state === 'default'
+            ? { ...existingGroups[groupKey], state: 'danger' }
+            : (existingGroups[groupKey] ?? { ...defaultSelection }),
         ]),
       ),
       texts: {
