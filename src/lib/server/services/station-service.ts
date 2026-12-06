@@ -3,10 +3,12 @@ import {
   ahConfiguration,
   ahSectionState,
   ahState,
+  canAhDepart,
   observeAhSection,
   operateAh,
   projectAh,
   releaseAhSection,
+  reserveAhDeparture,
   type AhCommand,
   type AhSection,
 } from '@/lib/station/automatic-block';
@@ -2622,10 +2624,9 @@ async function setOutboundRouteLineblockStates(
     const state = ahState(session, linked.link);
     const side = linked.link.a.stationId === station.stationId ? 'a' : 'b';
     if (nextStates.local === 'sending') {
-      if (state.sender !== side)
-        throw new Error('AH departure requires this station to hold consent.');
-      state.locked[side] = true;
-      state.request = null;
+      if (!canAhDepart(state, config, side))
+        throw new Error('AH departure requires consent and an available departure section.');
+      reserveAhDeparture(state, side);
     } else if (config.variant === 'ah82a') state.locked[side] = false;
     projectAh(station, session);
     projectAh(remoteStation, session);
@@ -4564,10 +4565,6 @@ export const stationService = {
         if (input.occupied && !input.unknown) {
           const state = ahState(session, linked.link);
           const nearSide = input.ahSection === 'far' ? (side === 'a' ? 'b' : 'a') : side;
-          if (config.arrangement === 'single') {
-            state.locked.a = true;
-            state.locked.b = true;
-          } else state.locked[nearSide] = true;
           if (
             !wasOccupied &&
             state.sender &&
@@ -6036,6 +6033,8 @@ export const stationService = {
           ),
         );
         operateAh(state, config, side, command.type as AhCommand, routeLocked);
+        releaseAhSections(localStation, session);
+        releaseAhSections(remoteStation, session);
         state.appliedCommands = [...state.appliedCommands, command.commandId].slice(-64);
         if (command.type === 'ah:acknowledge-bell')
           delete localStation.runtime.approachBellTokens?.[command.payload.pieceId];

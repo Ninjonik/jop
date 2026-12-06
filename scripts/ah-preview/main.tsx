@@ -3,9 +3,9 @@ import TileSvg from '@/app/components/tiles/TileSvg';
 import { stateGroups, tiles } from '@/app/data/tiles';
 import '@/app/globals.css';
 import {
-  ahAllFree,
   ahSectionState,
   ahState,
+  canAhDepart,
   observeAhSection,
   operateAh,
   projectAh,
@@ -99,17 +99,20 @@ function fixture(variant: AhConfiguration['variant'], arrangement: AhConfigurati
   if (arrangement === 'split')
     observeAhSection(state, 'b', 'near', 'preview-b', false, false, new Date().toISOString());
   stations.forEach((s) => projectAh(s, session));
-  return { session, stations, ids, config, route: false };
+  return { session, stations, ids, config, route: false, entryClosed: { a: true, b: true } };
 }
 function App() {
   const [view, setView] = useState(() => fixture('ah83', 'split'));
   const [error, setError] = useState('');
   const [dark, setDark] = useState(false);
-  const [mirrored, setMirrored] = useState(false);
+  const [mirrored, setMirrored] = useState(true);
   const update = (fn: (v: typeof view) => void) => {
     try {
       const next = structuredClone(view);
       fn(next);
+      const runtime = ahState(next.session, next.session.topology.lineblockLinks.link);
+      for (const side of ['a', 'b'] as const)
+        releaseAhSection(runtime, next.config, side, next.entryClosed[side]);
       next.stations.forEach((s) => projectAh(s, next.session));
       setView(next);
       setError('');
@@ -130,13 +133,7 @@ function App() {
         status === 'unknown',
         new Date().toISOString(),
       );
-      if (status === 'occupied') {
-        s.locked[side] = true;
-        if (v.config.arrangement === 'single') s.locked[side === 'a' ? 'b' : 'a'] = true;
-      }
-      releaseAhSection(s, v.config, side, true);
-      if (v.config.arrangement === 'single')
-        releaseAhSection(s, v.config, side === 'a' ? 'b' : 'a', true);
+      if (status === 'occupied' && side === s.sender) v.route = false;
     });
   return (
     <main className="ah-preview">
@@ -245,6 +242,18 @@ function App() {
                   </b>
                 </p>
               ) : null}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={view.entryClosed[side]}
+                  onChange={(e) =>
+                    update((v) => {
+                      v.entryClosed[side] = e.target.checked;
+                    })
+                  }
+                />{' '}
+                Vchodové návestidlo na Stoj (ukážka)
+              </label>
               <details>
                 <summary>Obsluha / záznamy</summary>
                 <p>
@@ -303,8 +312,10 @@ function App() {
             onClick={() =>
               update((v) => {
                 const s = ahState(v.session, v.session.topology.lineblockLinks.link);
-                if (!s.sender || !ahAllFree(s, v.config))
-                  throw Error('Najprv udeľte súhlas a uvoľnite oddiely.');
+                if (!s.sender || v.route || !canAhDepart(s, v.config, s.sender))
+                  throw Error(
+                    'Najprv prijmite súhlas a uvoľnite odchodový oddiel (pri AH-82A celý úsek).',
+                  );
                 reserveAhDeparture(s, s.sender);
                 v.route = true;
               })

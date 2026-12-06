@@ -22,6 +22,7 @@ export type AhSection = (typeof ahSections)[number];
 const sideSchema = z.enum(['a', 'b']);
 export const ahRuntimeSchema = z.object({
   sender: sideSchema.nullable(),
+  receivingLampHeld: z.boolean().default(false),
   backupEnabled: z.boolean().default(true),
   request: sideSchema.nullable().default(null),
   appliedCommands: z.array(z.string()).max(64).default([]),
@@ -87,6 +88,7 @@ export function ahState(session: SessionDocument, link: SessionLineblockLink): A
   return (record.ah ??= {
     sender:
       link.defaultFlow === 'a-receiving' ? 'b' : link.defaultFlow === 'b-receiving' ? 'a' : null,
+    receivingLampHeld: false,
     backupEnabled: true,
     appliedCommands: [],
     request: null,
@@ -137,7 +139,12 @@ export function observeAhSection(
     if (canonical === 'whole') {
       state.occupiedCycle.a = true;
       state.occupiedCycle.b = true;
-    } else state.occupiedCycle[canonical] = true;
+      state.locked.a = true;
+      state.locked.b = true;
+    } else {
+      state.occupiedCycle[canonical] = true;
+      state.locked[canonical] = true;
+    }
   }
   return true;
 }
@@ -149,12 +156,31 @@ export function releaseAhSection(
 ) {
   const free = ahSectionState(state, config.arrangement === 'single' ? 'whole' : side) === 'free';
   if (!free || !state.occupiedCycle[side] || (state.sender !== side && !entryClosed)) return;
+  // SŽ Z1 14.2.4.3: AH-83 cannot acknowledge while a call-on is held.
+  if (config.variant === 'ah83' && (state.callOn.a || state.callOn.b)) return;
   state.locked[side] = false;
   state.occupiedCycle[side] = false;
+  if (state.sender !== side) state.receivingLampHeld = false;
 }
 export function reserveAhDeparture(state: AhRuntime, side: 'a' | 'b') {
   state.locked[side] = true;
+  // Table 89, step 2: both white lamps extinguish on departure locking.
+  // The receiving lamp is released by its own arrival acknowledgement,
+  // independently of a following train reserved in the first section.
+  state.receivingLampHeld = true;
   state.request = null;
+}
+
+export function canAhDepart(state: AhRuntime, config: AhConfiguration, side: 'a' | 'b') {
+  return (
+    state.sender === side &&
+    ahSectionState(state, config.arrangement === 'single' ? 'whole' : side) === 'free' &&
+    !state.locked[side] &&
+    (config.variant === 'ah83' || (ahAllFree(state, config) && !state.locked[opposite(side)])) &&
+    !state.callOn.a &&
+    !state.callOn.b &&
+    !state.stop[opposite(side)]
+  );
 }
 export function operateAh(
   state: AhRuntime,
@@ -163,7 +189,12 @@ export function operateAh(
   command: AhCommand,
   routeLocked: boolean,
 ) {
-  const clear = ahAllFree(state, config) && !routeLocked && !state.locked.a && !state.locked.b;
+  const clear =
+    ahAllFree(state, config) &&
+    !routeLocked &&
+    !state.locked.a &&
+    !state.locked.b &&
+    (config.variant !== 'ah83' || !state.receivingLampHeld);
   const other = opposite(side);
   const signal = () => {
     if (config.arrangement !== 'split') throw new Error('This AH has no intermediate signal.');
@@ -258,6 +289,7 @@ export function operateAh(
       if (!state.resetBy.includes(side)) state.resetBy.push(side);
       if (config.variant === 'ah82a' || state.resetBy.length === 2) {
         state.locked = { a: false, b: false };
+        state.receivingLampHeld = false;
         state.resetBy = [];
         state.request = null;
         if (config.variant === 'ah83') state.sender = null;
@@ -295,15 +327,7 @@ export function projectAh(station: StationDocument, session: SessionDocument) {
     if (!config) continue;
     const state = ahState(session, link);
     const other = opposite(side);
-    const first = ahSectionState(state, config.arrangement === 'single' ? 'whole' : side);
-    const canDepart =
-      state.sender === side &&
-      first === 'free' &&
-      !state.locked[side] &&
-      (config.variant === 'ah83' || (ahAllFree(state, config) && !state.locked[other])) &&
-      !state.callOn.a &&
-      !state.callOn.b &&
-      !state.stop[other];
+    const canDepart = canAhDepart(state, config, side);
     const near = ahSectionState(state, config.arrangement === 'single' ? 'whole' : side);
     const entry = config.entrySignalPieceId
       ? station.layout.pieces[config.entrySignalPieceId]
@@ -344,7 +368,9 @@ export function projectAh(station: StationDocument, session: SessionDocument) {
     const freeLamp =
       state.sender === side
         ? canDepart
-        : ahAllFree(state, config) && !state.locked.a && !state.locked.b;
+        : config.variant === 'ah83'
+          ? near === 'free' && !state.locked[side] && !state.receivingLampHeld
+          : ahAllFree(state, config) && !state.locked.a && !state.locked.b;
     piece.state.groups.ahFree = {
       state: state.request === side ? 'request' : freeLamp ? 'free' : 'held',
       variant: 'normal',

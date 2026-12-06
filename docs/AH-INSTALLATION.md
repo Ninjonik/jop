@@ -20,6 +20,18 @@ The behavioural reference is **ČD Z1 (effective 1 June 2007), Appendix 7**, art
 
 These panels are a game implementation of the applicable dependencies, not a component-by-component relay or power-circuit simulator. The integrated-signal template consolidates the separate consent actions into the reference's single Traťový súhlas control: left-click grants consent, right-click returns AH-83 to neutral. The no-signal template retains separate grant/request buttons.
 
+## AH-83 following trains (SŽ Z1 table 89)
+
+The follow-up check uses the supplied **SŽ Z1, amendment 1 effective 14 December 2025**, table 89, printed pages **412–416** (PDF pages 424–428), plus §14.2.4.3. This verifies the normal passage sequence; it does not remove the exceptional timed-recovery limitation above.
+
+- In the direction holding consent, AH-83 permits departure when the adjacent first section is proven clear and released, even while the second section is occupied. AH-82A still requires the whole interstation section.
+- Departure locking extinguishes **both** white lamps (step 2). The receiving lamp has its own persisted hold; it is not an independent raw occupancy lamp.
+- The intermediate signal returns to Stop when its protected section becomes occupied. Once the whole train clears the first section, the sending station receives automatic acknowledgement and its white lamp relights (step 7.1).
+- A following departure can now be locked. The receiving station's white lamp and intermediate signal recover after the leading train clears its section and the receiving entry signal, including PN, is back at Stop, even if the following train is still behind it. The opposite intermediate signal remains at Stop.
+- Held AH-83 PN prevents automatic acknowledgement; cancelling PN rechecks stored clear evidence on both endpoints. Missing/stale detector evidence never substitutes for clearance.
+- Consent remains granted until deliberately cancelled (§14.2.1.1c). The preview's entry-Stop checkboxes are disconnected test controls, not production railway controls.
+- The preview starts with **Vymeniť ľavú / pravú orientáciu checked**: A is mirrored, B is normal, matching the supplied Illustrator arrangement.
+
 ## Website preparation
 
 1. Back up/export each station layout. Use a separate test relation/template initially.

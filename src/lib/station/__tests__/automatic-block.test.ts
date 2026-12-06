@@ -6,6 +6,7 @@ import {
   ahConfiguration,
   ahConfigurationSchema,
   ahState,
+  canAhDepart,
   observeAhSection,
   operateAh,
   projectAh,
@@ -20,6 +21,7 @@ import { resolveComponentStyles } from '../tile-state';
 const config: AhConfiguration = { variant: 'ah83', arrangement: 'split', combinedDistant: false };
 const initial = (sender: 'a' | 'b' | null = null): AhRuntime => ({
   sender,
+  receivingLampHeld: false,
   backupEnabled: true,
   appliedCommands: [],
   request: null,
@@ -263,3 +265,129 @@ test('only the two supported AH profiles are accepted', () => {
   );
   assert.equal(ahConfigurationSchema.safeParse({ ...config, variant: 'ah82a' }).success, false);
 });
+
+for (const sender of ['a', 'b'] as const)
+  test(`AH-83 table 89: complete passage and following train from ${sender}`, () => {
+    const receiver = sender === 'a' ? 'b' : 'a';
+    const layout = createInitialStationLayout(10, 4, tiles, stateGroups);
+    const id = placePieceAt(layout, 'lineblockAhSig', 0, 0, tiles, stateGroups)!;
+    const stations = ['a', 'b'].map((side) =>
+      stationDocumentSchema.parse({
+        _id: side,
+        stationId: side,
+        sessionId: 'sequence',
+        revision: 0,
+        layout: structuredClone(layout),
+        createdAt: '',
+        updatedAt: '',
+        runtime: {
+          pendingActions: {},
+          lineblockPremainLinks: {},
+          premainSignalStates: {},
+          routeSelection: null,
+          activeTrainRoutes: {},
+          switchAlignments: {},
+        },
+      }),
+    );
+    stations[0].layout.pieces[id].mirrored = true;
+    const session = sessionDocumentSchema.parse({
+      _id: 'sequence',
+      status: 'active',
+      mockMode: true,
+      createdAt: '',
+      updatedAt: '',
+      topology: {
+        lineblockLinks: {
+          link: {
+            id: 'link',
+            sessionId: 'sequence',
+            a: { stationId: 'a', pieceId: id },
+            b: { stationId: 'b', pieceId: id },
+            defaultFlow: 'neutral',
+            createdAt: '',
+          },
+        },
+      },
+      runtime: {
+        trains: {},
+        physicalOccupations: {},
+        lineblocks: {
+          link: {
+            arrivalAcknowledgementEligible: false,
+            entryPassed: false,
+            entryReleasePieceIds: [],
+            trainId: null,
+            updatedAt: '',
+          },
+        },
+      },
+    });
+    const state = ahState(session, session.topology.lineblockLinks.link);
+    free(state);
+    const groups = (side: 'a' | 'b') =>
+      stations[side === 'a' ? 0 : 1].layout.pieces[id].state.groups;
+    const check = (sendingLamp: string, receivingLamp: string, aspect: string) => {
+      stations.forEach((station) => projectAh(station, session));
+      assert.equal(groups(sender).ahFree.state, sendingLamp);
+      assert.equal(groups(receiver).ahFree.state, receivingLamp);
+      assert.equal(groups(receiver).signal.state, aspect);
+      assert.equal(groups(sender).signal.state, 'default');
+      const senderStyles = resolveComponentStyles(
+        tiles.lineblockAhSig,
+        groups(sender),
+        stateGroups,
+      );
+      const receiverStyles = resolveComponentStyles(
+        tiles.lineblockAhSig,
+        groups(receiver),
+        stateGroups,
+      );
+      assert.equal(
+        senderStyles['--color-middlecircle'],
+        sendingLamp === 'free' ? '#ffffff' : '#333',
+      );
+      assert.equal(
+        receiverStyles['--color-middlecircle'],
+        receivingLamp === 'free' ? '#ffffff' : '#333',
+      );
+      assert.equal(senderStyles['--color-toprightcircle'], '#009e49');
+      assert.equal(receiverStyles['--color-topleftcircle'], '#d32f2f');
+    };
+    operateAh(state, config, receiver, 'ah:grant-consent', false);
+    check('free', 'free', 'departure');
+    assert.ok(canAhDepart(state, config, sender));
+    reserveAhDeparture(state, sender);
+    check('held', 'held', 'departure');
+    assert.equal(canAhDepart(state, config, sender), false);
+    observe(state, sender, 'near', true);
+    observe(state, receiver, 'near', true); // train spans both sections; head passes signal
+    check('held', 'held', 'default');
+    assert.equal(canAhDepart(state, config, sender), false);
+    observe(state, sender, 'near', false); // rear clears first section, automatic acknowledgement
+    releaseAhSection(state, config, sender, true);
+    check('free', 'held', 'default');
+    assert.ok(canAhDepart(state, config, sender)); // second section is STILL occupied
+    reserveAhDeparture(state, sender); // following departure
+    check('held', 'held', 'default');
+    observe(state, sender, 'near', true); // following train enters first section
+    observe(state, receiver, 'near', false); // leading train clears destination section
+    releaseAhSection(state, config, receiver, false);
+    check('held', 'held', 'default'); // entry is still permissive
+    releaseAhSection(state, config, receiver, true);
+    check('held', 'free', 'departure'); // receiving section independent of following train
+    observe(state, receiver, 'near', true); // following train passes intermediate signal
+    observe(state, sender, 'near', false);
+    releaseAhSection(state, config, sender, true);
+    check('free', 'held', 'default');
+    operateAh(state, config, receiver, 'ah:call-on', false);
+    observe(state, receiver, 'near', false);
+    releaseAhSection(state, config, receiver, true);
+    assert.equal(state.locked[receiver], true); // PN prevents automatic acknowledgement
+    operateAh(state, config, receiver, 'ah:cancel-call-on', false);
+    releaseAhSection(state, config, receiver, true);
+    check('free', 'free', 'departure');
+    assert.equal(state.sender, sender); // TS remains granted until deliberately cancelled (§14.2.1.1c)
+    observe(state, sender, 'near', false, 'near', true);
+    assert.equal(canAhDepart(state, config, sender), false);
+  });

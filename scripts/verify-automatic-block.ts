@@ -223,6 +223,10 @@ async function main() {
           actor: { type: 'user', id: 'ah-qa' },
           payload: { pieceId, button, control: 'normal', emergencyCancel },
         });
+      if (variant === 'ah83') {
+        await occupy(b, 'near', true, 'detector-b');
+        assert.equal((await piece(a)).groups.ahFree.state, 'free');
+      }
       await routeClick(departureButton, 'left');
       await routeClick(a.approach, 'left');
       let built: StationDocument | null = null;
@@ -237,6 +241,15 @@ async function main() {
           JSON.stringify(built!.runtime.lastRouteBuildFailure),
       );
       assert.equal((await piece(a)).groups.lineblock.state, 'sending');
+      assert.equal((await piece(a)).groups.ahFree.state, 'held');
+      assert.equal((await piece(b)).groups.ahFree.state, 'held');
+      if (variant === 'ah83') {
+        assert.equal((await piece(b)).resolvedSignalAspect, 'danger');
+        await occupy(b, 'near', false, 'detector-b');
+        assert.equal((await piece(b)).groups.ahFree.state, 'free');
+        assert.equal((await piece(b)).resolvedSignalAspect, 'caution');
+        assert.equal((await piece(a)).groups.ahFree.state, 'held');
+      }
       await assert.rejects(command(b, 'ah:request-consent'));
       await routeClick(departureButton, 'right');
       await routeClick(departureButton, 'right', true);
