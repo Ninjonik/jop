@@ -1,7 +1,10 @@
+import { LineblockBuzzer } from '@/app/components/dis/LineblockBuzzer';
+import { lineblockSoundPaths, playLineblockAudio } from '@/app/components/dis/lineblock-audio';
 import { AhTileControls } from '@/app/components/runtime/AhTileControls';
 import TileSvg from '@/app/components/tiles/TileSvg';
 import { stateGroups, tiles } from '@/app/data/tiles';
 import '@/app/globals.css';
+import { setBrowserSettings, useBrowserSettings } from '@/lib/dis/browser-settings';
 import {
   ahSectionState,
   ahState,
@@ -107,6 +110,7 @@ function fixture(variant: AhConfiguration['variant'], arrangement: AhConfigurati
   return { session, stations, ids, config, route: false, entryClosed: { a: true, b: true } };
 }
 function App() {
+  const audioSettings = useBrowserSettings();
   const [view, setView] = useState(() => fixture('ah83', 'split'));
   const [error, setError] = useState('');
   const [dark, setDark] = useState(false);
@@ -137,7 +141,8 @@ function App() {
         status === 'unknown',
         new Date().toISOString(),
       );
-      if (status === 'occupied' && side === s.sender) v.route = false;
+      if (status === 'occupied' && (v.config.arrangement === 'single' || side === s.sender))
+        v.route = false;
     });
   return (
     <main className="ah-preview">
@@ -174,6 +179,28 @@ function App() {
           Tmavá téma
         </label>
         <span>Ľavá stanica ↔ pravá stanica</span>
+        <label>
+          Hlasitosť bzučiakov{' '}
+          <input
+            aria-label="Hlasitosť bzučiakov"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={audioSettings.lineblockVolume}
+            onChange={(e) => setBrowserSettings({ lineblockVolume: Number(e.target.value) })}
+          />
+        </label>
+        <button
+          className="aero-btn"
+          onClick={() => {
+            void playLineblockAudio(new Audio(lineblockSoundPaths.consent)).catch(() =>
+              setError('Zvuk je zablokovaný. Skontrolujte povolenie zvuku.'),
+            );
+          }}
+        >
+          Vyskúšať bzučiak
+        </button>
       </div>
       <section className="ah-panels">
         {view.stations.map((station, i) => {
@@ -182,6 +209,7 @@ function App() {
             piece = station.layout.pieces[id];
           return (
             <article key={side}>
+              <LineblockBuzzer station={station} enabled />
               <h2>
                 {i === 0 ? 'Kolárovo' : 'Veselé'}{' '}
                 <small>testovací koniec {side.toUpperCase()}</small>

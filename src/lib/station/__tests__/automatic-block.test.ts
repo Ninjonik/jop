@@ -447,3 +447,21 @@ test('AH placement stores left/right station geometry, with left as the default'
     assert.equal(loaded.layout.pieces[right].mirrored, false);
   }
 });
+
+for (const sender of ['a', 'b'] as const)
+  test(`AH-82A repeated train cycles retain consent from ${sender}`, () => {
+    const state = initial(sender);
+    const c: AhConfiguration = { variant: 'ah82a', arrangement: 'single', combinedDistant: false };
+    observe(state, 'a', 'whole', false);
+    for (let cycle = 0; cycle < 3; cycle++) {
+      assert.ok(canAhDepart(state, c, sender));
+      reserveAhDeparture(state, sender);
+      observe(state, 'a', 'whole', true);
+      assert.equal(canAhDepart(state, c, sender), false);
+      observe(state, 'a', 'whole', false);
+      releaseAhSection(state, c, 'a', true);
+      releaseAhSection(state, c, 'b', true);
+      assert.ok(canAhDepart(state, c, sender));
+      assert.equal(state.sender, sender);
+    }
+  });

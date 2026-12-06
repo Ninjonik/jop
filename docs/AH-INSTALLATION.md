@@ -93,3 +93,19 @@ Before rollback, stop new AH movements, return the physical AH heads to Stop and
 AH-83 has separate persisted six-digit counters for BP cancellation, Stop and PN. Valid BP cancellation increments only its own counter; pressing Stop increments its own counter, not PN. Replayed command IDs cannot increment twice, and releasing Stop does not increment. Zero displays are present before the first operation. Counter digits are one text group, so mirroring preserves left-to-right reading, including PN and the AH-82A operation counter.
 
 The follow-up review corrected an overly broad earlier interpretation of table 89: the receiving-column condition in 9.1d is not itself labelled AH-88A, and 9.2d repeats the no-following-train/no-following-route condition. The implementation therefore keeps receiving white dark while following traffic or its reservation remains, independently of the intermediate signal returning to green. Source wording also includes a repeated 9.2c/d entry; this clarification is recorded rather than claiming the table is unambiguous.
+
+## Acoustic indications and repeated AH-82A cycles
+
+The audio follows SŽ Z1 §14.2.1.1c (AH-83 consent receipt) and §14.2.1.4c (acoustic request at the station asked to transfer consent). Exact historical timbre and duration are not prescribed by those passages; the two local WAVs are original synthesized panel-buzzer approximations, not recordings of an AH installation.
+
+| Event                                   | Where it sounds                      | Behaviour                                                                                                                                                      |
+| --------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New AH-83 consent receipt               | Station receiving consent            | One short buzzer; not replayed by duplicate snapshots or initial page load.                                                                                    |
+| Pending AH-82A consent-transfer request | Current consent holder being asked   | Pulsed loop, stopped by confirmed acceptance/cancellation, losing the station claim, mute or leaving the session. A pending request on reload remains audible. |
+| Approach / RPB arrival bell             | Existing receiving-station bell path | Existing sound and sensor timing retained. Panel acknowledgement now also stops the client loop once its token is removed.                                     |
+
+In DiS Settings, **Hlasitosť traťových bzučiakov** controls the new cues independently (55% default). The existing selected speaker is honoured. Browser playback denial displays a retry action; request retries are removed when the request ends. Claimed-station alarms remain enabled while viewing another DiS workspace. No request sound is played merely because a user clicks a button before the server confirms the operation.
+
+The disconnected preview has the same player, volume setting and a **Vyskúšať bzučiak** button. Its AH-82A whole-line sensor now marks the simulated departure as used regardless of its labelled endpoint; this removes a stale preview route flag that wrongly prevented a second departure from the opposite endpoint. Canonical AH-82A block/arrival safeguards are unchanged.
+
+Regenerate both files with `python scripts/generate-lineblock-sounds.py`. WAVs are mono 22,050 Hz, 16-bit PCM, 0.65 s / 1.20 s, peak approximately 0.353; no external recording or paid generation is used.

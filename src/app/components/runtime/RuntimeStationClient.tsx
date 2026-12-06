@@ -2,6 +2,7 @@
 import { apiFetch, apiOrigin } from '@/lib/api-client';
 import { keepSocketConnected, socketReconnectOptions } from '@/lib/reconnect';
 import { ApproachBell } from '../dis/ApproachBell';
+import { LineblockBuzzer } from '../dis/LineblockBuzzer';
 
 import { useTranslation } from '@/lib/i18n/client';
 
@@ -255,6 +256,7 @@ export default function RuntimeStationClient({
             className={`flex flex-1 flex-col min-h-0 overflow-hidden ${readOnly ? 'pointer-events-none select-none' : ''}`}
           >
             {approachBell}
+            <LineblockBuzzer station={station} enabled={approachEnabled && !readOnly} />
             <StationRuntimeBoard
               station={station}
               onErrorChange={(message) => {

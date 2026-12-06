@@ -12,6 +12,7 @@ export const defaultBrowserSettings = {
   outgoingMessageSounds: true,
   messageVolume: 0.7,
   approachVolume: 0.85,
+  lineblockVolume: 0.55,
   echoCancellation: true,
   noiseSuppression: true,
 };
@@ -33,6 +34,7 @@ function snapshot() {
       }
       cached.volume = Math.max(0, Math.min(2, cached.volume));
       cached.approachVolume = Math.max(0, Math.min(1, cached.approachVolume));
+      cached.lineblockVolume = Math.max(0, Math.min(1, cached.lineblockVolume));
       cached.messageVolume = Math.max(0, Math.min(1, cached.messageVolume));
     }
   } catch {

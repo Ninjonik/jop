@@ -16,12 +16,14 @@ export function ApproachBell({
   const settings = useBrowserSettings(),
     t = useTranslation();
   const previous = useRef<{ scope: string; keys: Set<string> } | null>(null);
+  const activeApproaches = useRef(new Set<string>());
   const audio = useRef<HTMLAudioElement | null>(null);
   const [ringing, setRinging] = useState<'approach' | 'arrival' | null>(null),
     [blocked, setBlocked] = useState(false);
   useEffect(() => {
     if (!station || !enabled) {
       previous.current = null;
+      activeApproaches.current.clear();
       queueMicrotask(() => setRinging(null));
       return;
     }
@@ -33,7 +35,10 @@ export function ApproachBell({
     const scope = station.sessionId + ':' + station.stationId,
       old = previous.current;
     previous.current = { scope, keys };
-    if (old && old.scope !== scope) queueMicrotask(() => setRinging(null));
+    if (old && old.scope !== scope) {
+      activeApproaches.current.clear();
+      queueMicrotask(() => setRinging(null));
+    }
     const arrivals = Object.entries(station.runtime.approachBellTokens || {}).filter(([key]) => {
       if (!key.endsWith(':odhlaska')) return false;
       const pieceId = key.slice(0, -':odhlaska'.length);
@@ -49,9 +54,20 @@ export function ApproachBell({
     else if (
       old?.scope === scope &&
       [...keys].some((key) => !old.keys.has(key) && !key.includes(':odhlaska:'))
-    )
+    ) {
+      activeApproaches.current = new Set([
+        ...[...activeApproaches.current].filter((key) => keys.has(key)),
+        ...[...keys].filter((key) => !old.keys.has(key) && !key.includes(':odhlaska:')),
+      ]);
       queueMicrotask(() => setRinging('approach'));
-    else if (!arrivals.length)
+    } else if (
+      old?.scope === scope &&
+      activeApproaches.current.size &&
+      ![...activeApproaches.current].some((key) => keys.has(key))
+    ) {
+      activeApproaches.current.clear();
+      queueMicrotask(() => setRinging((current) => (current === 'approach' ? null : current)));
+    } else if (!arrivals.length)
       queueMicrotask(() => setRinging((current) => (current === 'arrival' ? null : current)));
   }, [station, enabled]);
   useEffect(() => {
@@ -109,7 +125,13 @@ export function ApproachBell({
           </button>
         </>
       )}
-      <button className="aero-btn" onClick={() => setRinging(null)}>
+      <button
+        className="aero-btn"
+        onClick={() => {
+          activeApproaches.current.clear();
+          setRinging(null);
+        }}
+      >
         {t('Utíšiť')}
       </button>
     </div>,

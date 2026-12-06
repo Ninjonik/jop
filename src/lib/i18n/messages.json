@@ -1,4 +1,7 @@
 {
+  "Hlasitosť traťových bzučiakov": ["Hlasitosť traťových bzučiakov", "Lineblock buzzer volume"],
+  "Vyskúšať traťový bzučiak": ["Vyskúšať traťový bzučiak", "Test lineblock buzzer"],
+  "Zvuk traťového bzučiaka je zablokovaný.": ["Zvuk traťového bzučiaka je zablokovaný.", "Lineblock buzzer audio is blocked."],
   "Ľavá stanica": ["Ľavá stanica", "Left station"],
   "Pravá stanica": ["Pravá stanica", "Right station"],
   "Umiestnenie stanice": ["Umiestnenie stanice", "Station placement"],
