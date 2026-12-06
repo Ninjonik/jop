@@ -96,7 +96,7 @@ The follow-up review corrected an overly broad earlier interpretation of table 8
 
 ## Acoustic indications and repeated AH-82A cycles
 
-The audio follows SŽ Z1 §14.2.1.1c (AH-83 consent receipt) and §14.2.1.4c (acoustic request at the station asked to transfer consent). Exact historical timbre and duration are not prescribed by those passages; the two local WAVs are original synthesized panel-buzzer approximations, not recordings of an AH installation.
+The audio follows SŽ Z1 §14.2.1.1c (AH-83 consent receipt) and §14.2.1.4c (acoustic request at the station asked to transfer consent). Exact historical timbre and duration are not prescribed by those passages. Audio now uses the owner-supplied `vyzva.wav`: AH-83 plays the byte-identical recording once, while AH-82A loops a phase-matched steady portion without the fade-out.
 
 | Event                                   | Where it sounds                      | Behaviour                                                                                                                                                      |
 | --------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -108,4 +108,4 @@ In DiS Settings, **Hlasitosť traťových bzučiakov** controls the new cues ind
 
 The disconnected preview has the same player, volume setting and a **Vyskúšať bzučiak** button. Its AH-82A whole-line sensor now marks the simulated departure as used regardless of its labelled endpoint; this removes a stale preview route flag that wrongly prevented a second departure from the opposite endpoint. Canonical AH-82A block/arrival safeguards are unchanged.
 
-Regenerate both files with `python scripts/generate-lineblock-sounds.py`. WAVs are mono 22,050 Hz, 16-bit PCM, 0.65 s / 1.20 s, peak approximately 0.353; no external recording or paid generation is used.
+Reproduce with `python scripts/prepare-lineblock-sounds.py public/sounds/lineblock-consent-vyzva.wav` using a separate source path if replacing that file. WAVs retain mono 44,100 Hz, 16-bit PCM. The AH-83 asset is byte-identical to the supplied source; the AH-82A loop preserves pitch and level, excludes the fade-out and uses a phase-matched 40 ms overlap. Trigger rules, volume and speaker controls are unchanged.

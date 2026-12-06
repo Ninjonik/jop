@@ -2,8 +2,8 @@
 import { getBrowserSettings } from '@/lib/dis/browser-settings';
 
 export const lineblockSoundPaths = {
-  consent: '/sounds/lineblock-consent.wav',
-  request: '/sounds/lineblock-request.wav',
+  consent: '/sounds/lineblock-consent-vyzva.wav',
+  request: '/sounds/lineblock-request-vyzva-loop.wav',
 };
 
 export async function playLineblockAudio(sound: HTMLAudioElement) {
