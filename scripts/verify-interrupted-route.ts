@@ -67,8 +67,22 @@ async function main() {
       createdAt: now,
     };
     await db.collection<StationDocument>('stations').insertOne(station);
+    const firstSensor = built.path.find((step) => step.occupationState !== null)!.pieceId;
     const initial = (await stationService.getStation(sessionId, 'qa'))!;
     assert.equal(initial.layout.pieces[middle].state.groups.occupation.state, 'reserved');
+    const owner = await stationService.createMockTrain(sessionId, {
+      stationId: 'qa',
+      pieceId: firstSensor,
+      length: 1,
+      direction: 'left-to-right',
+      category: 'Os',
+      number: '0',
+    });
+    assert.equal(
+      (await stationService.getStation(sessionId, 'qa'))!.runtime.activeTrainRoutes.route.entryTrain
+        ?.id,
+      owner.id,
+    );
     await stationService.createMockTrain(sessionId, {
       stationId: 'qa',
       pieceId: middle,
@@ -98,24 +112,76 @@ async function main() {
       },
     });
     await db.collection<StationDocument>('stations').replaceOne({ _id: station._id }, station);
-    const report = {
+    const ownerSensor = randomUUID();
+    const intruderSensor = randomUUID();
+    await db.collection('gsm_r_vehicles').insertMany([
+      {
+        _id: randomUUID(),
+        sessionId,
+        sensorId: ownerSensor,
+        revision: 0,
+        binding: {
+          driverId: '111',
+          userId: 'qa-owner',
+          trainNumber: '1',
+          timetableId: null,
+          trainType: 'Os',
+          functionCode: '01',
+        },
+      },
+      {
+        _id: randomUUID(),
+        sessionId,
+        sensorId: intruderSensor,
+        revision: 0,
+        binding: {
+          driverId: '222',
+          userId: 'qa-intruder',
+          trainNumber: '2',
+          timetableId: null,
+          trainType: 'Os',
+          functionCode: '01',
+        },
+      },
+    ] as never[]);
+    let tick = Date.now();
+    const report = (pieceId: string, sensorIds: string[], occupied = true) => ({
       eventId: randomUUID(),
       stationId: 'qa',
-      pieceId: middle,
-      occupied: true,
-      vehicles: [],
-      observedAt: new Date().toISOString(),
-    };
-    await stationService.applyRobloxOccupation(sessionId, report);
+      pieceId,
+      occupied,
+      vehicles: sensorIds.map((sensorId) => ({ sensorId, distanceToFront: null })),
+      observedAt: new Date(++tick).toISOString(),
+    });
+    // An early interior report cannot establish ownership or trigger an alarm.
+    await stationService.applyRobloxOccupation(sessionId, report(middle, [ownerSensor]));
+    assert.ok((await stationService.getStation(sessionId, 'qa'))!.runtime.activeTrainRoutes.route);
+    await stationService.applyRobloxOccupation(sessionId, report(firstSensor, [ownerSensor]));
+    // Persisted ownership survives reload, gaps in sections and a cleared/reoccupied carriage sensor.
+    for (const occupied of [false, true, false, true]) {
+      await stationService.applyRobloxOccupation(
+        sessionId,
+        report(middle, occupied ? [ownerSensor] : [], occupied),
+      );
+      assert.ok(
+        (await stationService.getStation(sessionId, 'qa'))!.runtime.activeTrainRoutes.route,
+      );
+    }
+    assert.equal(await db.collection('session_chat_messages').countDocuments({ sessionId }), 1);
+    // Empty identity is warning-only; a later identity-only change can prove intrusion.
+    await stationService.applyRobloxOccupation(sessionId, report(after, []));
+    assert.ok((await stationService.getStation(sessionId, 'qa'))!.runtime.activeTrainRoutes.route);
+    const intrusion = report(after, [intruderSensor]);
+    await stationService.applyRobloxOccupation(sessionId, intrusion);
     const physical = (await stationService.getStation(sessionId, 'qa'))!;
     assert.deepEqual(physical.runtime.activeTrainRoutes, {});
-    assert.equal(physical.layout.pieces[middle].state.groups.occupation.state, 'occupied');
+    assert.equal(physical.layout.pieces[after].state.groups.occupation.state, 'occupied');
     assert.equal(physical.layout.pieces[signal].state.groups.signal.state, 'danger');
     assert.equal(await db.collection('session_chat_messages').countDocuments({ sessionId }), 2);
-    await stationService.applyRobloxOccupation(sessionId, report);
+    await stationService.applyRobloxOccupation(sessionId, intrusion);
     assert.equal(await db.collection('session_chat_messages').countDocuments({ sessionId }), 2);
     console.log(
-      'PASS: mock and physical interruption, persisted occupancy, danger signal, scoped RADIOSTOP, duplicate-event handling and refreshed snapshots.',
+      'PASS: accepted route identities persist; gaps and ambiguous reports preserve routes; different mock/physical trains cancel with one scoped RADIOSTOP.',
     );
   } finally {
     await flushSessionActivity();
@@ -126,6 +192,7 @@ async function main() {
         'session_chat_messages',
         'session_activity',
         'roblox_runtime_updates',
+        'gsm_r_vehicles',
       ].map((name) => db.collection(name).deleteMany({ sessionId })),
     );
     await db.collection('roblox_runtime_state').deleteOne({ _id: sessionId } as never);
