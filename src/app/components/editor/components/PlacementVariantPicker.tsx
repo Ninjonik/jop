@@ -31,8 +31,18 @@ export default function PlacementVariantPicker({ variants, position, tileSize, o
           onClick={() => onPick(variant)}
           className="aero-btn"
         >
-          {variant.orientation.rotation === 180 ? '180°' : '0°'}
-          {variant.orientation.mirrored ? t(' mirror') : ''}
+          {variant.tileKey === 'lineblockAhSig' || variant.tileKey === 'lineblockAhNoSig' ? (
+            variant.orientation.mirrored ? (
+              t('Ľavá stanica')
+            ) : (
+              t('Pravá stanica')
+            )
+          ) : (
+            <>
+              {variant.orientation.rotation === 180 ? '180°' : '0°'}
+              {variant.orientation.mirrored ? t(' mirror') : ''}
+            </>
+          )}
         </button>
       ))}
     </div>

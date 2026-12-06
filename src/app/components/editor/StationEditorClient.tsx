@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { StateGroupRegistry, TileCatalog } from '@/app/components/tiles/tile-catalog';
 import { normalizeStationLayout, type StationDocument } from '@/lib/station/domain';
 
+import { AhConfigurationFields } from './components/AhConfigurationFields';
 import EditorControls from './components/EditorControls';
 import PlacementToolbar from './components/PlacementToolbar';
 import StationCanvas from './components/StationCanvas';
@@ -405,7 +406,6 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
       eligibleType &&
       Boolean(endpointKey) &&
       (connectedPieceIds.length === 0 ||
-        isAhLineblockPieceType(piece.type) ||
         isPrivolavaciaCounterPieceType(piece.type) ||
         isTrackCrossingPieceType(piece.type));
     const canCancelPendingConnection = pendingConnectionEndpointKey === endpointKey;
@@ -427,8 +427,14 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
         (isTrackCrossingPieceType(piece.type) &&
           isTrackPieceType(pendingPiece.type) &&
           !editorState.connections[pendingConnectionEndpointKey]) ||
-        (isAhLineblockPieceType(pendingPiece.type) && isBlockSignalPieceType(piece.type)) ||
-        (isAhLineblockPieceType(piece.type) && isBlockSignalPieceType(pendingPiece.type)) ||
+        (isAhLineblockPieceType(pendingPiece.type) &&
+          isPremainSignalPieceType(piece.type) &&
+          connectedPieceIds.length === 0 &&
+          !editorState.connections[pendingConnectionEndpointKey]) ||
+        (isAhLineblockPieceType(piece.type) &&
+          isPremainSignalPieceType(pendingPiece.type) &&
+          connectedPieceIds.length === 0 &&
+          !editorState.connections[pendingConnectionEndpointKey]) ||
         (!isPrivolavaciaCounterPieceType(pendingPiece.type) &&
           !isPrivolavaciaCounterPieceType(piece.type) &&
           !isTrackCrossingPieceType(pendingPiece.type) &&
@@ -1026,6 +1032,48 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
           </span>
           <span>{t('Viac prvkov vyberiete cez Ctrl/Cmd + kliknutie.')}</span>
         </div>
+        {selectedPieceIds.length === 1 ? (
+          <AhConfigurationFields
+            piece={editorState.pieces[selectedPieceIds[0]]}
+            pieces={editorState.pieces}
+            onMirroredChange={(mirrored) =>
+              setEditorState((current) => ({
+                ...current,
+                pieces: {
+                  ...current.pieces,
+                  [selectedPieceIds[0]]: { ...current.pieces[selectedPieceIds[0]], mirrored },
+                },
+              }))
+            }
+            onSignalNameChange={(name) =>
+              setEditorState((current) => ({
+                ...current,
+                pieces: {
+                  ...current.pieces,
+                  [selectedPieceIds[0]]: {
+                    ...current.pieces[selectedPieceIds[0]],
+                    state: {
+                      ...current.pieces[selectedPieceIds[0]].state,
+                      texts: {
+                        ...current.pieces[selectedPieceIds[0]].state.texts,
+                        blocksignaltext: name,
+                      },
+                    },
+                  },
+                },
+              }))
+            }
+            onChange={(ah) =>
+              setEditorState((current) => ({
+                ...current,
+                pieces: {
+                  ...current.pieces,
+                  [selectedPieceIds[0]]: { ...current.pieces[selectedPieceIds[0]], ah },
+                },
+              }))
+            }
+          />
+        ) : null}
         <div className="authoring-section-title">
           {' '}
           {t('Prvky koľajiska · vyberte prvok a kliknite do plánu')}{' '}

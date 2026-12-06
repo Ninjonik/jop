@@ -13,6 +13,13 @@ import SignButtonLight1Square from '@/app/assets/buttons/SignButtonLight1Square'
 import SignButtonSealedCounter1Square from '@/app/assets/buttons/SignButtonSealedCounter1Square';
 import SwitchButton2Square from '@/app/assets/buttons/SwitchButton2Square';
 
+const ahGroups = {
+  ahConsent: { states: ['neutral', 'sending', 'receiving', 'requested'], defaultState: 'neutral' },
+  ahFree: { states: ['free', 'held', 'request'], defaultState: 'held' },
+  ahPower: { states: ['normal', 'backup-off'], defaultState: 'normal' },
+  ahDistant: { states: ['clear', 'caution'], defaultState: 'caution' },
+  ahStop: { states: ['pressed', 'released'], defaultState: 'released' },
+};
 export const buttonTiles: TileCatalog = {
   lineblockAhNoSig: {
     component: LineblockAHNOSIG10Square,
@@ -29,8 +36,8 @@ export const buttonTiles: TileCatalog = {
     ],
     traversable: false,
     orientations: [
-      { rotation: 0, mirrored: false },
       { rotation: 0, mirrored: true },
+      { rotation: 0, mirrored: false },
     ],
     staticStyles: {
       ...boardColorsDark,
@@ -62,15 +69,16 @@ export const buttonTiles: TileCatalog = {
         defaultState: 'default',
       },
       ahNoSigSeal: { states: ['sealed', 'unsealed'], defaultState: 'sealed' },
+      ...ahGroups,
     },
     texts: {
-      bottomlefttext: { fill: '#000', size: '10px', text: 'Bottom Left Text' },
-      toplefttext: { fill: '#000', size: '10px', text: 'Top Left Text' },
-      middletext: { fill: '#000', size: '10px', text: 'Middle Text' },
-      toprighttext: { fill: '#000', size: '10px', text: 'Top Right Text' },
-      bottomrighttext: { fill: '#000', size: '10px', text: 'Bottom Right Text' },
-      sealedbuttontext: { fill: '#000', size: '10px', text: 'Text' },
-      signbuttontext: { fill: '#000', size: '10px', text: 'Text' },
+      bottomlefttext: { fill: '#000', size: '8px', text: 'Udelenie súhlasu' },
+      toplefttext: { fill: '#000', size: '8px', text: 'Udelenie súhlasu' },
+      middletext: { fill: '#000', size: '8px', text: 'Voľnosť trate' },
+      toprighttext: { fill: '#000', size: '8px', text: 'Príjem súhlasu' },
+      bottomrighttext: { fill: '#000', size: '8px', text: 'Žiadosť o traťový\nsúhlas' },
+      sealedbuttontext: { fill: '#000', size: '8px', text: 'Rušenie blokovej\npodmienky' },
+      signbuttontext: { fill: '#000', size: '8px', text: 'Vypnutie trať.\nzvončeka' },
       sealeddigit6: { fill: '#D3D3D3', size: '6px', text: '0' },
       sealeddigit5: { fill: '#D3D3D3', size: '6px', text: '0' },
       sealeddigit4: { fill: '#D3D3D3', size: '6px', text: '0' },
@@ -89,8 +97,8 @@ export const buttonTiles: TileCatalog = {
     ),
     traversable: false,
     orientations: [
-      { rotation: 0, mirrored: false },
       { rotation: 0, mirrored: true },
+      { rotation: 0, mirrored: false },
     ],
     staticStyles: {
       ...boardColorsDark,
@@ -130,20 +138,23 @@ export const buttonTiles: TileCatalog = {
       ahSignalBottomSeal: { states: ['sealed', 'unsealed'], defaultState: 'sealed' },
       ahSignalZSeal: { states: ['sealed', 'unsealed'], defaultState: 'sealed' },
       signal: { states: ['default', 'departure', 'shunt'], defaultState: 'default' },
+      ...ahGroups,
     },
     texts: {
-      bottomlefttext: { fill: '#000', size: '10px', text: 'Bottom Left Text' },
-      toplefttext: { fill: '#000', size: '10px', text: 'Top Left Text' },
-      middletext: { fill: '#000', size: '10px', text: 'Middle Text' },
-      toprighttext: { fill: '#000', size: '10px', text: 'Top Right Text' },
-      topbuttontext: { fill: '#000', size: '10px', text: 'Text' },
-      toprightbuttontext: { fill: '#000', size: '10px', text: 'Text' },
-      topsealedbuttontext: { fill: '#000', size: '10px', text: 'Text' },
-      bottomsealedbuttontext: { fill: '#000', size: '10px', text: 'Text' },
-      bottomrighttext: { fill: '#000', size: '10px', text: 'Bottom Right Text' },
-      sealedbuttontext: { fill: '#000', size: '10px', text: 'Text' },
-      signbuttontext: { fill: '#000', size: '10px', text: 'Text' },
-      blocksignaltext: { fill: '#000', size: '10px', text: 'Text' },
+      bottomlefttext: { fill: '#000', size: '8px', text: 'Traťový súhlas' },
+      toplefttext: { fill: '#000', size: '8px', text: 'Udelenie súhlasu' },
+      middletext: { fill: '#000', size: '8px', text: 'Voľnosť trate' },
+      toprighttext: { fill: '#000', size: '8px', text: 'Príjem súhlasu' },
+      topbuttontext: { fill: '#000', size: '8px', text: 'Napájanie hradla' },
+      toprightbuttontext: { fill: '#000', size: '8px', text: 'Porucha hradla' },
+      topsealedbuttontext: { fill: '#000', size: '8px', text: 'Rušenie blokovej\npodmienky' },
+      bottomsealedbuttontext: { fill: '#000', size: '8px', text: 'Stoj\nnávestidlo So' },
+      bottomrighttext: { fill: '#000', size: '8px', text: 'Vypnutie trať.\nzvončeka' },
+      sealedbuttontext: { fill: '#000', size: '8px', text: 'Vypnutie\nnapájania hradla' },
+      signbuttontext: { fill: '#000', size: '7px', text: 'Privolávacia návesť\nSo' },
+      blocksignaltext: { fill: '#000', size: '8px', text: 'So' },
+      blockresetcounter: { fill: '#D3D3D3', size: '6px', text: '000000' },
+      stopcounter: { fill: '#D3D3D3', size: '6px', text: '000000' },
       sealedcounterdigit6: { fill: '#D3D3D3', size: '6px', text: '0' },
       sealedcounterdigit5: { fill: '#D3D3D3', size: '6px', text: '0' },
       sealedcounterdigit4: { fill: '#D3D3D3', size: '6px', text: '0' },

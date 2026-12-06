@@ -1,3 +1,17 @@
+import {
+  ahAllFree,
+  ahConfiguration,
+  ahSectionState,
+  ahState,
+  canAhDepart,
+  observeAhSection,
+  operateAh,
+  projectAh,
+  releaseAhSection,
+  reserveAhDeparture,
+  type AhCommand,
+  type AhSection,
+} from '@/lib/station/automatic-block';
 import { isRouteInterrupted } from '@/lib/station/interrupted-route';
 import { getLayoutWiring } from '@/lib/station/layout-wiring';
 import { truncateReservedRoute } from '@/lib/station/partial-route-cancellation';
@@ -851,7 +865,7 @@ function getResolvedSignalFamily(pieceType: string): RobloxResolvedSignalFamily 
   // A block signal uses the same physical head/lamp contract as an entry
   // signal. Its aspect is nevertheless server-derived from AH section
   // occupancy, not from a station route.
-  if (pieceType === 'blockSignal') {
+  if (pieceType === 'blockSignal' || pieceType === 'lineblockAhSig') {
     return 'entry';
   }
   if (pieceType === 'entrySignal' || pieceType === 'entrySignalNoOcp') {
@@ -1022,14 +1036,23 @@ function buildResolvedRobloxSignalAspects(station: StationDocument) {
 
   Object.entries(projectedStation.layout.pieces).forEach(([pieceId, piece]) => {
     const family = getResolvedSignalFamily(piece.type);
-    const signalState = piece.state.groups.signal?.state;
+    const signalState = (piece.type === 'lineblockAhSig' ? station.layout.pieces[pieceId] : piece)
+      .state.groups.signal?.state;
     if (!family || !signalState) {
       return;
     }
 
     resolved.set(pieceId, {
       family,
-      aspect: getBaseResolvedSignalAspect(family, signalState),
+      aspect:
+        piece.type === 'lineblockAhSig' && signalState === 'shunt'
+          ? 'callOn'
+          : piece.type === 'lineblockAhSig' &&
+              piece.ah?.combinedDistant &&
+              signalState === 'departure' &&
+              piece.state.groups.ahDistant?.state !== 'clear'
+            ? 'caution'
+            : getBaseResolvedSignalAspect(family, signalState),
     });
   });
 
@@ -1652,10 +1675,43 @@ function syncDistantSignalsForBlockSignals(station: StationDocument) {
   }
 }
 
+function releaseAhSections(station: StationDocument, session: SessionDocument) {
+  for (const link of Object.values(session.topology.lineblockLinks)) {
+    const side =
+      link.a.stationId === station.stationId
+        ? 'a'
+        : link.b.stationId === station.stationId
+          ? 'b'
+          : null;
+    if (!side) continue;
+    const config = ahConfiguration(station.layout.pieces[link[side].pieceId]);
+    if (!config) continue;
+    const entryId =
+      config.entrySignalPieceId ??
+      getEntrySignalPieceIdForPremain(
+        station,
+        station.runtime.lineblockPremainLinks[link[side].pieceId]?.premainSignalPieceId ?? '',
+      );
+    const entry = entryId ? station.layout.pieces[entryId] : undefined;
+    const state = ahState(session, link);
+    // Departure-side release is sectional. Receiver release additionally requires a known entry on Stop.
+    releaseAhSection(
+      state,
+      config,
+      side,
+      !!entry &&
+        !station.runtime.activePrivolavaciaSignals[entryId!] &&
+        ['default', 'danger'].includes(entry.state.groups.signal?.state),
+    );
+  }
+}
+
 function applyRuntimeStateWithTrainOccupations(station: StationDocument, session: SessionDocument) {
   applyRuntimeState(station);
   applySessionTrainOccupations(station, session);
   syncAhBlockSignalAspects(station, session);
+  projectAh(station, session);
+  syncPremainAvailability(station);
   syncDistantSignalsForBlockSignals(station);
 }
 
@@ -2511,37 +2567,6 @@ function applyLineblockActionStates(
   setLineblockVisualState(remoteStation, remotePieceId, 'sendingFree');
 }
 
-function applyAhConsentRequest(
-  variant: 'ah82a' | 'ah83',
-  localStation: StationDocument,
-  localPieceId: string,
-  remoteStation: StationDocument,
-  remotePieceId: string,
-) {
-  setLineblockVisualState(
-    localStation,
-    localPieceId,
-    variant === 'ah82a' ? 'ah82Requesting' : 'ah83Requesting',
-  );
-  setLineblockVisualState(
-    remoteStation,
-    remotePieceId,
-    variant === 'ah82a' ? 'ah82Requested' : 'ah83Requested',
-  );
-}
-
-function applyAcceptedAhConsent(
-  localStation: StationDocument,
-  localPieceId: string,
-  remoteStation: StationDocument,
-  remotePieceId: string,
-) {
-  // The station accepting the request gives the remote station the right to
-  // send. This is the same settled pair used by the ordinary lineblock.
-  setLineblockVisualState(localStation, localPieceId, 'receivingFree');
-  setLineblockVisualState(remoteStation, remotePieceId, 'sendingFree');
-}
-
 async function setOutboundRouteLineblockStates(
   session: SessionDocument,
   station: StationDocument,
@@ -2594,6 +2619,21 @@ async function setOutboundRouteLineblockStates(
   }
 
   ensureStationRuntimeState(remoteStation);
+  const config = ahConfiguration(station.layout.pieces[localPremainLink.lineblockPieceId]);
+  if (config) {
+    const state = ahState(session, linked.link);
+    const side = linked.link.a.stationId === station.stationId ? 'a' : 'b';
+    if (nextStates.local === 'sending') {
+      if (!canAhDepart(state, config, side))
+        throw new Error('AH departure requires consent and an available departure section.');
+      reserveAhDeparture(state, side);
+    } else if (config.variant === 'ah82a') state.locked[side] = false;
+    projectAh(station, session);
+    projectAh(remoteStation, session);
+    syncPremainAvailability(station);
+    syncPremainAvailability(remoteStation);
+    return remoteStation;
+  }
   setLineblockVisualState(station, localPremainLink.lineblockPieceId, nextStates.local);
   setLineblockVisualState(remoteStation, linked.remote.pieceId, nextStates.remote);
   syncPremainAvailability(station);
@@ -2912,6 +2952,7 @@ async function completeAhBlockReset(actionId: string, sessionId: string, station
       return;
     }
     ensureStationRuntimeState(remoteStation);
+    if (session.runtime.lineblocks[linked.link.id]?.ah) return;
     const variant = getAhLineblockVariant(piece.type);
     if (variant === 'ah83') {
       setLineblockVisualState(station, pieceId, 'default');
@@ -3126,7 +3167,8 @@ async function completeRouteAction(
         );
         station.runtime.switchAlignments = alignedStation.runtime.switchAlignments;
         station.runtime.activeTrainRoutes[route.id] = route;
-        sessionRuntimeChanged = recordPhysicalLineblockArrivalRoute(session, station, route);
+        sessionRuntimeChanged =
+          recordPhysicalLineblockArrivalRoute(session, station, route) || !!linkedLineblockStation;
         action.result = { routeId: route.id };
         action.status = 'completed';
         action.finishedAt = nowIso();
@@ -3160,6 +3202,7 @@ async function completeRouteAction(
             remote: 'receivingFree',
           },
         );
+        sessionRuntimeChanged ||= !!linkedLineblockStation;
         action.result = { routeId };
         action.status = 'completed';
         action.finishedAt = nowIso();
@@ -3203,6 +3246,8 @@ async function completeRouteAction(
     delete station.runtime.pendingActions[action.id];
     applyRuntimeState(station);
     applySessionTrainOccupations(station, session);
+    projectAh(station, session);
+    syncPremainAvailability(station);
     bumpRevision(station);
     printDebugBlock(
       'web-debug',
@@ -3217,6 +3262,8 @@ async function completeRouteAction(
     if (linkedLineblockStation) {
       applyRuntimeState(linkedLineblockStation);
       applySessionTrainOccupations(linkedLineblockStation, session);
+      projectAh(linkedLineblockStation, session);
+      syncPremainAvailability(linkedLineblockStation);
       bumpRevision(linkedLineblockStation);
       await saveStation(linkedLineblockStation);
     }
@@ -3346,7 +3393,7 @@ function markPassedSignal(station: StationDocument, routeId: string, signalPiece
 
 // Switch branch traversal states are specific directional identifiers such as
 // `blTbr`, `blTtr`, `blTmr`, `t`, `b`, or `tlTtrAblTbr`. The generic value
-// `occupied` is not a branch identifier — it is a fall-through from plain
+// `occupied` is not a branch identifier â€” it is a fall-through from plain
 // track sensors or from older bridge versions that did not resolve the branch.
 // Treating it as a branch would prevent any reservation from ever matching and
 // leave the switch showing as reserved after the train clears.
@@ -3798,6 +3845,7 @@ function recordPhysicalLineblockArrivalRoute(
   }
 
   session.runtime.lineblocks[linked.link.id] = {
+    ...session.runtime.lineblocks[linked.link.id],
     arrivalAcknowledgementEligible: false,
     entryPassed: false,
     // Keep the route's real post-entry circuits after the route naturally
@@ -3971,7 +4019,7 @@ function updatePhysicalLineblockArrivalEligibility(
     }
 
     const linked = getLinkedLineblock(receivingStation, session, premainLink.lineblockPieceId);
-    if (!linked) return;
+    if (!linked || session.runtime.lineblocks[linked.link.id]?.ah) return;
 
     const entrySignalPieceId = getEntrySignalPieceIdForPremain(
       receivingStation,
@@ -4445,6 +4493,9 @@ export const stationService = {
   async applyRobloxOccupation(
     sessionId: string,
     input: {
+      ahSection?: AhSection;
+      sourceId?: string;
+      unknown?: boolean;
       eventId: string;
       stationId: string;
       pieceId: string;
@@ -4470,6 +4521,79 @@ export const stationService = {
       ensureStationRuntimeState(station);
 
       const piece = station.layout.pieces[input.pieceId];
+      if (piece && ahConfiguration(piece) && input.ahSection) {
+        const linked = getLinkedLineblock(station, session, input.pieceId);
+        if (!linked || !input.sourceId)
+          throw new Error('AH detector requires a linked block and a stable source identity.');
+        const remote = await stationRepository.findBySessionAndStationId(
+          sessionId,
+          linked.remote.stationId,
+        );
+        if (!remote) throw new Error('AH remote station not found.');
+        ensureStationRuntimeState(remote);
+        const config = ahConfiguration(piece)!;
+        if ((config.arrangement === 'single') !== (input.ahSection === 'whole'))
+          throw new Error('AH detector section does not match the configured arrangement.');
+        const remoteConfig = ahConfiguration(remote.layout.pieces[linked.remote.pieceId]);
+        if (
+          !remoteConfig ||
+          config.variant !== remoteConfig.variant ||
+          config.arrangement !== remoteConfig.arrangement
+        )
+          throw new Error('AH endpoint configurations do not match.');
+        const side = linked.link.a.stationId === stationId ? 'a' : 'b';
+        const sectionSide =
+          input.ahSection === 'whole'
+            ? 'whole'
+            : input.ahSection === 'near'
+              ? side
+              : side === 'a'
+                ? 'b'
+                : 'a';
+        const wasOccupied =
+          ahSectionState(ahState(session, linked.link), sectionSide) === 'occupied';
+        const changed = observeAhSection(
+          ahState(session, linked.link),
+          side,
+          input.ahSection,
+          input.sourceId,
+          input.occupied,
+          input.unknown === true,
+          input.observedAt,
+        );
+        if (!changed) return { applied: false, station };
+        if (input.occupied && !input.unknown) {
+          const state = ahState(session, linked.link);
+          const nearSide = input.ahSection === 'far' ? (side === 'a' ? 'b' : 'a') : side;
+          if (
+            !wasOccupied &&
+            state.sender &&
+            (input.ahSection === 'whole' || nearSide === state.sender)
+          ) {
+            const receiver = state.sender === side ? remote : station;
+            const receiverId =
+              receiver.stationId === linked.link.a.stationId
+                ? linked.link.a.pieceId
+                : linked.link.b.pieceId;
+            receiver.runtime.approachBellTokens = {
+              ...receiver.runtime.approachBellTokens,
+              [receiverId]: input.eventId,
+            };
+          }
+        }
+        applyRuntimeState(station);
+        applyRuntimeState(remote);
+        releaseAhSections(station, session);
+        releaseAhSections(remote, session);
+        applyRuntimeStateWithTrainOccupations(station, session);
+        applyRuntimeStateWithTrainOccupations(remote, session);
+        bumpRevision(station);
+        bumpRevision(remote);
+        await sessionRepository.save(session);
+        await saveStation(remote, { skipRuntimeNotify: true });
+        await saveStation(station);
+        return { applied: true, station };
+      }
       if (!piece?.state.groups.occupation) {
         // One physical Roblox occupancy sensor may be linked to visual/control
         // tiles alongside occupation-capable tiles. Ignore those non-sensor
@@ -4608,6 +4732,8 @@ export const stationService = {
           await saveStation(remote, { skipRuntimeNotify: true });
         }
       }
+      applyRuntimeState(station);
+      releaseAhSections(station, session);
       const arrivalChanged = await updateRegisteredLineblockArrivals(session, station);
       const clearanceChanged = await releaseAcknowledgedRegisteredLineblocks(session, station);
       if (current?.occupied === input.occupied) {
@@ -5369,9 +5495,12 @@ export const stationService = {
       );
     }
 
-    const variantA = getAhLineblockVariant(pieceA.type);
-    const variantB = getAhLineblockVariant(pieceB.type);
-    if (variantA !== variantB) {
+    const variantA = ahConfiguration(pieceA)?.variant ?? null;
+    const variantB = ahConfiguration(pieceB)?.variant ?? null;
+    if (
+      variantA !== variantB ||
+      ahConfiguration(pieceA)?.arrangement !== ahConfiguration(pieceB)?.arrangement
+    ) {
       throw new Error('Both endpoints of an AH link must use the same AH variant.');
     }
     if (variantA === 'ah82a' && endpoints.defaultFlow === 'neutral') {
@@ -5453,6 +5582,26 @@ export const stationService = {
 
     ensureStationRuntimeState(stationA);
     ensureStationRuntimeState(stationB);
+    const config = ahConfiguration(stationA.layout.pieces[link.a.pieceId]);
+    if (config) {
+      const state = ahState(session, link);
+      if (
+        !ahAllFree(state, config) ||
+        state.locked.a ||
+        state.locked.b ||
+        state.callOn.a ||
+        state.callOn.b ||
+        state.stop.a ||
+        state.stop.b ||
+        [stationA, stationB].some((s) => Object.keys(s.runtime.activeTrainRoutes).length)
+      )
+        throw new Error('AH default direction cannot change while occupied, unknown or reserved.');
+      if (config.variant === 'ah82a' && defaultFlow === 'neutral')
+        throw new Error('AH-82A requires a direction.');
+      state.sender =
+        defaultFlow === 'a-receiving' ? 'b' : defaultFlow === 'b-receiving' ? 'a' : null;
+      state.request = null;
+    }
     link.defaultFlow = normalizeLineblockDefaultFlow(defaultFlow);
     session.updatedAt = nowIso();
     applyLineblockDefaultFlowToStations(
@@ -5487,6 +5636,21 @@ export const stationService = {
     const stations = await stationRepository.listBySessionId(sessionId);
     const stationA = stations.find((station) => station.stationId === link.a.stationId);
     const stationB = stations.find((station) => station.stationId === link.b.stationId);
+    const config = stationA && ahConfiguration(stationA.layout.pieces[link.a.pieceId]);
+    if (config) {
+      const state = ahState(session, link);
+      if (
+        !ahAllFree(state, config) ||
+        state.locked.a ||
+        state.locked.b ||
+        state.callOn.a ||
+        state.callOn.b ||
+        [stationA, stationB].some(
+          (station) => station && Object.keys(station.runtime.activeTrainRoutes).length,
+        )
+      )
+        throw new Error('AH connection cannot be removed while occupied, unknown or reserved.');
+    }
     if (stationA) {
       setLineblockVisualState(stationA, link.a.pieceId, 'default');
       syncPremainAvailability(stationA);
@@ -5580,6 +5744,22 @@ export const stationService = {
           'Disconnect the affected lineblock before removing it or changing its type.',
         );
       }
+      const previousAh = ahConfiguration(previousPiece);
+      const nextAh = ahConfiguration(piece);
+      if (
+        previousAh?.variant !== nextAh?.variant ||
+        previousAh?.arrangement !== nextAh?.arrangement
+      )
+        throw new Error('Disconnect the AH link before changing its model or section arrangement.');
+      const ah = session.runtime.lineblocks[link.id]?.ah;
+      if (
+        previousAh &&
+        ah &&
+        (!ahAllFree(ah, previousAh) || ah.locked.a || ah.locked.b || ah.callOn.a || ah.callOn.b)
+      )
+        throw new Error(
+          'Clear the AH sections and finish its movements before editing this layout.',
+        );
       // Layout authoring must not reset consent at just one end of a live link.
       piece.state.groups.lineblock = { ...previousPiece.state.groups.lineblock };
     }
@@ -5697,8 +5877,8 @@ export const stationService = {
 
       const localState = getLineblockVisualState(localStation, command.payload.pieceId);
       const remoteState = getLineblockVisualState(remoteStation, linked.remote.pieceId);
-      const ahVariant = getAhLineblockVariant(localPiece.type);
-      if (ahVariant !== getAhLineblockVariant(remotePiece.type)) {
+      const ahVariant = ahConfiguration(localPiece)?.variant ?? null;
+      if (ahVariant !== (ahConfiguration(remotePiece)?.variant ?? null)) {
         throw new Error('Both endpoints of an AH link must use the same AH variant.');
       }
 
@@ -5767,7 +5947,7 @@ export const stationService = {
         const vehicle = arrived[0];
         if (!vehicle || !session.runtime.lineblocks[linked.link.id]?.arrivalAcknowledgementEligible)
           throw new Error(
-            'Odhláška je dostupná po zistení príchodu registrovaného vlaku na staničnú koľaj.',
+            'OdhlĂˇĹˇka je dostupnĂˇ po zistenĂ­ prĂ­chodu registrovanĂ©ho vlaku na staniÄŤnĂş koÄľaj.',
           );
         const pending = vehicle.lineblockTransit!;
         const clock = await sessionClockSnapshot(session._id);
@@ -5827,133 +6007,61 @@ export const stationService = {
         return saveLinkedLineblockStations(session, localStation, remoteStation);
       }
       if (ahVariant && command.type.startsWith('ah:')) {
-        if (command.type === 'ah:reset-block-condition') {
-          const existingReset = Object.values(localStation.runtime.pendingActions).find(
-            (action) =>
-              action.type === 'ah:reset-block-condition' &&
-              action.payload.pieceId === command.payload.pieceId,
-          );
-          if (existingReset) {
-            throw new Error('AH block-condition recovery is already being held.');
-          }
-          const action: PendingAction = {
-            id: command.commandId,
-            type: command.type,
-            status: 'running',
-            sessionId: command.sessionId,
-            stationId: command.stationId,
-            issuedAt: command.issuedAt,
-            startedAt: nowIso(),
-            dueAt: new Date(Date.now() + 5000).toISOString(),
-            finishedAt: null,
-            payload: command.payload,
-          };
-          localStation.runtime.pendingActions[action.id] = action;
-          bumpRevision(localStation);
-          await saveStation(localStation);
-          scheduleAhBlockReset(localStation, action);
+        const config = ahConfiguration(localStation.layout.pieces[command.payload.pieceId])!;
+        const remoteConfig = ahConfiguration(remotePiece);
+        if (
+          !remoteConfig ||
+          remoteConfig.variant !== config.variant ||
+          remoteConfig.arrangement !== config.arrangement
+        )
+          throw new Error('AH endpoint configurations do not match.');
+        const side = linked.link.a.stationId === localStation.stationId ? 'a' : 'b';
+        const state = ahState(session, linked.link);
+        if (state.appliedCommands.includes(command.commandId))
           return { localStation, remoteStation };
-        }
-
-        if (command.type === 'ah:cancel-block-reset') {
-          const action = Object.values(localStation.runtime.pendingActions).find(
-            (candidate) =>
-              candidate.type === 'ah:reset-block-condition' &&
-              candidate.payload.pieceId === command.payload.pieceId,
-          );
-          if (!action) {
-            return { localStation, remoteStation };
-          }
-          const timerKey = `${localStation.sessionId}:${localStation.stationId}:${action.id}`;
-          const timer = switchActionTimers.get(timerKey);
-          if (timer) {
-            clearTimeout(timer);
-            switchActionTimers.delete(timerKey);
-          }
-          action.status = 'cancelled';
-          action.finishedAt = nowIso();
-          const finalAction = { ...action };
-          delete localStation.runtime.pendingActions[action.id];
-          bumpRevision(localStation);
-          await stationActionLogRepository.create(toActionLog(localStation, finalAction));
-          await saveStation(localStation);
-          return { localStation, remoteStation };
-        }
-
-        const requestingState = ahVariant === 'ah82a' ? 'ah82Requesting' : 'ah83Requesting';
-        const requestedState = ahVariant === 'ah82a' ? 'ah82Requested' : 'ah83Requested';
-
-        if (command.type === 'ah:request-consent') {
-          if (localState === requestedState && remoteState === requestingState) {
-            applyAcceptedAhConsent(
-              localStation,
-              command.payload.pieceId,
-              remoteStation,
-              linked.remote.pieceId,
-            );
-          } else if (
-            (ahVariant === 'ah83' && localState === 'default' && remoteState === 'default') ||
-            (ahVariant === 'ah82a' &&
-              ['sendingFree', 'receivingFree'].includes(localState) &&
-              ['sendingFree', 'receivingFree'].includes(remoteState))
-          ) {
-            applyAhConsentRequest(
-              ahVariant,
-              localStation,
-              command.payload.pieceId,
-              remoteStation,
-              linked.remote.pieceId,
-            );
-          } else {
-            throw new Error('AH consent can only be requested from its settled base state.');
-          }
-        } else if (command.type === 'ah:cancel-consent') {
-          if (ahVariant !== 'ah83') {
-            throw new Error('AH-82A has no non-consent base state.');
-          }
-          if (
-            !['default', 'receivingFree', 'sendingFree', requestingState, requestedState].includes(
-              localState,
-            )
-          ) {
-            throw new Error('AH-83 consent cannot be cancelled while a train is in the section.');
-          }
-          setLineblockVisualState(localStation, command.payload.pieceId, 'default');
-          setLineblockVisualState(remoteStation, linked.remote.pieceId, 'default');
-        } else {
-          // This command is deliberately separate from normal cancellation:
-          // it is the exceptional block-condition recovery control.
-          if (ahVariant === 'ah83') {
-            setLineblockVisualState(localStation, command.payload.pieceId, 'default');
-            setLineblockVisualState(remoteStation, linked.remote.pieceId, 'default');
-          } else {
-            applyLineblockDefaultFlowToStations(
-              linked.link.defaultFlow,
-              localStation,
-              command.payload.pieceId,
-              remoteStation,
-              linked.remote.pieceId,
-            );
-          }
-        }
-
-        syncPremainAvailability(localStation);
-        syncPremainAvailability(remoteStation);
+        const routeLocked = [localStation, remoteStation].some((s) =>
+          Object.values(s.runtime.activeTrainRoutes).some((route) =>
+            [linked.link.a.pieceId, linked.link.b.pieceId].some(
+              (id) =>
+                !!s.runtime.lineblockPremainLinks[id] &&
+                route.routeClass === 'platform-to-premain' &&
+                (s.runtime.lineblockPremainLinks[id].premainSignalPieceId === route.targetPieceId ||
+                  route.signalPieceIds.includes(
+                    s.runtime.lineblockPremainLinks[id].premainSignalPieceId,
+                  )),
+            ),
+          ),
+        );
+        operateAh(state, config, side, command.type as AhCommand, routeLocked);
+        releaseAhSections(localStation, session);
+        releaseAhSections(remoteStation, session);
+        state.appliedCommands = [...state.appliedCommands, command.commandId].slice(-64);
+        if (command.type === 'ah:acknowledge-bell')
+          delete localStation.runtime.approachBellTokens?.[command.payload.pieceId];
         applyRuntimeStateWithTrainOccupations(localStation, session);
         applyRuntimeStateWithTrainOccupations(remoteStation, session);
         bumpRevision(localStation);
         bumpRevision(remoteStation);
-        await saveStation(localStation, { skipRuntimeNotify: true });
+        await stationActionLogRepository.create(
+          toActionLog(localStation, {
+            id: command.commandId,
+            type: command.type,
+            status: 'completed',
+            sessionId: command.sessionId,
+            stationId: command.stationId,
+            issuedAt: command.issuedAt,
+            startedAt: nowIso(),
+            dueAt: null,
+            finishedAt: nowIso(),
+            payload: { ...command.payload, actor: command.actor },
+          }),
+        );
+        await sessionRepository.save(session);
         await saveStation(remoteStation, { skipRuntimeNotify: true });
-        // Both station writes are complete. Interpreter synchronization has its
-        // own session queue; only snapshot capture reacquires the mutation lock.
-        void notifyRuntimeInterpreter(command.sessionId, () =>
-          serializeSessionMutation(command.sessionId, () =>
-            buildRobloxPhysicalSnapshot(command.sessionId),
-          ),
-        ).catch((error) => console.error('[lineblock] Runtime synchronization failed:', error));
+        await saveStation(localStation);
         return { localStation, remoteStation };
       }
+
       if (ahVariant) {
         throw new Error('Automatic lineblocks must be operated with an AH command.');
       }
@@ -6323,7 +6431,7 @@ export const stationService = {
             ),
         )
       ) {
-        throw new Error('Počkajte na potvrdenie predchádzajúceho povelu.');
+        throw new Error('PoÄŤkajte na potvrdenie predchĂˇdzajĂşceho povelu.');
       }
 
       const sourcePieceType = piece.type as RuntimeRouteSelection['sourcePieceType'];

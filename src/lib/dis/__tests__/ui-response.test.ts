@@ -1,5 +1,7 @@
 import { ApproachBell } from '@/app/components/dis/ApproachBell';
 import { DocumentCenterView } from '@/app/components/dis/DocumentCenterView';
+import { createLineblockRequestPlayer } from '@/app/components/dis/lineblock-audio';
+import { LineblockBuzzer } from '@/app/components/dis/LineblockBuzzer';
 import { PassengerBoardsPanel } from '@/app/components/dis/PassengerBoardsView';
 import { useRadioTerminal } from '@/app/components/dis/RadioTerminal';
 import { ShiftManagementView } from '@/app/components/dis/ShiftManagementView';
@@ -1082,6 +1084,19 @@ test('odhlaska bell handles existing requests, browser autoplay recovery, duplic
   await view.render();
   assert.ok(pauses > 0);
   assert.doesNotMatch(view.window.document.body.textContent || '', /Odhláška/);
+  station.runtime.approachBellTokens = {};
+  station = structuredClone(station);
+  await view.render();
+  station.runtime.approachBellTokens = { [block]: 'new-approach' };
+  station = structuredClone(station);
+  await view.render();
+  assert.match(view.window.document.body.textContent || '', /Predhláška/);
+  const pausesBeforeAcknowledgement = pauses;
+  station.runtime.approachBellTokens = {}; // panel's acknowledge-bell command removes the token
+  station = structuredClone(station);
+  await view.render();
+  assert.ok(pauses > pausesBeforeAcknowledgement);
+  assert.doesNotMatch(view.window.document.body.textContent || '', /Predhláška/);
 });
 
 test('double right-click submits only emergency reset and suppresses duplicate commands while HTTP is delayed', async (context) => {
@@ -1148,4 +1163,162 @@ test('double right-click submits only emergency reset and suppresses duplicate c
     await new Promise((resolve) => setTimeout(resolve, 450));
   });
   assert.equal(commands.length, 1, 'double right-click cancelled the delayed single-click action');
+});
+
+test('lineblock buzzer uses confirmed transitions, deduplicates snapshots and stops cancelled requests', async (context) => {
+  const layout = createInitialStationLayout(15, 4, tiles, stateGroups);
+  const ah83 = placePieceAt(layout, 'lineblockAhSig', 0, 0, tiles, stateGroups)!;
+  const ah82 = placePieceAt(layout, 'lineblockAhNoSig', 8, 0, tiles, stateGroups)!;
+  layout.pieces[ah83].state.groups.lineblock.state = 'sendingFree';
+  let station = stationDocumentSchema.parse({
+    _id: 'audio',
+    sessionId: 'audio',
+    stationId: 'a',
+    layout,
+    revision: 0,
+    createdAt: '',
+    updatedAt: '',
+    runtime: {
+      pendingActions: {},
+      lineblockPremainLinks: {},
+      premainSignalStates: {},
+      routeSelection: null,
+      activeTrainRoutes: {},
+      switchAlignments: {},
+    },
+  });
+  const sounds: TestAudio[] = [];
+  class TestAudio {
+    volume = 0;
+    loop = false;
+    plays = 0;
+    pauses = 0;
+    constructor(public src: string) {
+      sounds.push(this);
+    }
+    async play() {
+      this.plays++;
+      if (this.src.includes('request') && this.plays === 1) throw new Error('Autoplay blocked');
+    }
+    pause() {
+      this.pauses++;
+    }
+    removeAttribute() {}
+    load() {}
+  }
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'Audio');
+  Object.defineProperty(globalThis, 'Audio', { configurable: true, value: TestAudio });
+  context.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'Audio', descriptor);
+    else Reflect.deleteProperty(globalThis, 'Audio');
+  });
+  const view = await mountHook(
+    context,
+    () => null,
+    () => createElement(LineblockBuzzer, { station, enabled: true }),
+  );
+  assert.equal(sounds.length, 0, 'old consent on load is silent');
+  station.layout.pieces[ah83].state.groups.lineblock.state = 'default';
+  station = structuredClone(station);
+  await view.render();
+  station.layout.pieces[ah83].state.groups.lineblock.state = 'sendingFree';
+  station = structuredClone(station);
+  await view.render();
+  assert.equal(sounds.length, 1);
+  assert.match(sounds[0].src, /lineblock-consent/);
+  assert.equal(sounds[0].loop, false);
+  station = structuredClone(station);
+  await view.render();
+  assert.equal(sounds.length, 1, 'poll does not repeat receipt');
+  station.layout.pieces[ah82].state.groups.ahConsent.state = 'requested';
+  station = structuredClone(station);
+  await view.render();
+  assert.equal(sounds.length, 2);
+  assert.equal(sounds[1].loop, true);
+  assert.match(view.window.document.body.textContent || '', /zablokovaný/);
+  await act(async () => {
+    view.window.dispatchEvent(new view.window.Event('pointerdown'));
+  });
+  assert.equal(sounds[1].plays, 2);
+  assert.doesNotMatch(view.window.document.body.textContent || '', /zablokovaný/);
+  station = structuredClone(station);
+  await view.render();
+  assert.equal(sounds.length, 2, 'poll does not restart looping request');
+  station.layout.pieces[ah82].state.groups.ahConsent.state = 'sending';
+  station = structuredClone(station);
+  await view.render();
+  assert.ok(sounds[1].pauses > 0);
+  await act(async () => {
+    view.window.dispatchEvent(new view.window.Event('pointerdown'));
+  });
+  assert.equal(sounds[1].plays, 2, 'cancelled request must not retry on later clicks');
+  station = { ...station, stationId: 'b' };
+  await view.render();
+  assert.ok(sounds[0].pauses > 0);
+});
+
+test('lineblock continuous buffer loops once without restarting on repeated play', async (context) => {
+  const sources: {
+    loop: boolean;
+    starts: number;
+    stops: number;
+    buffer?: unknown;
+    connect: () => void;
+    disconnect: () => void;
+    start: () => void;
+    stop: () => void;
+  }[] = [];
+  let closes = 0;
+  class TestContext {
+    destination = {};
+    createGain() {
+      return { gain: { value: 0 }, connect() {}, disconnect() {} };
+    }
+    createBufferSource() {
+      const source = {
+        loop: false,
+        starts: 0,
+        stops: 0,
+        connect() {},
+        disconnect() {},
+        start() {
+          this.starts++;
+        },
+        stop() {
+          this.stops++;
+        },
+      };
+      sources.push(source);
+      return source;
+    }
+    async resume() {}
+    async close() {
+      closes++;
+    }
+    async decodeAudioData() {
+      return {};
+    }
+  }
+  const audioDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
+  const originalFetch = globalThis.fetch;
+  Object.defineProperty(globalThis, 'AudioContext', { configurable: true, value: TestContext });
+  globalThis.fetch = async () =>
+    ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }) as Response;
+  context.after(() => {
+    globalThis.fetch = originalFetch;
+    if (audioDescriptor) Object.defineProperty(globalThis, 'AudioContext', audioDescriptor);
+    else Reflect.deleteProperty(globalThis, 'AudioContext');
+  });
+  const player = createLineblockRequestPlayer();
+  await Promise.all([player.play(), player.play()]);
+  await player.play();
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].loop, true);
+  assert.equal(sources[0].starts, 1, 'no seek/restart between repetitions or retry clicks');
+  player.stop();
+  player.stop();
+  await player.play();
+  assert.equal(sources[0].stops, 1);
+  assert.equal(closes, 1);
+  assert.equal(sources.length, 1);
 });

@@ -133,3 +133,8 @@ body {
     fill: #6e6e6e;
   }
 }
+
+@keyframes ah-indication-blink {
+  0%, 100% { fill: var(--ah-indication-on, #fff); }
+  50% { fill: #333; }
+}

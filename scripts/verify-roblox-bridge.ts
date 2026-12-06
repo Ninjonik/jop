@@ -165,6 +165,19 @@ for _, channel in ipairs({ "occupation", "feedback" }) do
   if channel == "occupation" then assert(batch.attempted[2][1].occupied == false, "Older retry overwrote a newer occupation")
   else assert(batch.attempted[2][1].position == "right", "Older retry overwrote newer switch feedback") end
 end
+-- AH logical sections and detector sources must survive HTTP retry independently.
+local ah = scenario({ failBatch = true })
+ah.advance(0)
+local ahLink = { stationId = "a", pieceId = "ah" }
+ah.callbacks.occupation(ahLink, { occupied = true, ahSection = "near", sourceId = "detector-one" })
+ah.advance(1)
+ah.callbacks.occupation(ahLink, { occupied = false, ahSection = "near", sourceId = "detector-one" })
+ah.callbacks.occupation(ahLink, { occupied = true, unknown = true, ahSection = "far", sourceId = "detector-two" })
+ah.advance(5)
+local latest = {}
+for _, payload in ipairs(ah.attempted[2]) do latest[payload.sourceId] = payload end
+assert(latest["detector-one"].occupied == false and latest["detector-one"].ahSection == "near", "AH retry overwrote newer evidence")
+assert(latest["detector-two"].unknown and latest["detector-two"].ahSection == "far", "AH source roles merged or lost")
 local clocked = scenario({ clockStart = 21600, emptyUpdates = true })
 clocked.advance(61)
 assert(math.abs(clocked.lighting.ClockTime - (21600 + 61) / 3600) < 2 / 3600, "Operating clock did not advance")

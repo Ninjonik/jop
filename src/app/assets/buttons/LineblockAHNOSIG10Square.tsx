@@ -4771,7 +4771,18 @@ const LineblockAHNOSIG10Square = ({
     <g>
       <circle fill="var(--detail-color, #6e6e6e)" cx={37.5} cy={51.35} r={13.63} />
       <circle fill="var(--main-color-alt, #b3b3b3)" cx={37.5} cy={51.35} r={10.9} />
-      <circle style={{ animation: 'var(--ah-topleftcircle-animation, none)' }} fill="var(--color-topleftcircle, #333)" cx={37.5} cy={51.35} r={6.73} />
+      <circle
+        style={
+          {
+            animation: 'var(--ah-topleftcircle-animation, none)',
+            '--ah-indication-on': 'var(--color-topleftcircle, #333)',
+          } as SVGProps<SVGCircleElement>['style']
+        }
+        fill="var(--color-topleftcircle, #333)"
+        cx={37.5}
+        cy={51.35}
+        r={6.73}
+      />
     </g>
     <rect
       fill="var(--color-1a1a1a, #1a1a1a)"
@@ -4788,12 +4799,34 @@ const LineblockAHNOSIG10Square = ({
     <g>
       <circle fill="var(--detail-color, #6e6e6e)" cx={187.5} cy={51.35} r={13.63} />
       <circle fill="var(--main-color-alt, #b3b3b3)" cx={187.5} cy={51.35} r={10.9} />
-      <circle style={{ animation: 'var(--ah-toprightcircle-animation, none)' }} fill="var(--color-toprightcircle, #333)" cx={187.5} cy={51.35} r={6.73} />
+      <circle
+        style={
+          {
+            animation: 'var(--ah-toprightcircle-animation, none)',
+            '--ah-indication-on': 'var(--color-toprightcircle, #333)',
+          } as SVGProps<SVGCircleElement>['style']
+        }
+        fill="var(--color-toprightcircle, #333)"
+        cx={187.5}
+        cy={51.35}
+        r={6.73}
+      />
     </g>
     <g>
       <circle fill="var(--detail-color, #6e6e6e)" cx={112.5} cy={51.35} r={13.63} />
       <circle fill="var(--main-color-alt, #b3b3b3)" cx={112.5} cy={51.35} r={10.9} />
-      <circle style={{ animation: 'var(--ah-middlecircle-animation, none)' }} fill="var(--color-middlecircle, #333)" cx={112.5} cy={51.35} r={6.73} />
+      <circle
+        style={
+          {
+            animation: 'var(--ah-middlecircle-animation, none)',
+            '--ah-indication-on': 'var(--color-middlecircle, #333)',
+          } as SVGProps<SVGCircleElement>['style']
+        }
+        fill="var(--color-middlecircle, #333)"
+        cx={112.5}
+        cy={51.35}
+        r={6.73}
+      />
     </g>
     <text
       x={37.5}
@@ -4803,7 +4836,11 @@ const LineblockAHNOSIG10Square = ({
       fill="var(--color-toplefttext, #000)"
       fontSize="var(--size-toplefttext, 10px)"
     >
-      {toplefttext}
+      {toplefttext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={37.5} y={22.17 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={112.5}
@@ -4813,7 +4850,11 @@ const LineblockAHNOSIG10Square = ({
       fill="var(--color-middletext, #000)"
       fontSize="var(--size-middletext, 10px)"
     >
-      {middletext}
+      {middletext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={112.5} y={22.17 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={187.5}
@@ -4823,7 +4864,11 @@ const LineblockAHNOSIG10Square = ({
       fill="var(--color-toprighttext, #000)"
       fontSize="var(--size-toprighttext, 10px)"
     >
-      {toprighttext}
+      {toprighttext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={187.5} y={22.17 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={37.5}
@@ -4833,7 +4878,11 @@ const LineblockAHNOSIG10Square = ({
       fill="var(--color-bottomlefttext, #000)"
       fontSize="var(--size-bottomlefttext, 10px)"
     >
-      {bottomlefttext}
+      {bottomlefttext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={37.5} y={88.2 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={187.5}
@@ -4843,7 +4892,11 @@ const LineblockAHNOSIG10Square = ({
       fill="var(--color-bottomrighttext, #000)"
       fontSize="var(--size-bottomrighttext, 10px)"
     >
-      {bottomrighttext}
+      {bottomrighttext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={187.5} y={88.2 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={262.5}
@@ -4853,23 +4906,27 @@ const LineblockAHNOSIG10Square = ({
       fill="var(--color-sealedbuttontext, #000)"
       fontSize="var(--size-sealedbuttontext, 10px)"
     >
-      {sealedbuttontext}
+      {sealedbuttontext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={262.5} y={88.2 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
-    {[sealeddigit6, sealeddigit5, sealeddigit4, sealeddigit3, sealeddigit2, sealeddigit1].map(
-      (digit, index) => (
-        <text
-          key={index}
-          x={239.23 + index * 9.65}
-          y={143.12}
-          textAnchor="middle"
-          dominantBaseline="central"
-          fill={`var(--color-sealeddigit${6 - index}, #D3D3D3)`}
-          fontSize={`var(--size-sealeddigit${6 - index}, 6px)`}
-        >
-          {digit}
-        </text>
-      ),
-    )}
+    <text x={262.5} y={143.12} textAnchor="middle" dominantBaseline="central">
+      {[sealeddigit6, sealeddigit5, sealeddigit4, sealeddigit3, sealeddigit2, sealeddigit1].map(
+        (digit, index) => (
+          <tspan
+            key={index}
+            x={239.23 + index * 9.65}
+            y={143.12}
+            fill={`var(--color-sealeddigit${6 - index}, #D3D3D3)`}
+            fontSize={`var(--size-sealeddigit${6 - index}, 6px)`}
+          >
+            {digit}
+          </tspan>
+        ),
+      )}
+    </text>
     <text
       x={337.5}
       y={88.2}
@@ -4878,7 +4935,11 @@ const LineblockAHNOSIG10Square = ({
       fill="var(--color-signbuttontext, #000)"
       fontSize="var(--size-signbuttontext, 10px)"
     >
-      {signbuttontext}
+      {signbuttontext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={337.5} y={88.2 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
   </svg>
 );

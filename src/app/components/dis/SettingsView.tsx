@@ -9,6 +9,7 @@ import {
 import { useTranslation } from '@/lib/i18n/client';
 import { useEffect, useRef, useState } from 'react';
 import { approachSoundPath, playApproachAudio } from './approach-audio';
+import { lineblockSoundPaths, playLineblockAudio } from './lineblock-audio';
 import { VoiceLevelMeter } from './VoiceLevelMeter';
 
 export function SettingsView() {
@@ -167,6 +168,35 @@ export function SettingsView() {
           }}
         >
           {t('Vyskúšať predhlášku')}
+        </button>
+        <label className="flex flex-wrap items-center gap-2">
+          {t('Hlasitosť traťových bzučiakov')}
+          <input
+            aria-label={t('Hlasitosť traťových bzučiakov')}
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={settings.lineblockVolume}
+            onChange={(e) => setBrowserSettings({ lineblockVolume: Number(e.target.value) })}
+          />
+          {Math.round(settings.lineblockVolume * 100)} %
+        </label>
+        <button
+          className="aero-btn"
+          disabled={settings.lineblockVolume <= 0}
+          onClick={() => {
+            sound.current?.pause();
+            const next = new Audio(lineblockSoundPaths.consent);
+            sound.current = next;
+            void playLineblockAudio(next).catch(() =>
+              setNotice(
+                'Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť, výstup a povolenie zvuku.',
+              ),
+            );
+          }}
+        >
+          {t('Vyskúšať traťový bzučiak')}
         </button>
         {(['microphone', 'speaker'] as const).map((kind) => (
           <label key={kind} className="flex flex-wrap items-center gap-2">

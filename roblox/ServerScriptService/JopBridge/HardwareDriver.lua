@@ -716,7 +716,7 @@ function HardwareDriver.ApplyInstanceState(instance, linkedStates, capabilities)
 			signalComponent:SetAttribute(SIGNAL_STATE_ATTRIBUTE, firstSignal.resolvedSignalAspect)
 			signalComponent:SetAttribute(SIGNAL_FAMILY_ATTRIBUTE, firstSignal.resolvedSignalFamily)
 			signalComponent:SetAttribute(SIGNAL_PIECE_ID_ATTRIBUTE, firstSignal.pieceId)
-			signalComponent:SetAttribute(SIGNAL_TEXT_ATTRIBUTE, firstSignal.texts and firstSignal.texts.text or nil)
+			signalComponent:SetAttribute(SIGNAL_TEXT_ATTRIBUTE, firstSignal.texts and (firstSignal.pieceType == "lineblockAhSig" and firstSignal.texts.blocksignaltext or firstSignal.texts.text) or nil)
 			if
 				firstSignal.resolvedSignalFamily
 				and firstSignal.resolvedSignalAspect
