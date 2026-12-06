@@ -70,19 +70,6 @@ async function main() {
     const firstSensor = built.path.find((step) => step.occupationState !== null)!.pieceId;
     const initial = (await stationService.getStation(sessionId, 'qa'))!;
     assert.equal(initial.layout.pieces[middle].state.groups.occupation.state, 'reserved');
-    const owner = await stationService.createMockTrain(sessionId, {
-      stationId: 'qa',
-      pieceId: firstSensor,
-      length: 1,
-      direction: 'left-to-right',
-      category: 'Os',
-      number: '0',
-    });
-    assert.equal(
-      (await stationService.getStation(sessionId, 'qa'))!.runtime.activeTrainRoutes.route.entryTrain
-        ?.id,
-      owner.id,
-    );
     await stationService.createMockTrain(sessionId, {
       stationId: 'qa',
       pieceId: middle,
@@ -92,18 +79,21 @@ async function main() {
       number: '1',
     });
     const saved = (await db.collection<StationDocument>('stations').findOne({ _id: station._id }))!;
-    assert.deepEqual(saved.runtime.activeTrainRoutes, {});
-    assert.equal(saved.layout.pieces[before].state.groups.occupation.state, 'default');
-    assert.equal(saved.layout.pieces[after].state.groups.occupation.state, 'default');
+    assert.ok(saved.runtime.activeTrainRoutes.route);
+    assert.equal(saved.layout.pieces[before].state.groups.occupation.state, 'reserved');
+    assert.equal(saved.layout.pieces[after].state.groups.occupation.state, 'reserved');
     assert.equal(saved.layout.pieces[middle].state.groups.occupation.state, 'occupied');
-    assert.equal(saved.layout.pieces[signal].state.groups.signal.state, 'danger');
-    const alarm = await db.collection('session_chat_messages').findOne({ sessionId });
-    assert.equal(alarm?.system.kind, 'radiostop');
-    assert.equal(alarm?.announcement, 'alarm');
-    assert.deepEqual(alarm?.audience, [{ kind: 'station', id: 'qa' }]);
+    assert.equal(
+      saved.layout.pieces[signal].state.groups.signal.state,
+      initial.layout.pieces[signal].state.groups.signal.state,
+    );
+    assert.equal(await db.collection('session_chat_messages').countDocuments({ sessionId }), 0);
     const snapshot = (await stationService.getStation(sessionId, 'qa'))!;
-    assert.equal(snapshot.layout.pieces[signal].state.groups.signal.state, 'danger');
-    assert.deepEqual(snapshot.runtime.activeTrainRoutes, {});
+    assert.equal(
+      snapshot.layout.pieces[signal].state.groups.signal.state,
+      initial.layout.pieces[signal].state.groups.signal.state,
+    );
+    assert.ok(snapshot.runtime.activeTrainRoutes.route);
     await db.collection('sessions').updateOne({ _id: sessionId } as never, {
       $set: {
         interpreter: { kind: 'roblox', universeId: '123', placeId: '456', serverId: 'qa' },
@@ -153,11 +143,11 @@ async function main() {
       vehicles: sensorIds.map((sensorId) => ({ sensorId, distanceToFront: null })),
       observedAt: new Date(++tick).toISOString(),
     });
-    // An early interior report cannot establish ownership or trigger an alarm.
+    // Interior reports and identity changes retain the route without an automatic alarm.
     await stationService.applyRobloxOccupation(sessionId, report(middle, [ownerSensor]));
     assert.ok((await stationService.getStation(sessionId, 'qa'))!.runtime.activeTrainRoutes.route);
     await stationService.applyRobloxOccupation(sessionId, report(firstSensor, [ownerSensor]));
-    // Persisted ownership survives reload, gaps in sections and a cleared/reoccupied carriage sensor.
+    // Gaps and cleared/reoccupied carriage sensors retain the normal route.
     for (const occupied of [false, true, false, true]) {
       await stationService.applyRobloxOccupation(
         sessionId,
@@ -167,21 +157,21 @@ async function main() {
         (await stationService.getStation(sessionId, 'qa'))!.runtime.activeTrainRoutes.route,
       );
     }
-    assert.equal(await db.collection('session_chat_messages').countDocuments({ sessionId }), 1);
-    // Empty identity is warning-only; a later identity-only change can prove intrusion.
+    assert.equal(await db.collection('session_chat_messages').countDocuments({ sessionId }), 0);
+    // New identity on an occupied section does not cancel the route.
     await stationService.applyRobloxOccupation(sessionId, report(after, []));
     assert.ok((await stationService.getStation(sessionId, 'qa'))!.runtime.activeTrainRoutes.route);
     const intrusion = report(after, [intruderSensor]);
     await stationService.applyRobloxOccupation(sessionId, intrusion);
     const physical = (await stationService.getStation(sessionId, 'qa'))!;
-    assert.deepEqual(physical.runtime.activeTrainRoutes, {});
+    assert.ok(physical.runtime.activeTrainRoutes.route);
     assert.equal(physical.layout.pieces[after].state.groups.occupation.state, 'occupied');
     assert.equal(physical.layout.pieces[signal].state.groups.signal.state, 'danger');
-    assert.equal(await db.collection('session_chat_messages').countDocuments({ sessionId }), 2);
+    assert.equal(await db.collection('session_chat_messages').countDocuments({ sessionId }), 0);
     await stationService.applyRobloxOccupation(sessionId, intrusion);
-    assert.equal(await db.collection('session_chat_messages').countDocuments({ sessionId }), 2);
+    assert.equal(await db.collection('session_chat_messages').countDocuments({ sessionId }), 0);
     console.log(
-      'PASS: accepted route identities persist; gaps and ambiguous reports preserve routes; different mock/physical trains cancel with one scoped RADIOSTOP.',
+      'PASS: mock/physical interior occupancy, gaps and identity changes preserve routes without automatic RADIOSTOP; normal signal passage remains.',
     );
   } finally {
     await flushSessionActivity();
