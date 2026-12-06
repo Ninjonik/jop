@@ -73,6 +73,8 @@ A separate distant announcing that AH head uses the same endpoint plus `"signalR
 
 Install **all changed bridge files from this PR together**. Configuration/secrets and existing RPB links stay intact. The bridge adds a persistent `JOPAhDetectorId` attribute only to AH-linked detectors. Duplicate cloned IDs are separated. Removal/rebinding reports unknown; replacement of an existing detector should preserve its original ID, otherwise the former unknown source deliberately continues holding the block until commissioning/recovery.
 
+Loss of an individual sensed volume also latches the AH detector unknown, even when its Model and the other volumes remain. Subsequent empty samples cannot overwrite that missing evidence; the detector must be deliberately restored/recommissioned. Unrelated decoration removal and ordinary RPB observers are unaffected.
+
 ## Checks and boundaries
 
 - `node --import tsx --test src/lib/station/__tests__/*.test.ts`: station/domain regressions, including AH and route behaviour.

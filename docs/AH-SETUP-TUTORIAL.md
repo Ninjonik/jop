@@ -251,6 +251,7 @@ Additional checks:
 - PN uses the normal recorded control, flashing indication and separate counter. Stop also cancels a held PN. Held PN prevents automatic acknowledgement.
 - Repeated clicks/replayed commands must not duplicate operation counts.
 - Remove a test detector link in an isolated session: the affected section becomes unknown, not free.
+- Delete one Occupancy volume while its detector Model remains: AH must immediately latch unknown. A later clear sample from the remaining volumes cannot clear that fault. Stop the test and restore/recommission the detector; do not use this as a normal release method.
 - Muting the volume should silence the buzzer without changing consent or block state.
 - Reconnecting the website must not replay old AH-83 consent receipts. A still-pending AH-82A request remains audible.
 
