@@ -23,7 +23,17 @@ In the currently edited Kameňansko place, the original interstation detector wa
 
     Workspace.ZZKolarovo.Extra.Sensor
 
-It contains 17 Occupancy volumes and links both existing RPB endpoints. This is a useful geometry reference, not a sensor to rebind automatically. The installer leaves it alone. Do not assume its old piece IDs also identify newly placed AH panels.
+It contains 17 Occupancy volumes and links ordinary line-track tiles on both station boards, not the RPB panel tiles themselves. Preserve those existing links.
+
+For the simplest AH-82A conversion of this map, reuse these three detector groups:
+
+| Coverage | Existing model | Existing function to preserve |
+|---|---|---|
+| Central interstation line | Workspace.ZZKolarovo.Extra.Sensor, the group with 17 volumes | Both line-track tile links |
+| Kolárovo approach | Workspace.Sensor, the group with 8 volumes linked to PrL | Kolárovo PrL occupation |
+| Veselé approach | Workspace.ZZVesele.Extra.K2zb, the group with 7 volumes linked to PrS | Veselé PrS occupation |
+
+Add the same pair of AH whole-section links to **each** group, alongside its original links. The backend aggregates the three sources into one whole-line section. Do not delete the predzvesť links or leave the approaches outside AH detection. Match the existing link IDs, not just model names: this map contains multiple Models named Sensor. The optional checker permits preserved non-AH links and asks you to verify their purpose against the station plan.
 
 The pre-update bridge backup is stored in:
 
@@ -74,7 +84,7 @@ Physical arrangement:
     Station A |========== one complete interstation section ==========| Station B
                           no intermediate signal point
 
-Use one detector Model for the complete logical section. Under it, place as many BaseParts named **Occupancy** as needed to follow the railway:
+For a new installation, one detector Model can cover the complete logical section. For the existing Kameňansko conversion above, retain the three groups and give each the same pair of whole-section AH links. Under a detector, place as many BaseParts named **Occupancy** as needed to follow the railway:
 
     AH82_WholeLine (Model)
       JOPPieceLinks (StringValue)
@@ -101,7 +111,7 @@ Important:
 4. Set **AH · pripájaný objekt → Detektor · celý medzistaničný oddiel**.
 5. Click A's AH-82A panel to copy its JSON.
 6. Repeat for B, using B's plan and station ID.
-7. Combine the two copied entries into one JSON array in the detector's JOPPieceLinks StringValue.
+7. Add the two copied entries to the detector's JOPPieceLinks JSON array, preserving any intended existing ordinary track/premain entries. Repeat for every physical group making up this whole-line section. Do not retain obsolete lineblock-panel assignments from a previous installation.
 
 Example only—replace every ID with the copied real value:
 
