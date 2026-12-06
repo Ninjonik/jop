@@ -234,7 +234,6 @@ export type ActiveTrainRoute = {
   targetPlatformDepartureSignalPieceId: string | null;
   path: RoutePathStep[];
   passedSignalPieceIds: string[];
-  entryTrain?: { kind: 'mock' | 'physical'; id: string; trainKey?: string };
   createdAt: string;
 };
 
@@ -647,13 +646,6 @@ export const stationDocumentSchema = z.object({
           }),
         ),
         passedSignalPieceIds: z.array(z.string().trim().min(1)),
-        entryTrain: z
-          .object({
-            kind: z.enum(['mock', 'physical']),
-            id: z.string().trim().min(1),
-            trainKey: z.string().min(1).optional(),
-          })
-          .optional(),
         createdAt: z.string(),
       }),
     ),

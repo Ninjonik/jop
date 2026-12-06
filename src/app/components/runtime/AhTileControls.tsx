@@ -48,7 +48,7 @@ export function AhTileControls({
             }
           : undefined
       }
-      className="pointer-events-auto absolute cursor-pointer rounded-sm border border-transparent hover:border-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-wait"
+      className="pointer-events-auto absolute cursor-pointer rounded-sm border border-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-wait"
       style={{
         left: (piece.mirrored ? width - x - 0.72 : x) * tileSize,
         top: y * tileSize,

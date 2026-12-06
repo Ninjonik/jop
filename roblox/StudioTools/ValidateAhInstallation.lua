@@ -21,6 +21,7 @@ return function(options)
 	for index, value in ipairs((options.root or workspace):GetDescendants()) do
 		if index % 1000 == 0 then task.wait() end
 		if not value:IsA("StringValue") or value.Name ~= "JOPPieceLinks" then continue end
+		if not string.find(value.Value, "%S") then continue end
 		local ok, links = pcall(HttpService.JSONDecode, HttpService, value.Value)
 		if not ok or type(links) ~= "table" then
 			table.insert(result.warnings, value:GetFullName() .. ": invalid link JSON; inspect separately")
@@ -45,8 +46,18 @@ return function(options)
 		end
 		if detector then
 			local left, right = byEndpoint[a], byEndpoint[b]
-			if #links ~= 2 or not left or not right then
-				fail(path .. ": detector must link exactly these two AH endpoints; remove old RPB links from the test copy")
+			for _, link in ipairs(links) do
+				if type(link) == "table" and link.ahSection then
+					local endpoint = type(link.stationId) == "string" and type(link.pieceId) == "string"
+						and (link.stationId .. "\0" .. link.pieceId)
+					if endpoint ~= a and endpoint ~= b then fail(path .. ": AH link belongs to another block") end
+				end
+			end
+			if #links > #selected then
+				table.insert(result.warnings, path .. ": existing non-AH links retained; verify they are the intended track/premain links in the station plan")
+			end
+			if #selected ~= 2 or not left or not right then
+				fail(path .. ": detector must contain both selected AH endpoint links exactly once")
 			elseif options.variant == "ah82a" then
 				if left.ahSection ~= "whole" or right.ahSection ~= "whole" then
 					fail(path .. ": AH-82A needs whole + whole")

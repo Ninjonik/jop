@@ -18,6 +18,7 @@ export function ApproachBell({
   const previous = useRef<{ scope: string; keys: Set<string> } | null>(null);
   const activeApproaches = useRef(new Set<string>());
   const audio = useRef<HTMLAudioElement | null>(null);
+  const [approachSequence, setApproachSequence] = useState(0);
   const [ringing, setRinging] = useState<'approach' | 'arrival' | null>(null),
     [blocked, setBlocked] = useState(false);
   useEffect(() => {
@@ -59,7 +60,10 @@ export function ApproachBell({
         ...[...activeApproaches.current].filter((key) => keys.has(key)),
         ...[...keys].filter((key) => !old.keys.has(key) && !key.includes(':odhlaska:')),
       ]);
-      queueMicrotask(() => setRinging('approach'));
+      queueMicrotask(() => {
+        setApproachSequence((value) => value + 1);
+        setRinging('approach');
+      });
     } else if (
       old?.scope === scope &&
       activeApproaches.current.size &&
@@ -73,23 +77,39 @@ export function ApproachBell({
   useEffect(() => {
     if (!ringing || !enabled) return;
     const sound = new Audio(approachSoundPath);
-    sound.loop = true;
+    sound.loop = ringing === 'arrival';
     audio.current = sound;
-    let alive = true;
-    const play = () =>
+    let alive = true,
+      started = false,
+      pending = false;
+    const play = () => {
+      if (!alive || started || pending) return;
+      pending = true;
       void playApproachAudio(sound)
         .then(() => {
+          started = true;
           if (alive) setBlocked(false);
+          window.removeEventListener('pointerdown', play);
+          window.removeEventListener('keydown', play);
         })
         .catch(() => {
           if (alive) setBlocked(true);
+        })
+        .finally(() => {
+          pending = false;
         });
+    };
+    if (ringing === 'approach')
+      sound.onended = () => {
+        if (alive) setRinging((current) => (current === 'approach' ? null : current));
+      };
     play();
     // Browsers may block unsolicited sound. Retry on the next real user interaction.
     window.addEventListener('pointerdown', play);
     window.addEventListener('keydown', play);
     return () => {
       alive = false;
+      sound.onended = null;
       sound.pause();
       sound.removeAttribute('src');
       sound.load();
@@ -97,8 +117,14 @@ export function ApproachBell({
       window.removeEventListener('pointerdown', play);
       window.removeEventListener('keydown', play);
     };
-  }, [ringing, enabled, settings.approachVolume, settings.speaker]);
-  if (!ringing || !enabled) return null;
+  }, [ringing, enabled, approachSequence]);
+  useEffect(() => {
+    const sound = audio.current;
+    if (!sound) return;
+    sound.volume = settings.approachVolume;
+    if ('setSinkId' in sound) void sound.setSinkId(settings.speaker || '').catch(() => undefined);
+  }, [settings.approachVolume, settings.speaker]);
+  if (!ringing || !enabled || ringing === 'approach') return null;
   return createPortal(
     <div
       role="status"
@@ -106,8 +132,7 @@ export function ApproachBell({
       style={{ position: 'fixed', bottom: 24, right: 20, zIndex: 10000 }}
     >
       <strong>
-        {getStationDisplayName(station?.stationId || '')} ·{' '}
-        {t(ringing === 'arrival' ? 'Odhláška' : 'Predhláška')}
+        {getStationDisplayName(station?.stationId || '')} · {t('Odhláška')}
       </strong>
       {blocked && (
         <>
