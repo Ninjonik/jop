@@ -74,6 +74,6 @@ summary {
 }
 @keyframes ah-indication-blink {
   50% {
-    opacity: 0.15;
+    fill: #333;
   }
 }

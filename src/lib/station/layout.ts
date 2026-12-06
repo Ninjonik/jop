@@ -218,6 +218,11 @@ export function canPieceUseInPlaceOrientation(tile: TileData) {
   return signatures.size === 1;
 }
 
+/** AH faceplates face the neighbouring station: left end mirrored, right end normal. */
+export function getAhPanelOrientation(stationSide: 'left' | 'right'): PieceOrientation {
+  return { rotation: 0, mirrored: stationSide === 'left' };
+}
+
 export function createPieceRecord(
   tileKey: string,
   tile: TileData,
@@ -225,8 +230,9 @@ export function createPieceRecord(
 ): PieceRecord {
   return {
     type: tileKey,
-    rotation: 0,
-    mirrored: false,
+    ...(tileKey === 'lineblockAhSig' || tileKey === 'lineblockAhNoSig'
+      ? getAhPanelOrientation('left')
+      : { rotation: 0 as const, mirrored: false }),
     state: {
       groups: getInitialGroupSelections(tile, stateGroups),
       texts: getDefaultTextValues(tile),
@@ -267,9 +273,13 @@ export function placePieceAt(
   anchorY: number,
   tiles: TileCatalog,
   stateGroups: StateGroupRegistry,
-  orientation: PieceOrientation = { rotation: 0, mirrored: false },
+  orientation?: PieceOrientation,
 ) {
   const tile = tiles[tileKey];
+  orientation ??=
+    tileKey === 'lineblockAhSig' || tileKey === 'lineblockAhNoSig'
+      ? getAhPanelOrientation('left')
+      : { rotation: 0, mirrored: false };
   const pieceId = createId();
 
   layout.pieces[pieceId] = {

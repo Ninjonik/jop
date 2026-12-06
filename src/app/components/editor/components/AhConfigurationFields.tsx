@@ -36,12 +36,16 @@ export function AhConfigurationFields({
       ) : null}
       <span>{config.variant === 'ah83' ? t('AH-83') : t('AH-82A')}</span>
       <label>
-        <input
-          type="checkbox"
-          checked={!!piece.mirrored}
-          onChange={(e) => onMirroredChange(e.target.checked)}
-        />{' '}
-        {t('Zrkadliť')}
+        {t('Umiestnenie stanice')}{' '}
+        <select
+          className="aero-input"
+          aria-label={t('Umiestnenie stanice')}
+          value={piece.mirrored ? 'left' : 'right'}
+          onChange={(e) => onMirroredChange(e.target.value === 'left')}
+        >
+          <option value="left">{t('Ľavá stanica')}</option>
+          <option value="right">{t('Pravá stanica')}</option>
+        </select>
       </label>
       <span>
         {config.arrangement === 'split'

@@ -15,13 +15,17 @@ import {
   type AhConfiguration,
 } from '@/lib/station/automatic-block';
 import { sessionDocumentSchema, stationDocumentSchema } from '@/lib/station/domain';
-import { createInitialStationLayout, placePieceAt } from '@/lib/station/layout';
+import {
+  createInitialStationLayout,
+  getAhPanelOrientation,
+  placePieceAt,
+} from '@/lib/station/layout';
 import '@/styles/aero-theme.css';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './preview.css';
 function fixture(variant: AhConfiguration['variant'], arrangement: AhConfiguration['arrangement']) {
-  const stations = ['a', 'b'].map((stationId) => {
+  const stations = ['a', 'b'].map((stationId, index) => {
     const layout = createInitialStationLayout(10, 4, tiles, stateGroups);
     placePieceAt(
       layout,
@@ -30,6 +34,7 @@ function fixture(variant: AhConfiguration['variant'], arrangement: AhConfigurati
       0,
       tiles,
       stateGroups,
+      getAhPanelOrientation(index === 0 ? 'left' : 'right'),
     );
     return stationDocumentSchema.parse({
       _id: stationId,
@@ -105,7 +110,6 @@ function App() {
   const [view, setView] = useState(() => fixture('ah83', 'split'));
   const [error, setError] = useState('');
   const [dark, setDark] = useState(false);
-  const [mirrored, setMirrored] = useState(true);
   const update = (fn: (v: typeof view) => void) => {
     try {
       const next = structuredClone(view);
@@ -169,20 +173,13 @@ function App() {
           />{' '}
           Tmavá téma
         </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={mirrored}
-            onChange={(e) => setMirrored(e.target.checked)}
-          />{' '}
-          Vymeniť ľavú / pravú orientáciu
-        </label>
+        <span>Ľavá stanica ↔ pravá stanica</span>
       </div>
       <section className="ah-panels">
         {view.stations.map((station, i) => {
           const side = i === 0 ? 'a' : 'b',
             id = view.ids[i],
-            piece = { ...station.layout.pieces[id], mirrored: i === 0 ? mirrored : !mirrored };
+            piece = station.layout.pieces[id];
           return (
             <article key={side}>
               <h2>

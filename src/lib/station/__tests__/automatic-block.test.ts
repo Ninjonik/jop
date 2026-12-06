@@ -16,7 +16,12 @@ import {
   type AhRuntime,
 } from '../automatic-block';
 import { sessionDocumentSchema, stationDocumentSchema } from '../domain';
-import { buildPlacementVariants, createInitialStationLayout, placePieceAt } from '../layout';
+import {
+  buildPlacementVariants,
+  createInitialStationLayout,
+  getAhPanelOrientation,
+  placePieceAt,
+} from '../layout';
 import { resolveComponentStyles } from '../tile-state';
 const config: AhConfiguration = { variant: 'ah83', arrangement: 'split', combinedDistant: false };
 const initial = (sender: 'a' | 'b' | null = null): AhRuntime => ({
@@ -391,3 +396,45 @@ for (const sender of ['a', 'b'] as const)
     observe(state, sender, 'near', false, 'near', true);
     assert.equal(canAhDepart(state, config, sender), false);
   });
+
+test('AH placement stores left/right station geometry, with left as the default', () => {
+  for (const tileKey of ['lineblockAhSig', 'lineblockAhNoSig']) {
+    const layout = createInitialStationLayout(15, 4, tiles, stateGroups);
+    const left = placePieceAt(layout, tileKey, 0, 0, tiles, stateGroups)!;
+    const right = placePieceAt(
+      layout,
+      tileKey,
+      8,
+      0,
+      tiles,
+      stateGroups,
+      getAhPanelOrientation('right'),
+    )!;
+    assert.equal(layout.pieces[left].mirrored, true);
+    assert.equal(layout.pieces[right].mirrored, false);
+    const variants = buildPlacementVariants(tiles).filter((v) => v.tileKey === tileKey);
+    assert.deepEqual(
+      variants.map((v) => v.orientation.mirrored),
+      [true, false],
+    );
+    const loaded = stationDocumentSchema.parse({
+      _id: 'placement',
+      sessionId: 'placement',
+      stationId: 'a',
+      revision: 0,
+      layout: JSON.parse(JSON.stringify(layout)),
+      createdAt: '',
+      updatedAt: '',
+      runtime: {
+        pendingActions: {},
+        lineblockPremainLinks: {},
+        premainSignalStates: {},
+        routeSelection: null,
+        activeTrainRoutes: {},
+        switchAlignments: {},
+      },
+    });
+    assert.equal(loaded.layout.pieces[left].mirrored, true);
+    assert.equal(loaded.layout.pieces[right].mirrored, false);
+  }
+});

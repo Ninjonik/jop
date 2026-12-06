@@ -30,13 +30,14 @@ The follow-up check uses the supplied **SŽ Z1, amendment 1 effective 14 Decembe
 - A following departure can now be locked. The receiving station's white lamp and intermediate signal recover after the leading train clears its section and the receiving entry signal, including PN, is back at Stop, even if the following train is still behind it. The opposite intermediate signal remains at Stop.
 - Held AH-83 PN prevents automatic acknowledgement; cancelling PN rechecks stored clear evidence on both endpoints. Missing/stale detector evidence never substitutes for clearance.
 - Consent remains granted until deliberately cancelled (§14.2.1.1c). The preview's entry-Stop checkboxes are disconnected test controls, not production railway controls.
-- The preview starts with **Vymeniť ľavú / pravú orientáciu checked**: A is mirrored, B is normal, matching the supplied Illustrator arrangement.
+- Left/right is stored panel geometry, not a preview switch. **Ľavá stanica** places the mirrored panel; **Pravá stanica** places the normal panel. New AH records default to the left-station orientation. Existing saved orientations are preserved. The preview places A left and B right through the same layout helper and has no orientation checkbox.
+- Extinguished indication lenses and the off phase of flashing AH indications use solid `#333`, matching extinguished Voľnosť trate; flashing no longer fades to translucent red/white.
 
 ## Website preparation
 
 1. Back up/export each station layout. Use a separate test relation/template initially.
 2. There are exactly two supported types: **AH-83 with an intermediate signal** (`lineblockAhSig`, two sections), and **AH-82A without an intermediate signal** (`lineblockAhNoSig`, one complete interstation section).
-3. Select matching AH panels on both ends. The model is fixed by the panel type. Use **Zrkadliť** in **Automatické hradlo** (or the existing context-menu mirror action) to choose left/right station orientation. Labels remain readable and the control hit areas follow the mirror; detector near/far roles remain relative to the station, not the artwork.
+3. Select matching AH panels on both ends. The model is fixed by the panel type. Choose **Ľavá stanica** or **Pravá stanica** during placement or under **Umiestnenie stanice** in **Automatické hradlo**. The existing context-menu mirror action remains available. Labels remain readable and the control hit areas follow the mirror; detector near/far roles remain relative to the station, not the artwork.
 4. Select the corresponding entry signal. For a combined main/distant head, enable its distant option and select that entry explicitly. Set **Názov návestidla** (for example Lo/So); the PN and Stop captions derive from this existing tile text.
 5. Connect each AH tile to its own line-facing premain using the editor's existing connection action. The existing network connection dialog pairs the two AH endpoints. Set neutral initially for AH-83; AH-82A requires an initial direction. Both endpoints must have the same variant and section arrangement.
 6. Save/export the layouts normally. Open **Prepojovač s Robloxom**, load the exported plan and enter the station identifier. The new **AH · pripájaný objekt** selector chooses what the existing copy action generates.

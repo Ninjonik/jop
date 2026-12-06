@@ -1,4 +1,7 @@
 {
+  "Ľavá stanica": ["Ľavá stanica", "Left station"],
+  "Pravá stanica": ["Pravá stanica", "Right station"],
+  "Umiestnenie stanice": ["Umiestnenie stanice", "Station placement"],
   "Názov návestidla": ["Názov návestidla", "Signal name"],
   "Rušenie blokovej podmienky · pravé tlačidlo: zavedenie BP": ["Rušenie blokovej podmienky · pravé tlačidlo: zavedenie BP", "Cancel block condition · right-click: introduce BP"],
   "Traťový súhlas · ľavé: udeliť alebo žiadať · pravé: zrušiť": ["Traťový súhlas · ľavé: udeliť alebo žiadať · pravé: zrušiť", "Line consent · left-click: grant or request · right-click: cancel"],

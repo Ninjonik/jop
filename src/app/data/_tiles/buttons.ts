@@ -36,8 +36,8 @@ export const buttonTiles: TileCatalog = {
     ],
     traversable: false,
     orientations: [
-      { rotation: 0, mirrored: false },
       { rotation: 0, mirrored: true },
+      { rotation: 0, mirrored: false },
     ],
     staticStyles: {
       ...boardColorsDark,
@@ -97,8 +97,8 @@ export const buttonTiles: TileCatalog = {
     ),
     traversable: false,
     orientations: [
-      { rotation: 0, mirrored: false },
       { rotation: 0, mirrored: true },
+      { rotation: 0, mirrored: false },
     ],
     staticStyles: {
       ...boardColorsDark,
