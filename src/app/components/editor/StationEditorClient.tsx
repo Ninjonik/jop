@@ -1036,6 +1036,15 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
           <AhConfigurationFields
             piece={editorState.pieces[selectedPieceIds[0]]}
             pieces={editorState.pieces}
+            onMirroredChange={(mirrored) =>
+              setEditorState((current) => ({
+                ...current,
+                pieces: {
+                  ...current.pieces,
+                  [selectedPieceIds[0]]: { ...current.pieces[selectedPieceIds[0]], mirrored },
+                },
+              }))
+            }
             onSignalNameChange={(name) =>
               setEditorState((current) => ({
                 ...current,

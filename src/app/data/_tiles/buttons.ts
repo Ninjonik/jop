@@ -151,7 +151,7 @@ export const buttonTiles: TileCatalog = {
       bottomsealedbuttontext: { fill: '#000', size: '8px', text: 'Stoj\nnávestidlo So' },
       bottomrighttext: { fill: '#000', size: '8px', text: 'Vypnutie trať.\nzvončeka' },
       sealedbuttontext: { fill: '#000', size: '8px', text: 'Vypnutie\nnapájania hradla' },
-      signbuttontext: { fill: '#000', size: '8px', text: 'Privolávacia návesť\nSo' },
+      signbuttontext: { fill: '#000', size: '7px', text: 'Privolávacia návesť\nSo' },
       blocksignaltext: { fill: '#000', size: '8px', text: 'So' },
       sealedcounterdigit6: { fill: '#D3D3D3', size: '6px', text: '0' },
       sealedcounterdigit5: { fill: '#D3D3D3', size: '6px', text: '0' },

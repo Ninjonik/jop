@@ -2,12 +2,20 @@ import { z } from 'zod';
 import type { SessionDocument, SessionLineblockLink, StationDocument } from './domain';
 import type { PieceRecord } from './layout';
 
-export const ahConfigurationSchema = z.object({
-  variant: z.enum(['ah83', 'ah82a']),
-  arrangement: z.enum(['single', 'split']),
-  combinedDistant: z.boolean().default(false),
-  entrySignalPieceId: z.string().min(1).optional(),
-});
+export const ahConfigurationSchema = z
+  .object({
+    variant: z.enum(['ah83', 'ah82a']),
+    arrangement: z.enum(['single', 'split']),
+    combinedDistant: z.boolean().default(false),
+    entrySignalPieceId: z.string().min(1).optional(),
+  })
+  .refine(
+    (config) =>
+      config.variant === 'ah83'
+        ? config.arrangement === 'split'
+        : config.arrangement === 'single' && !config.combinedDistant,
+    { message: 'Supported AH types: AH-83 with a signal; AH-82A without a signal.' },
+  );
 export type AhConfiguration = z.infer<typeof ahConfigurationSchema>;
 export const ahSections = ['whole', 'near', 'far'] as const;
 export type AhSection = (typeof ahSections)[number];
@@ -58,13 +66,17 @@ export type AhCommand = (typeof ahCommands)[number];
 export function ahConfiguration(piece: PieceRecord | null | undefined): AhConfiguration | null {
   if (!piece) return null;
   if (!['lineblockAhSig', 'lineblockAhNoSig'].includes(piece.type)) return null;
-  return (
+  const config = ahConfigurationSchema.parse(
     piece.ah ?? {
       variant: piece.type === 'lineblockAhSig' ? 'ah83' : 'ah82a',
       arrangement: piece.type === 'lineblockAhSig' ? 'split' : 'single',
       combinedDistant: false,
-    }
+    },
   );
+  if ((piece.type === 'lineblockAhSig') !== (config.variant === 'ah83')) {
+    throw new Error('AH configuration does not match the panel type.');
+  }
+  return config;
 }
 export function opposite(side: 'a' | 'b') {
   return side === 'a' ? 'b' : 'a';

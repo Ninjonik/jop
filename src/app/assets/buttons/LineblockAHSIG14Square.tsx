@@ -4206,7 +4206,13 @@ const LineblockAHSIG14Square = ({
     <g>
       <circle fill="var(--detail-color, #6e6e6e)" cx={112.5} cy={51.35} r={13.63} />
       <circle fill="var(--main-color-alt, #b3b3b3)" cx={112.5} cy={51.35} r={10.9} />
-      <circle style={{ animation: 'var(--ah-middlecircle-animation, none)' }} fill="var(--color-middlecircle, #333)" cx={112.5} cy={51.35} r={6.73} />
+      <circle
+        style={{ animation: 'var(--ah-middlecircle-animation, none)' }}
+        fill="var(--color-middlecircle, #333)"
+        cx={112.5}
+        cy={51.35}
+        r={6.73}
+      />
     </g>
     <rect fill="var(--bg-color, #b4bbbd)" x={225} width={75} height={75} />
     <g>
@@ -7550,7 +7556,13 @@ const LineblockAHSIG14Square = ({
     <g>
       <circle fill="var(--detail-color, #6e6e6e)" cx={37.5} cy={51.35} r={13.63} />
       <circle fill="var(--main-color-alt, #b3b3b3)" cx={37.5} cy={51.35} r={10.9} />
-      <circle style={{ animation: 'var(--ah-topleftcircle-animation, none)' }} fill="var(--color-topleftcircle, #333)" cx={37.5} cy={51.35} r={6.73} />
+      <circle
+        style={{ animation: 'var(--ah-topleftcircle-animation, none)' }}
+        fill="var(--color-topleftcircle, #333)"
+        cx={37.5}
+        cy={51.35}
+        r={6.73}
+      />
     </g>
     <rect
       fill="var(--color-1a1a1a, #1a1a1a)"
@@ -7567,7 +7579,13 @@ const LineblockAHSIG14Square = ({
     <g>
       <circle fill="var(--detail-color, #6e6e6e)" cx={187.5} cy={51.35} r={13.63} />
       <circle fill="var(--main-color-alt, #b3b3b3)" cx={187.5} cy={51.35} r={10.9} />
-      <circle style={{ animation: 'var(--ah-toprightcircle-animation, none)' }} fill="var(--color-toprightcircle, #333)" cx={187.5} cy={51.35} r={6.73} />
+      <circle
+        style={{ animation: 'var(--ah-toprightcircle-animation, none)' }}
+        fill="var(--color-toprightcircle, #333)"
+        cx={187.5}
+        cy={51.35}
+        r={6.73}
+      />
     </g>
     <path
       fill="var(--stripe-color, #3b3b3b)"
@@ -8254,7 +8272,11 @@ const LineblockAHSIG14Square = ({
       fill="var(--color-toplefttext, #000)"
       fontSize="var(--size-toplefttext, 10px)"
     >
-      {toplefttext}
+      {toplefttext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={37.5} y={22.17 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={112.5}
@@ -8264,7 +8286,11 @@ const LineblockAHSIG14Square = ({
       fill="var(--color-middletext, #000)"
       fontSize="var(--size-middletext, 10px)"
     >
-      {middletext}
+      {middletext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={112.5} y={22.17 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={187.5}
@@ -8274,7 +8300,11 @@ const LineblockAHSIG14Square = ({
       fill="var(--color-toprighttext, #000)"
       fontSize="var(--size-toprighttext, 10px)"
     >
-      {toprighttext}
+      {toprighttext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={187.5} y={22.17 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={37.5}
@@ -8284,7 +8314,11 @@ const LineblockAHSIG14Square = ({
       fill="var(--color-bottomlefttext, #000)"
       fontSize="var(--size-bottomlefttext, 10px)"
     >
-      {bottomlefttext}
+      {bottomlefttext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={37.5} y={88.2 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={262.5}
@@ -8294,7 +8328,11 @@ const LineblockAHSIG14Square = ({
       fill="var(--color-topbuttontext, #000)"
       fontSize="var(--size-topbuttontext, 10px)"
     >
-      {topbuttontext}
+      {topbuttontext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={262.5} y={22.17 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={187.5}
@@ -8304,7 +8342,11 @@ const LineblockAHSIG14Square = ({
       fill="var(--color-bottomrighttext, #000)"
       fontSize="var(--size-bottomrighttext, 10px)"
     >
-      {bottomrighttext}
+      {bottomrighttext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={187.5} y={88.2 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={262.5}
@@ -8314,7 +8356,11 @@ const LineblockAHSIG14Square = ({
       fill="var(--color-sealedbuttontext, #000)"
       fontSize="var(--size-sealedbuttontext, 10px)"
     >
-      {sealedbuttontext}
+      {sealedbuttontext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={262.5} y={88.2 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={337.5}
@@ -8324,7 +8370,11 @@ const LineblockAHSIG14Square = ({
       fill="var(--color-toprightbuttontext, #000)"
       fontSize="var(--size-toprightbuttontext, 10px)"
     >
-      {toprightbuttontext}
+      {toprightbuttontext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={337.5} y={22.17 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={337.5}
@@ -8334,7 +8384,11 @@ const LineblockAHSIG14Square = ({
       fill="var(--color-signbuttontext, #000)"
       fontSize="var(--size-signbuttontext, 10px)"
     >
-      {signbuttontext}
+      {signbuttontext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={337.5} y={88.2 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={412.5}
@@ -8352,13 +8406,17 @@ const LineblockAHSIG14Square = ({
     </text>
     <text
       x={487.5}
-      y={22.17}
+      y={12.15}
       textAnchor="middle"
       dominantBaseline="central"
       fill="var(--color-topsealedbuttontext, #000)"
       fontSize="var(--size-topsealedbuttontext, 10px)"
     >
-      {topsealedbuttontext}
+      {topsealedbuttontext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={487.5} y={12.15 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     <text
       x={487.5}
@@ -8368,7 +8426,11 @@ const LineblockAHSIG14Square = ({
       fill="var(--color-bottomsealedbuttontext, #000)"
       fontSize="var(--size-bottomsealedbuttontext, 10px)"
     >
-      {bottomsealedbuttontext}
+      {bottomsealedbuttontext?.split(/\r?\n/).map((line, index, lines) => (
+        <tspan key={index} x={487.5} y={88.2 + (index - (lines.length - 1) / 2) * 9}>
+          {line}
+        </tspan>
+      ))}
     </text>
     {[
       sealedcounterdigit6,

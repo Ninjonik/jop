@@ -7,11 +7,13 @@ export function AhConfigurationFields({
   pieces,
   onChange,
   onSignalNameChange,
+  onMirroredChange,
 }: {
   piece: PieceRecord;
   pieces: Record<string, PieceRecord>;
   onChange: (config: AhConfiguration) => void;
   onSignalNameChange: (name: string) => void;
+  onMirroredChange: (mirrored: boolean) => void;
 }) {
   const t = useTranslation();
   const config = ahConfiguration(piece);
@@ -32,17 +34,14 @@ export function AhConfigurationFields({
           />
         </label>
       ) : null}
+      <span>{config.variant === 'ah83' ? t('AH-83') : t('AH-82A')}</span>
       <label>
-        {t('Typ')}{' '}
-        <select
-          className="aero-input"
-          aria-label={t('Typ AH')}
-          value={config.variant}
-          onChange={(e) => update({ variant: e.target.value as AhConfiguration['variant'] })}
-        >
-          <option value="ah83">{t('AH-83')}</option>
-          <option value="ah82a">{t('AH-82A')}</option>
-        </select>
+        <input
+          type="checkbox"
+          checked={!!piece.mirrored}
+          onChange={(e) => onMirroredChange(e.target.checked)}
+        />{' '}
+        {t('Zrkadliť')}
       </label>
       <span>
         {config.arrangement === 'split'

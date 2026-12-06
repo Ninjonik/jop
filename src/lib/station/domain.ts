@@ -1086,6 +1086,8 @@ function normalizePieceRecord(pieceId: string, piece: PieceRecord): PieceRecord 
       ? {
           ah: ahConfigurationSchema.parse({
             ...piece.ah,
+            // The panel defines the supported equipment, not an independent selector.
+            variant: piece.type === 'lineblockAhSig' ? 'ah83' : 'ah82a',
             arrangement: piece.type === 'lineblockAhSig' ? 'split' : 'single',
           }),
         }

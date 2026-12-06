@@ -158,14 +158,8 @@ function App() {
             setError('');
           }}
         >
-          {['ah83', 'ah82a'].flatMap((v) =>
-            ['split', 'single'].map((a) => (
-              <option key={v + a} value={v + ':' + a}>
-                {v === 'ah83' ? 'AH-83' : 'AH-82A'} ·{' '}
-                {a === 'split' ? 's oddielovým návestidlom' : 'bez oddielového návestidla'}
-              </option>
-            )),
-          )}
+          <option value="ah83:split">AH-83 · s oddielovým návestidlom</option>
+          <option value="ah82a:single">AH-82A · bez oddielového návestidla</option>
         </select>
         <label>
           <input
@@ -184,14 +178,14 @@ function App() {
             checked={mirrored}
             onChange={(e) => setMirrored(e.target.checked)}
           />{' '}
-          Zrkadliť pult
+          Vymeniť ľavú / pravú orientáciu
         </label>
       </div>
       <section className="ah-panels">
         {view.stations.map((station, i) => {
           const side = i === 0 ? 'a' : 'b',
             id = view.ids[i],
-            piece = { ...station.layout.pieces[id], mirrored };
+            piece = { ...station.layout.pieces[id], mirrored: i === 0 ? mirrored : !mirrored };
           return (
             <article key={side}>
               <h2>
@@ -208,7 +202,7 @@ function App() {
                   stateGroups={stateGroups}
                   selections={piece.state.groups}
                   textValues={piece.state.texts}
-                  orientation={{ rotation: 0, mirrored }}
+                  orientation={{ rotation: 0, mirrored: piece.mirrored }}
                   className="h-full w-full"
                 />
                 <AhTileControls
@@ -254,10 +248,10 @@ function App() {
               <details>
                 <summary>Obsluha / záznamy</summary>
                 <p>
-                  Panel s návestidlom: Traťový súhlas ľavým tlačidlom udeľuje súhlas (AH-82A podľa
-                  stavu žiada); pravé tlačidlo ho ruší alebo vracia AH-83 do neutrálnej polohy.
-                  Panel bez návestidla má samostatné tlačidlá udelenia a žiadosti. Stoj a PN sa
-                  stlačením zapnú, ďalším stlačením uvoľnia.
+                  Panel s návestidlom: Traťový súhlas ľavým tlačidlom udeľuje súhlas; pravé tlačidlo
+                  ho ruší alebo vracia AH-83 do neutrálnej polohy. Panel bez návestidla má
+                  samostatné tlačidlá udelenia a žiadosti. Stoj a PN sa stlačením zapnú, ďalším
+                  stlačením uvoľnia.
                 </p>
                 <p>
                   Evidované zásahy: {state.operations[side]} · PN: {state.pnCount[side]}
@@ -334,8 +328,9 @@ function App() {
           </button>
         </div>
         <p>
-          AH-83 po zrušení nepoužitej cesty zachová blokovú podmienku; skúste evidované rušenie na
-          oboch koncoch. V skutočnej prevádzke sa postup riadi miestnou úpravou.
+          AH-83 po zrušení nepoužitej cesty zachová blokovú podmienku; pre ďalší odchod rovnakým
+          smerom ju zrušte na odosielacom konci. V skutočnej prevádzke sa postup riadi miestnou
+          úpravou.
         </p>
       </section>
       <div role="status" className={error ? 'ah-error' : 'ah-status'}>

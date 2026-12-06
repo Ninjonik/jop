@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   ahAllFree,
   ahConfiguration,
+  ahConfigurationSchema,
   ahState,
   observeAhSection,
   operateAh,
@@ -62,7 +63,8 @@ test('AH-83 neutral, grant, return to neutral; unknown blocks consent', () => {
 test('AH-82A request/cancel/grant retains the previous sender until grant', () => {
   const s = initial('a');
   free(s);
-  const c = { ...config, variant: 'ah82a' as const };
+  const c = { ...config, variant: 'ah82a' as const, arrangement: 'single' as const };
+  observe(s, 'a', 'whole', false);
   operateAh(s, c, 'b', 'ah:request-consent', false);
   assert.equal(s.sender, 'a');
   assert.equal(s.request, 'b');
@@ -221,6 +223,19 @@ test('profile, dark board indications and integrated signal are projected withou
   );
   assert.equal(styles['--color-topleftcircle'], '#d32f2f');
   assert.equal(styles['--color-toprightcircle'], '#333');
+  const projected = structuredClone(station.layout.pieces[id].state);
+  station.layout.pieces[id].mirrored = true;
+  projectAh(station, session);
+  assert.deepEqual(station.layout.pieces[id].state, projected);
+  assert.deepEqual(s, before);
+  for (const tileKey of ['lineblockAhSig', 'lineblockAhNoSig']) {
+    assert.ok(
+      buildPlacementVariants(tiles).some((v) => v.tileKey === tileKey && v.orientation.mirrored),
+    );
+    assert.ok(
+      buildPlacementVariants(tiles).some((v) => v.tileKey === tileKey && !v.orientation.mirrored),
+    );
+  }
   operateAh(s, config, 'b', 'ah:backup-off', false);
   projectAh(station, session);
   assert.equal(station.layout.pieces[id].state.groups.ahPower.state, 'backup-off');
@@ -235,4 +250,16 @@ test('profile, dark board indications and integrated signal are projected withou
   projectAh(station, session);
   assert.equal(station.layout.pieces[id].state.groups.signal.state, 'shunt');
   assert.ok(!buildPlacementVariants(tiles).some((v) => v.tileKey === 'blockSignal'));
+});
+
+test('only the two supported AH profiles are accepted', () => {
+  assert.ok(ahConfigurationSchema.safeParse(config).success);
+  assert.ok(
+    ahConfigurationSchema.safeParse({ ...config, variant: 'ah82a', arrangement: 'single' }).success,
+  );
+  assert.equal(
+    ahConfigurationSchema.safeParse({ ...config, arrangement: 'single' }).success,
+    false,
+  );
+  assert.equal(ahConfigurationSchema.safeParse({ ...config, variant: 'ah82a' }).success, false);
 });
