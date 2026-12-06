@@ -609,10 +609,19 @@ Block and entry signals use explicit `danger` as their inactive state; layout
 normalization maps their legacy signal `default` selections to `danger`. Other
 signal families retain their existing inactive representations.
 
-A newly occupied interior section of a normal route cancels that entire route
-when free reservations remain before and after the occupation in its ordered
-path. This applies to physical reports, mock placement and mock movement, while
-normal contiguous progress and compatible crossover branches remain valid.
+Normal routes retain an optional `entryTrain` identity once an identified train
+occupies the first sensor in the ordered path while the route still accepts
+entry. Reports from that vehicle remain continuation despite carriage gaps,
+repeated occupation or the signal returning to danger. Physical reports use the
+stable vehicle sensor ID; registered timetable/train identity also recognizes
+another locomotive on the same train. A different positively identified train
+on a conflicting, still-reserved section cancels the entire route. Compatible
+crossover branches remain independent. Missing/mixed identities or entry in the
+middle without established ownership only record `route.entry.uncertain` in the
+Recovery activity timeline. Legacy routes have no assumed owner; unidentified
+trains and signal violations without a known route owner are not automatically
+detected. Radio registration is identity evidence, not movement authorization.
+
 Cancellation preserves physical occupancy and switch alignment, stops queued
 mock movement using the cancelled route, and sends a station-scoped RADIOSTOP
 chat alarm to that station and its identified local drivers. It does not open a

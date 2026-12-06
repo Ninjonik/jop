@@ -12,7 +12,7 @@ import {
   type AhCommand,
   type AhSection,
 } from '@/lib/station/automatic-block';
-import { isRouteInterrupted } from '@/lib/station/interrupted-route';
+import { assessRouteEntry, type RouteTrainIdentity } from '@/lib/station/interrupted-route';
 import { getLayoutWiring } from '@/lib/station/layout-wiring';
 import { truncateReservedRoute } from '@/lib/station/partial-route-cancellation';
 import type { PhysicalVehicleContact } from '@/lib/station/physical-trains';
@@ -32,6 +32,7 @@ import { sessionClockSnapshot } from '../dis/session-clock';
 import { loadSessionStationIds } from '../dis/session-stations';
 import { gsmRRepository } from '../repositories/gsm-r-repository';
 import { refreshPhysicalTrainLabels } from '../roblox/physical-trains';
+import { recordSessionActivity } from '../session-activity';
 import { sendInterruptedRouteAlarm } from './interrupted-route-alarm';
 import { routePreparation, routePreparationFingerprint } from './route-preparation';
 
@@ -3628,17 +3629,8 @@ function cancelInterruptedRoutes(
   session: SessionDocument,
   pieceId: string,
   traversalState: string | null,
+  identities: RouteTrainIdentity[],
 ) {
-  const occupations = [
-    ...Object.values(session.runtime.physicalOccupations)
-      .filter((entry) => entry.occupied && entry.stationId === station.stationId)
-      .map((entry) => ({ pieceId: entry.pieceId, traversalState: entry.traversalState })),
-    ...Object.values(session.runtime.trains).flatMap((train) =>
-      train.occupiedSensors
-        .filter((sensor) => sensor.stationId === station.stationId)
-        .map((sensor) => ({ pieceId: sensor.pieceId, traversalState: sensor.occupationState })),
-    ),
-  ];
   const cancelled: string[] = [];
   for (const route of Object.values(station.runtime.activeTrainRoutes)) {
     const overlapsRoute = (sensorPieceId: string, sensorTraversal: string | null) => {
@@ -3654,17 +3646,24 @@ function cancelInterruptedRoutes(
         crossoverTraversalStatesConflict(step.occupationState, sensorTraversal),
       );
     };
-    const occupiedPieceIds = new Set(
-      occupations
-        .filter((sensor) => overlapsRoute(sensor.pieceId, sensor.traversalState))
-        .map((sensor) => sensor.pieceId),
-    );
-    if (
-      route.routeType !== 'normal' ||
-      !overlapsRoute(pieceId, traversalState) ||
-      !isRouteInterrupted(route, pieceId, occupiedPieceIds)
-    )
-      continue;
+    if (route.routeType !== 'normal' || !overlapsRoute(pieceId, traversalState)) continue;
+    const acceptingEntry =
+      route.passedSignalPieceIds.length === 0 &&
+      !Object.values(station.runtime.pendingActions).some(
+        (action) => action.payload.routeId === route.id && action.type.startsWith('route:cancel-'),
+      );
+    const entry = assessRouteEntry(route, pieceId, identities, acceptingEntry);
+    if (entry === 'uncertain') {
+      recordSessionActivity({
+        sessionId: session._id,
+        stationId: station.stationId,
+        source: 'server',
+        event: 'route.entry.uncertain',
+        level: 'warning',
+        details: { routeId: route.id, pieceId, identityCount: identities.length },
+      });
+    }
+    if (entry !== 'intrusion') continue;
     for (const signalId of route.signalPieceIds) {
       cancelPrivolavaciaSignal(station, signalId);
     }
@@ -4162,7 +4161,9 @@ async function advanceTrainMovement(sessionId: string, trainId: string) {
       const enteredStation = stations.get(step.stationId);
       if (
         enteredStation &&
-        cancelInterruptedRoutes(enteredStation, session, step.pieceId, step.traversalState).length
+        cancelInterruptedRoutes(enteredStation, session, step.pieceId, step.traversalState, [
+          { kind: 'mock', id: train.id },
+        ]).length
       )
         interruptedStationIds.add(step.stationId);
     }
@@ -4732,6 +4733,33 @@ export const stationService = {
           await saveStation(remote, { skipRuntimeNotify: true });
         }
       }
+      const newIdentity =
+        input.occupied &&
+        (!current?.occupied ||
+          (input.vehicles ?? []).some(
+            (vehicle) =>
+              !current.vehicles?.some((previous) => previous.sensorId === vehicle.sensorId),
+          ));
+      const reportedVehicles =
+        newIdentity && input.vehicles?.length
+          ? await gsmRRepository.listBySensors(
+              sessionId,
+              input.vehicles.map((vehicle) => vehicle.sensorId),
+            )
+          : [];
+      const identities: RouteTrainIdentity[] = (input.vehicles ?? []).map(({ sensorId }) => {
+        const binding = reportedVehicles.find((vehicle) => vehicle.sensorId === sensorId)?.binding;
+        return {
+          kind: 'physical',
+          id: sensorId,
+          ...(binding
+            ? { trainKey: JSON.stringify([binding.timetableId, binding.trainNumber]) }
+            : {}),
+        };
+      });
+      const interruptedRoutes = newIdentity
+        ? cancelInterruptedRoutes(station, session, input.pieceId, traversalState, identities)
+        : [];
       applyRuntimeState(station);
       releaseAhSections(station, session);
       const arrivalChanged = await updateRegisteredLineblockArrivals(session, station);
@@ -4741,11 +4769,12 @@ export const stationService = {
         // but do not replay axle-counter transitions or route release.
         session.updatedAt = nowIso();
         await sessionRepository.save(session);
-        if (departureChanged || arrivalChanged || clearanceChanged) {
+        if (departureChanged || arrivalChanged || clearanceChanged || newIdentity) {
           applyRuntimeStateWithTrainOccupations(station, session);
           bumpRevision(station);
           await saveStation(station);
         }
+        if (interruptedRoutes.length) await sendInterruptedRouteAlarm(station, session);
         await refreshPhysicalTrainLabels(sessionId);
         return {
           applied: true,
@@ -4794,10 +4823,6 @@ export const stationService = {
         bumpRevision(remoteStation);
         await saveStation(remoteStation, { skipRuntimeNotify: true });
       }
-      const interruptedRoutes =
-        input.occupied && !current?.occupied
-          ? cancelInterruptedRoutes(station, session, input.pieceId, traversalState)
-          : [];
       applyRouteProgressFromOccupationEvent(station, input.pieceId, traversalState, input.occupied);
       if (!input.occupied) {
         releasePhysicalReservationsBehindClearedSensor(
@@ -5168,7 +5193,9 @@ export const stationService = {
     session.runtime.trains[train.id] = train;
     session.updatedAt = createdAt;
     const interruptedRoutes = occupiedSensors.flatMap((sensor) =>
-      cancelInterruptedRoutes(station, session, sensor.pieceId, sensor.occupationState),
+      cancelInterruptedRoutes(station, session, sensor.pieceId, sensor.occupationState, [
+        { kind: 'mock', id: train.id },
+      ]),
     );
     await saveSession(session);
     applyRuntimeState(station);
