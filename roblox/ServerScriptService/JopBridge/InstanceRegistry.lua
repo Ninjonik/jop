@@ -305,14 +305,15 @@ function InstanceRegistry:_refresh(instance)
         instance:SetAttribute("JOPAhDetectorId", sourceId)
     end
     local ahOccupationSignatures = {}
-	local disconnectOccupation = self._driver.ObserveOccupation(instance, function(report)
+    local detectorInvalid = false
+    local function reportOccupation(report)
 		for _, link in ipairs(links) do
 			local state = self._statesByKey[link.stationId .. "\0" .. link.pieceId]
 			local normalizedReport = normalizeOccupationTraversalForPiece(link, report, state)
             local merged = mergeOccupationReport(link, normalizedReport)
             if link.ahSection then
                 merged.sourceId = sourceId
-                if #capabilities.occupations ~= 1 then merged.unknown = true; merged.occupied = true end
+                if detectorInvalid or #capabilities.occupations ~= 1 then merged.unknown = true; merged.occupied = true end
                 -- AH needs section transitions, not every wagon's changing front distance.
                 -- Ordinary RPB/track links retain their complete identity telemetry.
                 local key = link.stationId .. "\0" .. link.pieceId .. "\0" .. link.ahSection
@@ -323,7 +324,26 @@ function InstanceRegistry:_refresh(instance)
             end
 			self._onOccupation(link, merged)
 		end
-	end, capabilities)
+	end
+    local geometryConnection
+    if hasAh then
+        local sensedParts = {}
+        for _, section in ipairs(capabilities.occupations) do
+            for _, part in ipairs(section.parts) do sensedParts[part] = true end
+        end
+        geometryConnection = instance.DescendantRemoving:Connect(function(removed)
+            if not sensedParts[removed] then return end
+            -- A removed volume is missing evidence, even if the remaining volumes are empty.
+            -- Latch unknown until the detector is deliberately rebound/recommissioned.
+            detectorInvalid = true
+            reportOccupation({ occupied = true, unknown = true })
+        end)
+    end
+    local stopOccupation = self._driver.ObserveOccupation(instance, reportOccupation, capabilities)
+    local function disconnectOccupation()
+        if geometryConnection then geometryConnection:Disconnect() end
+        stopOccupation()
+    end
 	local disconnectSwitchFeedback = self._driver.ObserveSwitchFeedback(instance, function(report)
 		for _, link in ipairs(links) do
 			self._onSwitchFeedback(link, report)

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const source = readFileSync('roblox/StudioTools/ValidateAhInstallation.lua', 'utf8');
+const registrySource = readFileSync('roblox/ServerScriptService/JopBridge/InstanceRegistry.lua', 'utf8');
 const harness = `
 local records = {}
 local chunk = assert(loadstring([====[${source}]====]))
@@ -72,6 +73,60 @@ assert(not check("ah83",extraOld).ok, "Old RPB link retained on AH detector")
 local onlyDistant=split();onlyDistant[4]=fixture({link(b,nil,"distant")},{signal=true,noVolume=true})
 assert(not check("ah83",onlyDistant).ok, "Distant substituted for intermediate main head")
 print("PASS: 12 read-only AH installation checker contracts")
+
+-- Sensor geometry disappearing must not be interpreted as the train clearing.
+local function geometryScenario(isAh)
+  local listeners = {}
+  local event = {}
+  function event:Connect(fn)
+    local entry = {active=true,fn=fn};table.insert(listeners,entry)
+    return {Disconnect=function() entry.active=false end}
+  end
+  function event:Fire(value)
+    for _, entry in ipairs(listeners) do if entry.active then entry.fn(value) end end
+  end
+  local volume, unrelated = {}, {}
+  local links = {link(a,isAh and "whole" or nil),link(b,isAh and "whole" or nil)}
+  local http = {JSONDecode=function() return links end, GenerateGUID=function() return "detector-id" end}
+  local registryChunk=assert(loadstring([====[${registrySource}]====]))
+  setfenv(registryChunk,setmetatable({game={GetService=function() return http end},warn=function() end},{__index=getfenv()}))
+  local Registry=registryChunk()
+  local attributes={}
+  local model={DescendantRemoving=event}
+  function model:FindFirstChild() return {Value="links",IsA=function() return true end} end
+  function model:GetAttribute(name) return attributes[name] end
+  function model:SetAttribute(name,value) attributes[name]=value end
+  function model:GetFullName() return "DetectorFixture" end
+  local emit
+  local reports={}
+  local driver={
+    DescribeInstance=function() return {hasOccupations=true,occupations={{parts={volume}}}} end,
+    ObserveOccupation=function(_,callback) emit=callback;callback({occupied=false});return function() end end,
+    ObserveSwitchFeedback=function() return function() end end,
+  }
+  local registry=Registry.new({LinkValueName="JOPPieceLinks"},driver,function(_,report) table.insert(reports,report) end,function() end)
+  registry:_refresh(model)
+  assert(#reports==2 and not reports[2].occupied, "Initial clear evidence missing")
+  event:Fire(unrelated)
+  assert(#reports==2,"Removing unrelated decoration invalidated detection")
+  event:Fire(volume)
+  if isAh then
+    assert(#reports==4 and reports[4].unknown and reports[4].occupied,"Lost AH volume falsely remained clear")
+    emit({occupied=false})
+    assert(#reports==4,"Clear sampler overwrote latched missing-volume evidence")
+  else
+    assert(#reports==2,"AH geometry guard changed RPB behaviour")
+    emit({occupied=true,vehicles={{sensorId="wagon"}}})
+    assert(reports[4].vehicles[1].sensorId=="wagon" and not reports[4].unknown,"RPB telemetry changed")
+  end
+  registry:_remove(model)
+  local before=#reports
+  event:Fire(volume)
+  assert(#reports==before,"Removed detector retained geometry listeners")
+end
+geometryScenario(true)
+geometryScenario(false)
+print("PASS: AH geometry loss is latched unknown, unrelated parts and RPB remain unaffected, listeners cleaned")
 `;
 const directory = mkdtempSync(path.join(tmpdir(), 'jop-ah-installation-'));
 try {
