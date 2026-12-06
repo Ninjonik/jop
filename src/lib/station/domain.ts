@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ahConfigurationSchema, ahRuntimeSchema } from './automatic-block';
 import type { PhysicalTrainLabels, PhysicalVehicleContact } from './physical-trains';
 
 import { stateGroups, tiles } from '@/app/data/tiles';
@@ -75,6 +76,7 @@ export type SessionLineblockLink = {
 };
 
 export type SessionLineblockRuntimeState = {
+  ah?: import('./automatic-block').AhRuntime;
   resetAt?: string;
   departureSection?: SessionLineblockEndpoint;
   arrivalAcknowledgementEligible: boolean;
@@ -435,7 +437,17 @@ export type LineblockActionType =
   | 'lineblock:mark-departed'
   | 'lineblock:mark-arrived'
   | 'lineblock:emergency-reset'
+  | 'ah:backup-on'
+  | 'ah:backup-off'
+  | 'ah:acknowledge-bell'
   | 'ah:request-consent'
+  | 'ah:grant-consent'
+  | 'ah:cancel-request'
+  | 'ah:stop-signal'
+  | 'ah:release-signal'
+  | 'ah:call-on'
+  | 'ah:cancel-call-on'
+  | 'ah:introduce-block-condition'
   | 'ah:cancel-consent'
   | 'ah:reset-block-condition'
   | 'ah:cancel-block-reset';
@@ -743,6 +755,7 @@ export const sessionDocumentSchema = z.object({
     lineblocks: z.record(
       z.string(),
       z.object({
+        ah: ahRuntimeSchema.optional(),
         resetAt: z.string().optional(),
         departureSection: z.object({ stationId: stationIdSchema, pieceId: z.string() }).optional(),
         arrivalAcknowledgementEligible: z.boolean(),
@@ -895,6 +908,9 @@ export const robloxUpdateCursorSchema = z.object({
 });
 
 export const robloxOccupationEventSchema = z.object({
+  ahSection: z.enum(['whole', 'near', 'far']).optional(),
+  sourceId: z.string().trim().min(1).max(128).optional(),
+  unknown: z.boolean().optional(),
   vehicles: physicalVehicleContactsSchema,
   eventId: z.string().trim().min(1).max(128),
   stationId: stationIdSchema,
@@ -958,7 +974,17 @@ export const lineblockActionCommandSchema = z.object({
     'lineblock:mark-departed',
     'lineblock:mark-arrived',
     'lineblock:emergency-reset',
+    'ah:backup-on',
+    'ah:backup-off',
+    'ah:acknowledge-bell',
     'ah:request-consent',
+    'ah:grant-consent',
+    'ah:cancel-request',
+    'ah:stop-signal',
+    'ah:release-signal',
+    'ah:call-on',
+    'ah:cancel-call-on',
+    'ah:introduce-block-condition',
     'ah:cancel-consent',
     'ah:reset-block-condition',
     'ah:cancel-block-reset',
@@ -1056,6 +1082,14 @@ function normalizePieceRecord(pieceId: string, piece: PieceRecord): PieceRecord 
 
   return {
     ...piece,
+    ...(piece.ah !== undefined
+      ? {
+          ah: ahConfigurationSchema.parse({
+            ...piece.ah,
+            arrangement: piece.type === 'lineblockAhSig' ? 'split' : 'single',
+          }),
+        }
+      : {}),
     ...(piece.trackLabel !== undefined
       ? { trackLabel: z.string().trim().max(5).parse(piece.trackLabel) }
       : {}),

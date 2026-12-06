@@ -79,6 +79,7 @@ local function occupationReportKey(link, report)
 		link.stationId,
 		link.pieceId,
 		report.traversalState or "",
+        report.ahSection or "", report.sourceId or "",
 	}, "\0")
 end
 
@@ -152,11 +153,7 @@ local function flushOccupationReports()
 		)
 
 		for _, payload in ipairs(batch) do
-			local key = table.concat({
-				payload.stationId,
-				payload.pieceId,
-				payload.traversalState or "",
-			}, "\0")
+			local key = occupationReportKey(payload, payload)
 			-- A newer sensor transition may have arrived while HTTP was in flight.
 			if pendingOccupationReports[key] == nil then
 				queueUniqueReport(pendingOccupationReports, pendingOccupationOrder, key, payload)
@@ -262,6 +259,7 @@ registry = InstanceRegistry.new(
 			pieceId = link.pieceId,
 			traversalState = report.traversalState,
 			occupied = report.occupied,
+            ahSection = report.ahSection, sourceId = report.sourceId, unknown = report.unknown,
 			vehicles = report.vehicles,
 			observedAt = DateTime.now():ToIsoDate(),
 		}

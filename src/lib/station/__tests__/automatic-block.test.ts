@@ -1,0 +1,238 @@
+import { stateGroups, tiles } from '@/app/data/tiles';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  ahAllFree,
+  ahConfiguration,
+  ahState,
+  observeAhSection,
+  operateAh,
+  projectAh,
+  releaseAhSection,
+  reserveAhDeparture,
+  type AhConfiguration,
+  type AhRuntime,
+} from '../automatic-block';
+import { sessionDocumentSchema, stationDocumentSchema } from '../domain';
+import { buildPlacementVariants, createInitialStationLayout, placePieceAt } from '../layout';
+import { resolveComponentStyles } from '../tile-state';
+const config: AhConfiguration = { variant: 'ah83', arrangement: 'split', combinedDistant: false };
+const initial = (sender: 'a' | 'b' | null = null): AhRuntime => ({
+  sender,
+  backupEnabled: true,
+  appliedCommands: [],
+  request: null,
+  stop: { a: false, b: false },
+  callOn: { a: false, b: false },
+  locked: { a: false, b: false },
+  occupiedCycle: { a: false, b: false },
+  pnCount: { a: 0, b: 0 },
+  resetBy: [],
+  operations: { a: 0, b: 0 },
+  sources: {},
+});
+let clock = Date.now();
+const observe = (
+  s: AhRuntime,
+  side: 'a' | 'b',
+  role: 'whole' | 'near' | 'far',
+  occupied: boolean,
+  source: string = role,
+  unknown = false,
+) => observeAhSection(s, side, role, source, occupied, unknown, new Date(++clock).toISOString());
+const free = (s: AhRuntime) => {
+  observe(s, 'a', 'near', false);
+  observe(s, 'b', 'near', false);
+};
+test('AH-83 neutral, grant, return to neutral; unknown blocks consent', () => {
+  const s = initial();
+  assert.throws(() => operateAh(s, config, 'b', 'ah:grant-consent', false));
+  free(s);
+  operateAh(s, config, 'b', 'ah:grant-consent', false);
+  assert.equal(s.sender, 'a');
+  operateAh(s, config, 'a', 'ah:request-consent', false);
+  assert.equal(s.sender, null);
+  assert.equal(s.request, null);
+  operateAh(s, config, 'a', 'ah:grant-consent', false);
+  assert.equal(s.sender, 'b');
+  assert.throws(() => operateAh(s, config, 'b', 'ah:cancel-consent', false));
+  operateAh(s, config, 'a', 'ah:cancel-consent', false);
+  assert.equal(s.sender, null);
+});
+test('AH-82A request/cancel/grant retains the previous sender until grant', () => {
+  const s = initial('a');
+  free(s);
+  const c = { ...config, variant: 'ah82a' as const };
+  operateAh(s, c, 'b', 'ah:request-consent', false);
+  assert.equal(s.sender, 'a');
+  assert.equal(s.request, 'b');
+  operateAh(s, c, 'b', 'ah:cancel-request', false);
+  assert.equal(s.request, null);
+  operateAh(s, c, 'b', 'ah:request-consent', false);
+  operateAh(s, c, 'a', 'ah:grant-consent', false);
+  assert.equal(s.sender, 'b');
+  reserveAhDeparture(s, 'b');
+  assert.equal(s.request, null);
+  assert.throws(() => operateAh(s, c, 'a', 'ah:request-consent', true));
+});
+test('long train, multiple detectors and missing/stale evidence cannot falsely release the section', () => {
+  const s = initial('a');
+  free(s);
+  reserveAhDeparture(s, 'a');
+  observe(s, 'a', 'near', false);
+  releaseAhSection(s, config, 'a', true);
+  assert.equal(s.locked.a, true);
+  observe(s, 'a', 'near', true, 'first');
+  observe(s, 'a', 'near', true, 'rear');
+  observe(s, 'a', 'near', false, 'first');
+  releaseAhSection(s, config, 'a', true);
+  assert.equal(s.locked.a, true);
+  observe(s, 'a', 'near', false, 'rear', true);
+  releaseAhSection(s, config, 'a', true);
+  assert.equal(s.locked.a, true);
+  assert.equal(
+    observeAhSection(s, 'a', 'near', 'rear', false, false, '2000-01-01T00:00:00Z'),
+    false,
+  );
+  observe(s, 'a', 'near', false, 'rear');
+  releaseAhSection(s, config, 'a', true);
+  assert.equal(s.locked.a, false);
+});
+test('receiver needs its entry signal closed, AH-83 first section releases independently', () => {
+  const s = initial('a');
+  free(s);
+  reserveAhDeparture(s, 'a');
+  s.locked.b = true;
+  observe(s, 'a', 'near', true);
+  observe(s, 'b', 'near', true);
+  observe(s, 'a', 'near', false);
+  releaseAhSection(s, config, 'a', false);
+  assert.equal(s.locked.a, false);
+  assert.equal(s.locked.b, true);
+  observe(s, 'b', 'near', false);
+  releaseAhSection(s, config, 'b', false);
+  assert.equal(s.locked.b, true);
+  releaseAhSection(s, config, 'b', true);
+  assert.equal(s.locked.b, false);
+});
+test('Stop excludes PN, release restores automatic activity; recovery never invents clear evidence', () => {
+  const s = initial('a');
+  free(s);
+  operateAh(s, config, 'b', 'ah:stop-signal', false);
+  assert.throws(() => operateAh(s, config, 'b', 'ah:call-on', false));
+  operateAh(s, config, 'b', 'ah:release-signal', false);
+  observe(s, 'b', 'near', true);
+  operateAh(s, config, 'b', 'ah:call-on', false);
+  assert.equal(s.callOn.b, true);
+  assert.equal(s.pnCount.b, 1);
+  assert.throws(() => operateAh(s, config, 'b', 'ah:reset-block-condition', false));
+  operateAh(s, config, 'b', 'ah:stop-signal', false);
+  assert.equal(s.callOn.b, false);
+  assert.throws(() => operateAh(s, config, 'a', 'ah:grant-consent', false));
+});
+test('exceptional AH-83 reset needs both stations and clear detectors; AH-82A introduce locks', () => {
+  const s = initial('a');
+  free(s);
+  reserveAhDeparture(s, 'a');
+  operateAh(s, config, 'a', 'ah:reset-block-condition', false);
+  assert.equal(s.locked.a, false);
+  assert.equal(s.sender, 'a');
+  reserveAhDeparture(s, 'a');
+  operateAh(s, config, 'b', 'ah:reset-block-condition', false);
+  assert.equal(s.locked.a, true);
+  operateAh(s, config, 'a', 'ah:reset-block-condition', false);
+  assert.equal(s.sender, null);
+  assert.equal(s.locked.a, false);
+  s.sender = 'a';
+  operateAh(s, { ...config, variant: 'ah82a' }, 'a', 'ah:introduce-block-condition', false);
+  assert.equal(s.locked.a, true);
+});
+test('canonical sections are relative to the endpoint, not board mirroring', () => {
+  const s = initial();
+  observe(s, 'a', 'far', true, 'shared');
+  observe(s, 'b', 'near', false, 'shared');
+  assert.equal(Object.keys(s.sources).length, 1);
+  assert.equal(ahAllFree(s, config), false);
+});
+test('profile, dark board indications and integrated signal are projected without reserving routes', () => {
+  const layout = createInitialStationLayout(10, 4, tiles, stateGroups);
+  const id = placePieceAt(layout, 'lineblockAhSig', 0, 0, tiles, stateGroups)!;
+  const station = stationDocumentSchema.parse({
+    _id: 'station',
+    sessionId: 'ah-test',
+    stationId: 'b',
+    revision: 0,
+    layout,
+    runtime: {
+      pendingActions: {},
+      lineblockPremainLinks: {},
+      premainSignalStates: {},
+      routeSelection: null,
+      activeTrainRoutes: {},
+      switchAlignments: {},
+    },
+    createdAt: '',
+    updatedAt: '',
+  });
+  const session = sessionDocumentSchema.parse({
+    _id: 'ah-test',
+    status: 'active',
+    mockMode: true,
+    createdAt: '',
+    updatedAt: '',
+    stations: [],
+    topology: {
+      lineblockLinks: {
+        link: {
+          id: 'link',
+          sessionId: 'ah-test',
+          a: { stationId: 'a', pieceId: 'other' },
+          b: { stationId: 'b', pieceId: id },
+          defaultFlow: 'b-receiving',
+          createdAt: '',
+        },
+      },
+    },
+    runtime: { trains: {}, lineblocks: {}, physicalOccupations: {} },
+  });
+  const link = session.topology.lineblockLinks.link;
+  session.runtime.lineblocks.link = {
+    arrivalAcknowledgementEligible: false,
+    entryPassed: false,
+    entryReleasePieceIds: [],
+    trainId: null,
+    updatedAt: '',
+  };
+  const s = ahState(session, link);
+  free(s);
+  const before = structuredClone(s);
+  projectAh(station, session);
+  assert.deepEqual(s, before);
+  assert.equal(station.layout.pieces[id].state.groups.signal.state, 'departure');
+  assert.equal(ahConfiguration(station.layout.pieces[id])?.variant, 'ah83');
+  station.layout.pieces[id].state.texts.blocksignaltext = 'Lo';
+  projectAh(station, session);
+  assert.match(station.layout.pieces[id].state.texts.signbuttontext, /Lo/);
+  assert.match(station.layout.pieces[id].state.texts.bottomsealedbuttontext, /Lo/);
+  const styles = resolveComponentStyles(
+    tiles.lineblockAhSig,
+    station.layout.pieces[id].state.groups,
+    stateGroups,
+  );
+  assert.equal(styles['--color-topleftcircle'], '#d32f2f');
+  assert.equal(styles['--color-toprightcircle'], '#333');
+  operateAh(s, config, 'b', 'ah:backup-off', false);
+  projectAh(station, session);
+  assert.equal(station.layout.pieces[id].state.groups.ahPower.state, 'backup-off');
+  assert.equal(station.layout.pieces[id].state.groups.signal.state, 'departure');
+  operateAh(s, config, 'b', 'ah:backup-on', false);
+  assert.equal(s.backupEnabled, true);
+  operateAh(s, config, 'b', 'ah:stop-signal', false);
+  projectAh(station, session);
+  assert.equal(station.layout.pieces[id].state.groups.signal.state, 'default');
+  operateAh(s, config, 'b', 'ah:release-signal', false);
+  operateAh(s, config, 'b', 'ah:call-on', false);
+  projectAh(station, session);
+  assert.equal(station.layout.pieces[id].state.groups.signal.state, 'shunt');
+  assert.ok(!buildPlacementVariants(tiles).some((v) => v.tileKey === 'blockSignal'));
+});

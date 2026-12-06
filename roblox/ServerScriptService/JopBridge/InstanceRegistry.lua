@@ -44,6 +44,10 @@ local function decodeLinks(instance, linkValueName)
 			end
 
 			local entry = { stationId = stationId, pieceId = link.pieceId }
+            if link.ahSection == "whole" or link.ahSection == "near" or link.ahSection == "far" then
+                entry.ahSection = link.ahSection
+            end
+            if link.signalRole == "distant" then entry.signalRole = "distant" end
 			if type(link.traversalState) == "string" and link.traversalState ~= "" then
 				entry.traversalState = link.traversalState
 			end
@@ -92,6 +96,7 @@ local function mergeOccupationReport(link, report)
 		merged[key] = value
 	end
 
+    if link.ahSection then merged.ahSection = link.ahSection end
 	if merged.traversalState == nil and type(link.traversalState) == "string" then
 		merged.traversalState = link.traversalState
 	end
@@ -166,7 +171,12 @@ function InstanceRegistry:_applyEntry(instance, entry)
 	for _, link in ipairs(entry.links) do
 		local state = self._statesByKey[link.stationId .. "\0" .. link.pieceId]
 		if state then
-			table.insert(linkedStates, state)
+            if link.signalRole == "distant" then
+                local distant = table.clone(state)
+                distant.resolvedSignalFamily = "premain"
+                distant.resolvedSignalAspect = (state.resolvedSignalAspect == "proceed" or state.resolvedSignalAspect == "caution") and "proceed" or "caution"
+                table.insert(linkedStates, distant)
+            else table.insert(linkedStates, state) end
 		end
 	end
 	if #linkedStates > 0 then
@@ -204,6 +214,11 @@ function InstanceRegistry:_remove(instance)
 	if not entry then
 		return
 	end
+    -- Removing/rebinding an AH detector is loss of evidence, never proof of clearance.
+    for _,link in ipairs(entry.links) do
+        if link.ahSection then self._onOccupation(link, { ahSection=link.ahSection,
+            sourceId=entry.sourceId, occupied=true, unknown=true }) end
+    end
 	entry.disconnectOccupation()
 	entry.disconnectSwitchFeedback()
 	self:_unlinkEntryFromPieceKeys(instance, entry)
@@ -277,11 +292,36 @@ function InstanceRegistry:_refresh(instance)
 		)
 	end
 
+    local sourceId = instance:GetAttribute("JOPAhDetectorId")
+    local hasAh = false
+    for _,link in ipairs(links) do if link.ahSection then hasAh = true end end
+    if hasAh then
+        for other, entry in pairs(self._entries) do
+            if other ~= instance and entry.sourceId == sourceId then sourceId = nil; break end
+        end
+    end
+    if hasAh and (type(sourceId) ~= "string" or sourceId == "") then
+        sourceId = HttpService:GenerateGUID(false)
+        instance:SetAttribute("JOPAhDetectorId", sourceId)
+    end
+    local ahOccupationSignatures = {}
 	local disconnectOccupation = self._driver.ObserveOccupation(instance, function(report)
 		for _, link in ipairs(links) do
 			local state = self._statesByKey[link.stationId .. "\0" .. link.pieceId]
 			local normalizedReport = normalizeOccupationTraversalForPiece(link, report, state)
-			self._onOccupation(link, mergeOccupationReport(link, normalizedReport))
+            local merged = mergeOccupationReport(link, normalizedReport)
+            if link.ahSection then
+                merged.sourceId = sourceId
+                if #capabilities.occupations ~= 1 then merged.unknown = true; merged.occupied = true end
+                -- AH needs section transitions, not every wagon's changing front distance.
+                -- Ordinary RPB/track links retain their complete identity telemetry.
+                local key = link.stationId .. "\0" .. link.pieceId .. "\0" .. link.ahSection
+                local signature = tostring(merged.occupied) .. ":" .. tostring(merged.unknown)
+                if ahOccupationSignatures[key] == signature then continue end
+                ahOccupationSignatures[key] = signature
+                merged.vehicles = nil
+            end
+			self._onOccupation(link, merged)
 		end
 	end, capabilities)
 	local disconnectSwitchFeedback = self._driver.ObserveSwitchFeedback(instance, function(report)
@@ -292,6 +332,7 @@ function InstanceRegistry:_refresh(instance)
 
 	self._entries[instance] = {
 		links = links,
+        sourceId = sourceId,
 		capabilities = capabilities,
 		disconnectOccupation = disconnectOccupation,
 		disconnectSwitchFeedback = disconnectSwitchFeedback,

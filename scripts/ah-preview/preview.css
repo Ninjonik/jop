@@ -1,0 +1,79 @@
+.ah-preview {
+  max-width: 1240px;
+  margin: 24px auto;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-panel-bg);
+  color: var(--aero-text);
+  font-size: 13px;
+}
+.ah-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  padding: 12px;
+  border-bottom: 1px solid var(--aero-border);
+}
+.ah-panels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 20px;
+}
+.ah-panels article {
+  flex: 1;
+  min-width: 340px;
+}
+.ah-panels h2,
+.ah-testing h2 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.ah-panels small {
+  font-weight: 400;
+  font-size: 12px;
+}
+.ah-panel {
+  position: relative;
+  background: #333;
+}
+.ah-panels p {
+  margin: 8px 0;
+}
+.ah-testing {
+  padding: 16px;
+  border-top: 1px solid var(--aero-border);
+}
+.ah-testing > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.ah-testing b {
+  min-width: 160px;
+}
+.ah-testing span {
+  min-width: 65px;
+}
+.ah-status,
+.ah-error {
+  padding: 12px;
+  border-top: 1px solid var(--aero-border);
+}
+.ah-error {
+  color: #d32f2f;
+}
+details {
+  margin: 12px 0;
+}
+summary {
+  cursor: pointer;
+}
+@keyframes ah-indication-blink {
+  50% {
+    opacity: 0.15;
+  }
+}

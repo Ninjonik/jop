@@ -1,0 +1,76 @@
+# AH-83 / AH-82A integration and commissioning
+
+This change is additive and is not a conversion of the existing Kolárovo–Veselé RPB. There are no existing physical `blockSignal` installations to migrate. Do not change the RPB sensors or its links to try this feature.
+
+## Reference and scope
+
+The behavioural reference is **ČD Z1 (effective 1 June 2007), Appendix 7**, articles 73–80, 87–88, 96–106 and 138–143: [reference PDF](https://www.iwan.eu07.pl/jw/john_woods2008/predpisy/Z/Z1.pdf), PDF pages 377–401. This is a Czech equipment-operation reference, not the Slovak ŽSR Z1 operating regulation. AH-82A is explicitly named in the indication and block-condition tables. The supplied panel screenshot determines the Slovak captions and control positions.
+
+| Function           | Implemented behaviour                                                                                                                                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AH-83 consent      | Neutral base state; grant to the neighbour; return to neutral before changing direction.                                                                                                                                                                         |
+| AH-82A consent     | Directional base state. Request does not take consent away from the holder. White flashes at the requester; red Udelenie flashes at the holder, with green Príjem retained. Grant transfers the direction. A departure reservation cancels a pending request.    |
+| White Voľnosť      | Goes out when an outbound route locks. AH-83 can release the first section while the second remains occupied; AH-82A retains whole-line dependency.                                                                                                              |
+| Stoj               | Holds the incoming intermediate signal at Stop. Releasing it restores automatic assessment, never unconditional green. AH-83 consent indications reflect the departure-lock exception.                                                                           |
+| PN                 | Separate recorded operation; red + flashing white physically, flashing white on the panel. PN has a separate counter and explicit cancellation. The Stop gesture also releases a held web PN.                                                                    |
+| Rušenie BP         | Recorded exceptional operation; known-clear detectors and no active route/PN required. A locally cancelled AH-83 departure can be reset locally without withdrawing consent. Bilateral exceptional reset returns AH-83 to neutral. No invented five-second hold. |
+| Zavedenie BP (82A) | Locks the departure block condition for departure without a normal route lock. Exposed as right-click on Rušenie BP in the compact game faceplate.                                                                                                               |
+| Backup supply      | Left-click enables standby supply, right-click disables it; white supply indication shows disabled standby. The game has no mains-voltage or lamp-failure telemetry, so healthy mains are assumed and no fictitious hardware failure is generated.               |
+| Approach bell      | Receiver token on the first newly occupied outgoing section; its own acknowledgement control. Repeated vehicle-position reports do not ring again. Uses the existing site's sound settings/audio mechanism.                                                      |
+
+These panels are a game implementation of the applicable dependencies, not a component-by-component relay or power-circuit simulator. The integrated-signal template consolidates the separate consent actions into the reference's single Traťový súhlas control: left-click grants (or requests on 82A while receiving), right-click returns 83 to neutral/cancels an 82A request. The no-signal template retains separate grant/request buttons.
+
+## Website preparation
+
+1. Back up/export each station layout. Use a separate test relation/template initially.
+2. In the station editor place `lineblockAhSig` for two line sections and physical intermediate signals, or `lineblockAhNoSig` for one complete interstation section.
+3. Select the AH piece. Set AH-83 or AH-82A in **Automatické hradlo** on both ends. Variant and presence of an intermediate signal are independent.
+4. Select the corresponding entry signal. For a combined main/distant head, enable its distant option and select that entry explicitly. Set **Názov návestidla** (for example Lo/So); the PN and Stop captions derive from this existing tile text.
+5. Connect each AH tile to its own line-facing premain using the editor's existing connection action. The existing network connection dialog pairs the two AH endpoints. Set neutral initially for AH-83; AH-82A requires an initial direction. Both endpoints must have the same variant and section arrangement.
+6. Save/export the layouts normally. Open **Prepojovač s Robloxom**, load the exported plan and enter the station identifier. The new **AH · pripájaný objekt** selector chooses what the existing copy action generates.
+
+## V6.5 detectors and signal linking
+
+Keep the current RPB `Occupancy`/`VehicleSensor` detection convention. No new axle-counter or train scripts are required. The detectors must cover the whole logical section, including curves, without unobserved gaps. Train clearance is based on the complete group, not just its front vehicle.
+
+For a split line, choose the actual intermediate-signal boundary. It need not be the geometric halfway point. Create two detector models, each containing one logical `Occupancy` group; that group may contain multiple physical volumes. A mixed normal/diagonal traversal model is refused as unknown for AH rather than reporting false clearance.
+
+Example endpoints are `kolarovo/k-ah` and `vesele/v-ah`. Replace these with the real IDs copied by the Linker:
+
+**Section near Kolárovo**: copy the near role from Kolárovo and the far role from Veselé into that detector model's existing `JOPPieceLinks` StringValue:
+
+```json
+[
+  { "stationId": "kolarovo", "pieceId": "k-ah", "ahSection": "near" },
+  { "stationId": "vesele", "pieceId": "v-ah", "ahSection": "far" }
+]
+```
+
+**Section near Veselé** is the reverse: Kolárovo far + Veselé near. For a single-section line, use `ahSection: "whole"` at both endpoints instead.
+
+The head facing **towards Veselé** links directly to the **Veselé AH tile**, using the Linker's intermediate-signal role. The opposing head links to Kolárovo's AH tile. Set `JOPComponentType = "signal"` on the head model, as for existing signals. No standalone board signal tile is involved.
+
+```json
+[{ "stationId": "vesele", "pieceId": "v-ah" }]
+```
+
+A separate distant announcing that AH head uses the same endpoint plus `"signalRole": "distant"`. A combined AH/distant head uses the normal head link and the website's combined-distant configuration. Existing lamp names (`c`, `z`, `z1`, `b`) and client fade/blink rendering remain in use. The editable signal name is exported as `JOPResolvedSignalText`.
+
+Install **all changed bridge files from this PR together**. Configuration/secrets and existing RPB links stay intact. The bridge adds a persistent `JOPAhDetectorId` attribute only to AH-linked detectors. Duplicate cloned IDs are separated. Removal/rebinding reports unknown; replacement of an existing detector should preserve its original ID, otherwise the former unknown source deliberately continues holding the block until commissioning/recovery.
+
+## Checks and boundaries
+
+- `node --import tsx --test src/lib/station/__tests__/*.test.ts`: station/domain regressions, including AH and route behaviour.
+- `node --env-file=.env.local --import tsx scripts/verify-automatic-block.ts`: isolated temporary Mongo sessions for all four variant/arrangement combinations, two-station snapshots, signal aspects, occupation, unknown evidence, duplicate commands and actual departure build/cancellation.
+- Existing `scripts/verify-lineblock-arrival.ts`: RPB identities, multiple trains, arrival/release, cancellation and recovery.
+- `scripts/verify-roblox-bridge.ts <luau executable>`: bridge requests and ordered retries, including separate AH detector sources and unknown reports.
+- Isolated Studio fixtures exercised the actual repository Registry, HardwareDriver and SignalController against real Instances: clear/Stop/caution/PN attributes, distant mapping, initial physical detection, cloned IDs and removal-to-unknown. Fixtures were deleted; the place was not saved or published.
+- The map currently has no commissioned AH installation. A full moving-train test through newly installed AH heads remains a commissioning check after installing the test setup; isolated verification is not described as that live test.
+
+## Preview and rollback
+
+Run `npx vite --config scripts/ah-preview/vite.config.mjs`; open [the isolated preview](http://127.0.0.1:1425/). This uses the real panel artwork, controls and domain rules with disconnected sample data. Its detector/route simulation controls are not production railway controls.
+
+No destructive database migration is required. New fields are optional; old standalone-signal layouts remain readable for rollback, but the retired tile is not offered for new placement. Existing RPB uses its original command path.
+
+Before rollback, stop new AH movements, return the physical AH heads to Stop and remove the new test links when the line is clear. Restore the saved station layouts and bridge copies together, then revert this PR's implementation commit. The pre-change base is `566f3608f8df583cc19df25c7aa75cbf738b5af3`. Do not roll back a running newly commissioned AH installation while leaving its heads displaying the last clear command.

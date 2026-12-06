@@ -53,6 +53,7 @@ export interface PieceRecord {
   switchSpeed?: 40 | 60 | 80 | 100;
   /** Optional authoring metadata; never controls railway movement. */
   trackLabel?: string;
+  ah?: import('./automatic-block').AhConfiguration;
   levelCrossingTimings?: {
     warningSeconds?: number;
     lowerSeconds?: number;
@@ -160,6 +161,7 @@ export function buildPlacementVariants(tiles: TileCatalog) {
   ];
 
   Object.entries(tiles).forEach(([tileKey, tile]) => {
+    if (tileKey === 'blockSignal') return;
     (tile.orientations ?? orientations).forEach((orientation) => {
       const normalized = normalizeUsedSpace(
         tile.usedSpace.map(([x, y]) => getTransformedPoint(x, y, tile.space, orientation)),
@@ -699,7 +701,10 @@ export function getLineblockPremainLinksFromLayout(layout: StationLayout) {
 }
 
 /** A lineblock can have one premain link and, for AH, one or more block signals. */
-export function getAhBlockSignalConnectionKey(lineblockPieceId: string, blockSignalPieceId: string) {
+export function getAhBlockSignalConnectionKey(
+  lineblockPieceId: string,
+  blockSignalPieceId: string,
+) {
   return `${lineblockPieceId}:ah-block-signal:${blockSignalPieceId}`;
 }
 
@@ -713,7 +718,8 @@ export function getAhBlockSignalLinksFromLayout(layout: StationLayout) {
     const lineblock = layout.pieces[lineblockPieceId];
     const blockSignal = layout.pieces[blockSignalPieceId];
     if (!lineblock || !blockSignal) return;
-    if (!isAhLineblockPieceType(lineblock.type) || !isBlockSignalPieceType(blockSignal.type)) return;
+    if (!isAhLineblockPieceType(lineblock.type) || !isBlockSignalPieceType(blockSignal.type))
+      return;
     links.push({ lineblockPieceId, blockSignalPieceId });
   });
 

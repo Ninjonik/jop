@@ -1,5 +1,6 @@
 'use client';
 import { apiFetch } from '@/lib/api-client';
+import { AhTileControls } from './AhTileControls';
 
 import { StationReminders } from '@/app/components/dis/StationReminders';
 import { getDisToken } from '@/lib/dis/api-client';
@@ -243,14 +244,6 @@ export default function StationRuntimeBoard({
       Math.max(8, Math.min(180, (fitWidth ? fittedTileSize : manualTileSize) * factor)),
     );
     setFitWidth(false);
-  }
-
-  function startAhBlockReset(pieceId: string) {
-    void submitLineblockAction(pieceId, 'ah:reset-block-condition');
-  }
-
-  function cancelAhBlockReset(pieceId: string) {
-    void submitLineblockAction(pieceId, 'ah:cancel-block-reset');
   }
 
   async function submitLineblockAction(pieceId: string, type: LineblockActionType) {
@@ -990,70 +983,50 @@ export default function StationRuntimeBoard({
                 </div>
               ) : null}
 
-              {isLineblockPieceType(piece.type) ? (
+              {isAhLineblockPieceType(piece.type) ? (
+                <AhTileControls
+                  piece={piece}
+                  tileSize={tileSize}
+                  busy={isPiecePending}
+                  onCommand={(type) => void submitLineblockAction(pieceId, type)}
+                />
+              ) : null}
+              {isLineblockPieceType(piece.type) && !isAhLineblockPieceType(piece.type) ? (
                 <>
-                  {!isAhLineblockPieceType(piece.type) ? (
-                    <button
-                      type="button"
-                      aria-label={t('Mark train arrived on {0}', pieceId)}
-                      disabled={isPiecePending}
-                      onClick={() => void submitLineblockAction(pieceId, 'lineblock:mark-arrived')}
-                      onContextMenu={(event) => {
-                        event.preventDefault();
-                        handleLineblockRightClick(pieceId, event.timeStamp);
-                      }}
-                      title={t('Dvojité pravé kliknutie: núdzové obnovenie oddielu')}
-                      className="pointer-events-auto absolute bottom-0 cursor-pointer rounded-sm border border-transparent bg-transparent disabled:cursor-wait"
-                      style={{
-                        width: tileSize * 0.8,
-                        height: tileSize * 0.5,
-                        left: leftLineblockActionOffset * tileSize,
-                      }}
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      aria-label={t('Request or accept AH consent on {0}', pieceId)}
-                      disabled={isPiecePending}
-                      onClick={() => void submitLineblockAction(pieceId, 'ah:request-consent')}
-                      onContextMenu={(event) => {
-                        event.preventDefault();
-                        void submitLineblockAction(pieceId, 'ah:cancel-consent');
-                      }}
-                      onMouseDown={(event) => {
-                        if (event.button === 1) {
-                          event.preventDefault();
-                          startAhBlockReset(pieceId);
-                        }
-                      }}
-                      onMouseUp={() => cancelAhBlockReset(pieceId)}
-                      onMouseLeave={() => cancelAhBlockReset(pieceId)}
-                      className="pointer-events-auto absolute bottom-0 cursor-pointer rounded-sm border border-transparent bg-transparent disabled:cursor-wait"
-                      style={{
-                        width: tileSize * 0.8,
-                        height: tileSize * 0.5,
-                        left: leftLineblockActionOffset * tileSize,
-                      }}
-                    />
-                  )}
-                  {!isAhLineblockPieceType(piece.type) ? (
-                    <button
-                      type="button"
-                      aria-label={t('Grant or revoke lineblock consent on {0}', pieceId)}
-                      disabled={isPiecePending}
-                      onClick={() => void submitLineblockAction(pieceId, 'lineblock:grant-consent')}
-                      onContextMenu={(event) => {
-                        event.preventDefault();
-                        handleLineblockRightClick(pieceId, event.timeStamp, true);
-                      }}
-                      className="pointer-events-auto absolute bottom-0 cursor-pointer rounded-sm border border-transparent bg-transparent disabled:cursor-wait"
-                      style={{
-                        width: tileSize * 0.8,
-                        height: tileSize * 0.5,
-                        left: rightLineblockActionOffset * tileSize,
-                      }}
-                    />
-                  ) : null}
+                  <button
+                    type="button"
+                    aria-label={t('Mark train arrived on {0}', pieceId)}
+                    disabled={isPiecePending}
+                    onClick={() => void submitLineblockAction(pieceId, 'lineblock:mark-arrived')}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      handleLineblockRightClick(pieceId, event.timeStamp);
+                    }}
+                    title={t('Dvojité pravé kliknutie: núdzové obnovenie oddielu')}
+                    className="pointer-events-auto absolute bottom-0 cursor-pointer rounded-sm border border-transparent bg-transparent disabled:cursor-wait"
+                    style={{
+                      width: tileSize * 0.8,
+                      height: tileSize * 0.5,
+                      left: leftLineblockActionOffset * tileSize,
+                    }}
+                  />
+
+                  <button
+                    type="button"
+                    aria-label={t('Grant or revoke lineblock consent on {0}', pieceId)}
+                    disabled={isPiecePending}
+                    onClick={() => void submitLineblockAction(pieceId, 'lineblock:grant-consent')}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      handleLineblockRightClick(pieceId, event.timeStamp, true);
+                    }}
+                    className="pointer-events-auto absolute bottom-0 cursor-pointer rounded-sm border border-transparent bg-transparent disabled:cursor-wait"
+                    style={{
+                      width: tileSize * 0.8,
+                      height: tileSize * 0.5,
+                      left: rightLineblockActionOffset * tileSize,
+                    }}
+                  />
                 </>
               ) : null}
 

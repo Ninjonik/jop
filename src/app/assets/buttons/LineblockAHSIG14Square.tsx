@@ -4875,7 +4875,7 @@ const LineblockAHSIG14Square = ({
     <g>
       <circle fill="var(--detail-color, #6e6e6e)" cx={262.5} cy={51.35} r={13.63} />
       <circle fill="var(--main-color-alt, #b3b3b3)" cx={262.5} cy={51.35} r={10.9} />
-      <circle fill="var(--color-333, #333)" cx={262.5} cy={51.35} r={6.73} />
+      <circle fill="var(--ah-power-lamp, #333)" cx={262.5} cy={51.35} r={6.73} />
     </g>
     <rect fill="var(--bg-color, #b4bbbd)" x={300} width={75} height={75} />
     <g>

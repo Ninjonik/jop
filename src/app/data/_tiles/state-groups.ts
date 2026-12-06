@@ -1,6 +1,62 @@
 import type { StateGroupRegistry } from '@/app/components/tiles/tile-catalog';
 
 export const stateGroups: StateGroupRegistry = {
+  ahPower: {
+    label: 'AH backup supply',
+    defaultState: 'normal',
+    defaultVariant: 'normal',
+    states: {
+      normal: { base: { '--ah-power-lamp': '#333' } },
+      'backup-off': { base: { '--ah-power-lamp': '#fff' } },
+    },
+  },
+  ahDistant: {
+    label: 'AH distant',
+    defaultState: 'caution',
+    defaultVariant: 'normal',
+    states: { clear: { base: {} }, caution: { base: {} } },
+  },
+  ahConsent: {
+    label: 'AH consent indication',
+    defaultState: 'neutral',
+    defaultVariant: 'normal',
+    states: {
+      neutral: { base: { '--color-toprightcircle': '#333', '--color-topleftcircle': '#333' } },
+      sending: { base: { '--color-toprightcircle': '#009e49', '--color-topleftcircle': '#333' } },
+      receiving: { base: { '--color-toprightcircle': '#333', '--color-topleftcircle': '#d32f2f' } },
+      requested: {
+        base: {
+          '--color-toprightcircle': '#009e49',
+          '--color-topleftcircle': '#d32f2f',
+          '--ah-topleftcircle-animation': 'ah-indication-blink 1s steps(1) infinite',
+        },
+      },
+    },
+  },
+  ahFree: {
+    label: 'AH block availability',
+    defaultState: 'held',
+    defaultVariant: 'normal',
+    states: {
+      free: { base: { '--color-middlecircle': '#ffffff', '--ah-middlecircle-animation': 'none' } },
+      held: { base: { '--color-middlecircle': '#333', '--ah-middlecircle-animation': 'none' } },
+      request: {
+        base: {
+          '--color-middlecircle': '#ffffff',
+          '--ah-middlecircle-animation': 'ah-indication-blink 1s steps(1) infinite',
+        },
+      },
+    },
+  },
+  ahStop: {
+    label: 'AH stop control',
+    defaultState: 'released',
+    defaultVariant: 'normal',
+    states: {
+      pressed: { base: { '--color-ah-signal-bottom-seal': 'transparent' } },
+      released: { base: {} },
+    },
+  },
   // Signal aspect group
   signal: {
     label: 'Signal Aspect',

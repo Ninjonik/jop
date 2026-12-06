@@ -3,6 +3,7 @@ import { useTranslation } from '@/lib/i18n/client';
 
 import AuthoringTools from '@/app/components/authoring/AuthoringTools';
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
+import { ahConfiguration, type AhSection } from '@/lib/station/automatic-block';
 
 import Link from '@/lib/link';
 import type { ChangeEvent, MouseEvent } from 'react';
@@ -19,6 +20,8 @@ type LinkEntry = {
   stationId: string;
   pieceId: string;
   traversalState?: string;
+  ahSection?: AhSection;
+  signalRole?: 'distant';
 };
 
 interface Props {
@@ -29,6 +32,7 @@ interface Props {
 export default function StationLinkerClient({ tiles, stateGroups }: Props) {
   const t = useTranslation();
   const [stationId, setStationId] = useState('');
+  const [ahRole, setAhRole] = useState<'signal' | 'distant' | AhSection>('signal');
   const [layout, setLayout] = useState<EditorState | null>(null);
   const [selectedPieceIds, setSelectedPieceIds] = useState<string[]>([]);
   const [copiedPieceIds, setCopiedPieceIds] = useState<string[]>([]);
@@ -91,11 +95,17 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
           return {
             stationId: stationId.trim().toLowerCase(),
             pieceId,
+            ...(piece && ahConfiguration(piece) && ['whole', 'near', 'far'].includes(ahRole)
+              ? { ahSection: ahRole as AhSection }
+              : {}),
+            ...(piece && ahConfiguration(piece) && ahRole === 'distant'
+              ? { signalRole: 'distant' as const }
+              : {}),
             ...(supportsSelectedTraversal ? { traversalState: selectedTraversalState } : {}),
           };
         })(),
       })),
-    [layout, selectedTraversalState, stationId, tiles],
+    [ahRole, layout, selectedTraversalState, stationId, tiles],
   );
 
   useEffect(() => {
@@ -114,6 +124,19 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
         return;
       }
 
+      for (const id of pieceIds) {
+        const piece = layout?.pieces[id];
+        const config = piece ? ahConfiguration(piece) : null;
+        if (
+          config &&
+          (['whole', 'near', 'far'].includes(ahRole)
+            ? (config.arrangement === 'single') !== (ahRole === 'whole')
+            : piece?.type !== 'lineblockAhSig')
+        ) {
+          setCopyStatus('Vyberte rolu zodpovedajúcu počtu traťových oddielov a návestidlu AH.');
+          return;
+        }
+      }
       const payload = JSON.stringify(buildPayload(pieceIds), null, 2);
 
       try {
@@ -126,7 +149,7 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
         setCopyStatus('Prepojenie sa nepodarilo skopírovať do schránky.');
       }
     },
-    [buildPayload, stationId, t],
+    [ahRole, layout, buildPayload, stationId, t],
   );
 
   useEffect(() => {
@@ -292,6 +315,21 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
             <AeroIcon name="open" /> {t('Otvoriť plán zo súboru…')}{' '}
           </button>
 
+          <label className="text-xs">
+            {t('AH · pripájaný objekt')}{' '}
+            <select
+              className="aero-input"
+              aria-label={t('Rola prepojenia AH')}
+              value={ahRole}
+              onChange={(e) => setAhRole(e.target.value as typeof ahRole)}
+            >
+              <option value="signal">{t('Oddielové návestidlo smerom k tejto stanici')}</option>
+              <option value="distant">{t('Samostatná predzvesť oddielového návestidla')}</option>
+              <option value="whole">{t('Detektor · celý medzistaničný oddiel')}</option>
+              <option value="near">{t('Detektor · oddiel pri tejto stanici')}</option>
+              <option value="far">{t('Detektor · oddiel pri susednej stanici')}</option>
+            </select>
+          </label>
           <div className="text-xs text-[var(--aero-text)]">
             {' '}
             {t('Vybrané:')} {selectedCount} {t('· Skopírované:')} {copiedCount}
