@@ -1045,7 +1045,12 @@ test('odhlaska bell handles existing requests, browser autoplay recovery, duplic
   });
   let plays = 0,
     pauses = 0;
+  const sounds: TestAudio[] = [];
   class TestAudio {
+    onended: (() => void) | null = null;
+    constructor() {
+      sounds.push(this);
+    }
     volume = 0;
     loop = false;
     async play() {
@@ -1090,7 +1095,22 @@ test('odhlaska bell handles existing requests, browser autoplay recovery, duplic
   station.runtime.approachBellTokens = { [block]: 'new-approach' };
   station = structuredClone(station);
   await view.render();
-  assert.match(view.window.document.body.textContent || '', /Predhláška/);
+  assert.doesNotMatch(view.window.document.body.textContent || '', /Predhláška/);
+  assert.equal(sounds.at(-1)!.loop, false);
+  const approachPlays = plays;
+  await act(async () => view.window.dispatchEvent(new view.window.Event('pointerdown')));
+  station = structuredClone(station);
+  await view.render();
+  assert.equal(
+    plays,
+    approachPlays,
+    'successful predhlaska must not replay on clicks or duplicate snapshots',
+  );
+  await act(async () => sounds.at(-1)!.onended?.());
+  station.runtime.approachBellTokens = { [block]: 'another-approach' };
+  station = structuredClone(station);
+  await view.render();
+  assert.equal(plays, approachPlays + 1, 'a new notification plays once again');
   const pausesBeforeAcknowledgement = pauses;
   station.runtime.approachBellTokens = {}; // panel's acknowledge-bell command removes the token
   station = structuredClone(station);
