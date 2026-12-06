@@ -5,9 +5,27 @@ import AuthoringTools from '@/app/components/authoring/AuthoringTools';
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 import { ahConfiguration, type AhSection } from '@/lib/station/automatic-block';
 
+import { disFetch } from '@/lib/dis/api-client';
+import { useDisResource } from '@/lib/dis/use-dis-resource';
 import Link from '@/lib/link';
+import {
+  deserializeStationLayout,
+  stationLayoutSchema,
+  type PlaceTemplateDocument,
+  type PlaceTemplateSummary,
+} from '@/lib/station/domain';
+import type { StationLayout } from '@/lib/station/layout';
+import {
+  describeStudioLayout,
+  studioLinkSchema,
+  studioPieceKey,
+  validateStudioLinks,
+  type StudioLink,
+} from '@/lib/station/studio-link';
 import type { ChangeEvent, MouseEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActionFeedback } from '../ui/DispatcherFeedback';
+import StudioConnection from './StudioConnection';
 
 import { FILLER_TILE_KEY } from '@/app/components/editor/constants';
 import { useResponsiveTileSize } from '@/app/components/editor/hooks/useResponsiveTileSize';
@@ -15,14 +33,6 @@ import type { EditorState } from '@/app/components/editor/types';
 import { getRenderablePieces, parseCellRef, toCellKey } from '@/app/components/editor/utils';
 import TileSvg from '@/app/components/tiles/TileSvg';
 import type { StateGroupRegistry, TileCatalog } from '@/app/components/tiles/tile-catalog';
-
-type LinkEntry = {
-  stationId: string;
-  pieceId: string;
-  traversalState?: string;
-  ahSection?: AhSection;
-  signalRole?: 'distant';
-};
 
 interface Props {
   tiles: TileCatalog;
@@ -32,6 +42,16 @@ interface Props {
 export default function StationLinkerClient({ tiles, stateGroups }: Props) {
   const t = useTranslation();
   const [stationId, setStationId] = useState('');
+  const [stationLayouts, setStationLayouts] = useState<Record<string, StationLayout>>({});
+  const [linkedKeys, setLinkedKeys] = useState<string[]>([]);
+  const [templateBusy, setTemplateBusy] = useState(false);
+  const [templateScope, setTemplateScope] = useState<{
+    placeId: string;
+    universeId: string;
+  } | null>(null);
+  const { value: templateResult, error: templateError } = useDisResource<{
+    templates: (PlaceTemplateSummary & { name: string | null })[];
+  }>('/api/roblox/place-templates', { templates: [] }, 60000);
   const [ahRole, setAhRole] = useState<'signal' | 'distant' | AhSection>('signal');
   const [layout, setLayout] = useState<EditorState | null>(null);
   const [selectedPieceIds, setSelectedPieceIds] = useState<string[]>([]);
@@ -41,7 +61,8 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
   const [ctrlSelectionActive, setCtrlSelectionActive] = useState(false);
   const [selectedTraversalIndex, setSelectedTraversalIndex] = useState(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const selectedPieceIdsRef = useRef<string[]>([]);
+  const templateRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => templateRequest.current?.abort(), []);
 
   const boardWidth = layout?.width ?? 16;
   const tileSize = useResponsiveTileSize(boardWidth);
@@ -81,7 +102,7 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
   const selectedTraversalState = selectedTraversalOptions[effectiveTraversalIndex] ?? 'none';
 
   const buildPayload = useCallback(
-    (pieceIds: string[]): LinkEntry[] =>
+    (pieceIds: string[]): StudioLink[] =>
       pieceIds.map((pieceId) => ({
         ...(function () {
           const piece = layout?.pieces[pieceId];
@@ -108,9 +129,72 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
     [ahRole, layout, selectedTraversalState, stationId, tiles],
   );
 
-  useEffect(() => {
-    selectedPieceIdsRef.current = selectedPieceIds;
-  }, [selectedPieceIds]);
+  const allLayouts = useMemo(
+    () => ({
+      ...stationLayouts,
+      ...(layout && stationId.trim() ? { [stationId.trim().toLowerCase()]: layout } : {}),
+    }),
+    [stationLayouts, layout, stationId],
+  );
+  const studioPieces = useMemo(
+    () =>
+      Object.entries(allLayouts).flatMap(([id, value]) => describeStudioLayout(id, value, tiles)),
+    [allLayouts, tiles],
+  );
+  const studioManifest = useMemo(
+    () => ({
+      pieces: studioPieces,
+      selection: stationId.trim() ? buildPayload(selectedPieceIds) : [],
+      ...templateScope,
+    }),
+    [studioPieces, stationId, buildPayload, selectedPieceIds, templateScope],
+  );
+  const nextUnlinked = () => {
+    const linked = new Set(linkedKeys);
+    const next = studioPieces.find((piece) => !linked.has(studioPieceKey(piece)));
+    if (!next) {
+      setCopyStatus('Všetky načítané prvky sú prepojené.');
+      return;
+    }
+    setStationId(next.stationId);
+    setLayout(allLayouts[next.stationId] as EditorState);
+    setSelectedPieceIds([next.pieceId]);
+    setSelectedTraversalIndex(0);
+  };
+  async function loadTemplate(key: string) {
+    const template = templateResult?.templates.find((item) => item._id === key);
+    if (!template || templateRequest.current) return;
+    const controller = new AbortController();
+    templateRequest.current = controller;
+    setTemplateBusy(true);
+    try {
+      const result = await disFetch<{ template: PlaceTemplateDocument }>(
+        `/api/roblox/place-templates/${template.placeId}?universeId=${template.universeId}`,
+        { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]) },
+      );
+      controller.signal.throwIfAborted();
+      const layouts = Object.fromEntries(
+        result.template.schema.stations.map((station) => [
+          station.stationId.toLowerCase(),
+          deserializeStationLayout(station.layout),
+        ]),
+      );
+      setStationLayouts(layouts);
+      setTemplateScope({ placeId: template.placeId, universeId: template.universeId });
+      const first = result.template.schema.stations[0];
+      setStationId(first?.stationId.toLowerCase() ?? '');
+      setLayout(first ? layouts[first.stationId.toLowerCase()] : null);
+      setSelectedPieceIds([]);
+      setCopiedPieceIds([]);
+      setLinkedKeys([]);
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setCopyStatus(error instanceof Error ? error.message : 'Plán sa nepodarilo načítať.');
+    } finally {
+      templateRequest.current = null;
+      if (!controller.signal.aborted) setTemplateBusy(false);
+    }
+  }
 
   const copyPieceIds = useCallback(
     async (pieceIds: string[]) => {
@@ -124,32 +208,23 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
         return;
       }
 
-      for (const id of pieceIds) {
-        const piece = layout?.pieces[id];
-        const config = piece ? ahConfiguration(piece) : null;
-        if (
-          config &&
-          (['whole', 'near', 'far'].includes(ahRole)
-            ? (config.arrangement === 'single') !== (ahRole === 'whole')
-            : piece?.type !== 'lineblockAhSig')
-        ) {
-          setCopyStatus('Vyberte rolu zodpovedajúcu počtu traťových oddielov a návestidlu AH.');
-          return;
-        }
-      }
-      const payload = JSON.stringify(buildPayload(pieceIds), null, 2);
-
       try {
-        await navigator.clipboard.writeText(payload);
+        const links = buildPayload(pieceIds).map((link) => studioLinkSchema.parse(link));
+        validateStudioLinks(links, studioPieces);
+        await navigator.clipboard.writeText(JSON.stringify(links, null, 2));
         setCopiedPieceIds((current) => Array.from(new Set([...current, ...pieceIds])));
-        setSelectedPieceIds([]);
+
         setLastCopiedCount(pieceIds.length);
         setCopyStatus(t('Copied element links: {0}.', pieceIds.length));
-      } catch {
-        setCopyStatus('Prepojenie sa nepodarilo skopírovať do schránky.');
+      } catch (error) {
+        setCopyStatus(
+          error instanceof Error
+            ? error.message
+            : 'Prepojenie sa nepodarilo skopírovať do schránky.',
+        );
       }
     },
-    [ahRole, layout, buildPayload, stationId, t],
+    [buildPayload, stationId, studioPieces, t],
   );
 
   useEffect(() => {
@@ -172,6 +247,11 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.target instanceof HTMLElement &&
+        (event.target.closest('input, textarea, select') || event.target.isContentEditable)
+      )
+        return;
       if (event.key === 'Control' || event.key === 'Meta') {
         setCtrlSelectionActive(true);
         return;
@@ -199,10 +279,6 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
       }
 
       setCtrlSelectionActive(false);
-      const pieceIds = selectedPieceIdsRef.current;
-      if (pieceIds.length > 0) {
-        void copyPieceIds(pieceIds);
-      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -211,25 +287,42 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [copyPieceIds, ctrlSelectionActive, selectedTraversalOptions.length]);
+  }, [ctrlSelectionActive, selectedTraversalOptions.length]);
 
   const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) {
+    if (!file || templateBusy) {
       return;
     }
 
-    const parsed = JSON.parse(await file.text()) as EditorState;
-    setLayout({
-      ...parsed,
-      connections: parsed.connections ?? {},
-    });
-    setSelectedPieceIds([]);
-    setCopiedPieceIds([]);
-    setLastCopiedCount(0);
-    setCopyStatus(null);
-    setCtrlSelectionActive(false);
-    setSelectedTraversalIndex(0);
+    try {
+      const imported = JSON.parse(await file.text());
+      const parsed = deserializeStationLayout(
+        stationLayoutSchema.parse({ ...imported, connections: imported.connections ?? {} }),
+      );
+      if (
+        !Number.isInteger(parsed.width) ||
+        parsed.width < 1 ||
+        !Number.isInteger(parsed.height) ||
+        parsed.height < 1 ||
+        !Array.isArray(parsed.map) ||
+        parsed.map.length !== parsed.height ||
+        parsed.map.some((row) => !Array.isArray(row) || row.length !== parsed.width) ||
+        parsed.map.some((row) => row.some((cell) => !parsed.pieces[parseCellRef(cell).pieceId]))
+      )
+        throw new Error('Neplatný plán stanice.');
+      if (layout && stationId.trim()) setStationLayouts(allLayouts);
+      setLayout(parsed);
+      setTemplateScope(null);
+      setSelectedPieceIds([]);
+      setCopiedPieceIds([]);
+      setLastCopiedCount(0);
+      setCopyStatus(null);
+      setCtrlSelectionActive(false);
+      setSelectedTraversalIndex(0);
+    } catch (error) {
+      setCopyStatus(error instanceof Error ? error.message : 'Neplatný plán stanice.');
+    }
     event.target.value = '';
   };
 
@@ -257,7 +350,6 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
     setCtrlSelectionActive(false);
     setSelectedPieceIds([pieceId]);
     setSelectedTraversalIndex(0);
-    void copyPieceIds([pieceId]);
   };
 
   const handleTileContextMenu = (x: number, y: number, event: MouseEvent<HTMLButtonElement>) => {
@@ -303,15 +395,49 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
             </label>
             <input
               id="station-id"
+              disabled={templateBusy}
               type="text"
               value={stationId}
-              onChange={(event) => setStationId(event.target.value)}
+              list="linker-stations"
+              onChange={(event) => {
+                const id = event.target.value.toLowerCase();
+                setStationId(id);
+                setSelectedPieceIds([]);
+                setSelectedTraversalIndex(0);
+                if (allLayouts[id]) setLayout(allLayouts[id] as EditorState);
+              }}
               placeholder={t('Názov stanice')}
               className="aero-input"
             />
           </div>
 
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="aero-btn">
+          <datalist id="linker-stations">
+            {Object.keys(allLayouts).map((id) => (
+              <option key={id} value={id} />
+            ))}
+          </datalist>
+          <label className="flex min-w-48 flex-col gap-1">
+            {t('Uložené koľajisko')}
+            <select
+              className="aero-input"
+              disabled={templateBusy}
+              value=""
+              onChange={(event) => void loadTemplate(event.target.value)}
+            >
+              <option value="">{t('Vybrať koľajisko…')}</option>
+              {templateResult?.templates.map((item) => (
+                <option key={item._id} value={item._id}>
+                  {item.name || t('Koľajisko bez názvu')}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={templateBusy}
+            onClick={() => fileInputRef.current?.click()}
+            className="aero-btn"
+          >
             <AeroIcon name="open" /> {t('Otvoriť plán zo súboru…')}{' '}
           </button>
 
@@ -335,22 +461,47 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
             {t('Vybrané:')} {selectedCount} {t('· Skopírované:')} {copiedCount}
           </div>
 
+          <label>
+            {t('Priechod')}{' '}
+            <select
+              className="aero-input"
+              value={selectedTraversalState}
+              onChange={(event) =>
+                setSelectedTraversalIndex(selectedTraversalOptions.indexOf(event.target.value))
+              }
+            >
+              {selectedTraversalOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option === 'none' ? t('Automaticky podľa senzora') : option}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="aero-btn"
+            disabled={!selectedCount || !stationId.trim()}
+            onClick={() => void copyPieceIds(selectedPieceIds)}
+          >
+            <AeroIcon name="link" />
+            {t('Kopírovať prepojenia')}
+          </button>
+          <StudioConnection
+            manifest={studioManifest}
+            onLinked={setLinkedKeys}
+            onNext={nextUnlinked}
+          />
           <div className="w-full text-xs text-[var(--aero-text-muted)]">
             {' '}
             {t(
-              'Kliknutím skopírujete prepojenie. Podržte Ctrl na výber viacerých prvkov; šípkami doľava a doprava vyberte priechod. Uvoľnením Ctrl skopírujete skupinu. Pravým tlačidlom zrušíte označenie skopírovaných prvkov.',
+              'Kliknutím vyberte prvok pre Studio. Ctrl pridáva ďalšie prvky. Priechod nechajte automatický, ak senzor používa štandardné názvy. Prepojenia môžete aj skopírovať.',
             )}{' '}
           </div>
         </div>
       </AuthoringTools>
-      {copyStatus ? (
-        <div
-          role="status"
-          className="border-b border-[var(--status-border)] bg-[var(--status-bg)] px-3 py-2 text-xs"
-        >
-          {t(copyStatus)}
-        </div>
-      ) : null}
+      <ActionFeedback
+        message={copyStatus ? t(copyStatus) : templateError ? t(templateError) : null}
+        error={!!templateError && !copyStatus}
+      />
 
       <div className="relative flex min-h-0 flex-1 items-start justify-center overflow-auto bg-neutral-400">
         {layout ? (
@@ -422,7 +573,9 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
                 const piece = layout.pieces[pieceId];
                 const filler = piece?.type === FILLER_TILE_KEY;
                 const selected = selectedPieceIdSet.has(pieceId);
-                const copied = copiedPieceIdSet.has(pieceId);
+                const copied =
+                  copiedPieceIdSet.has(pieceId) ||
+                  linkedKeys.includes(studioPieceKey({ stationId, pieceId }));
 
                 return (
                   <button
@@ -430,11 +583,13 @@ export default function StationLinkerClient({ tiles, stateGroups }: Props) {
                     key={toCellKey(x, y)}
                     onClick={(event) => handleTileClick(x, y, event)}
                     onContextMenu={(event) => handleTileContextMenu(x, y, event)}
+                    aria-label={`${piece?.state.texts.name || piece?.type || pieceId}`}
+                    aria-pressed={selected}
                     className={`absolute border ${
-                      copied
-                        ? 'border-emerald-700 bg-emerald-500/35'
-                        : selected
-                          ? `border-sky-600 ${ctrlSelectionActive ? 'bg-sky-500/35' : 'bg-sky-400/30'}`
+                      selected
+                        ? 'border-sky-600 bg-sky-400/30'
+                        : copied
+                          ? 'border-emerald-700 bg-emerald-500/35'
                           : 'border-transparent'
                     } ${filler ? 'cursor-default' : 'cursor-pointer'}`}
                     style={{
