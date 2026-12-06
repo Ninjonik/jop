@@ -28,7 +28,7 @@ export const stateGroups: StateGroupRegistry = {
         base: {
           '--color-toprightcircle': '#009e49',
           '--color-topleftcircle': '#d32f2f',
-          '--ah-topleftcircle-animation': 'ah-indication-blink 1s steps(1) infinite',
+          '--ah-topleftcircle-animation': 'ah-indication-blink 1s ease-in-out infinite',
         },
       },
     },
@@ -43,7 +43,7 @@ export const stateGroups: StateGroupRegistry = {
       request: {
         base: {
           '--color-middlecircle': '#ffffff',
-          '--ah-middlecircle-animation': 'ah-indication-blink 1s steps(1) infinite',
+          '--ah-middlecircle-animation': 'ah-indication-blink 1s ease-in-out infinite',
         },
       },
     },

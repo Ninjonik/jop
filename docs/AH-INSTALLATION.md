@@ -27,11 +27,11 @@ The follow-up check uses the supplied **SŽ Z1, amendment 1 effective 14 Decembe
 - In the direction holding consent, AH-83 permits departure when the adjacent first section is proven clear and released, even while the second section is occupied. AH-82A still requires the whole interstation section.
 - Departure locking extinguishes **both** white lamps (step 2). The receiving lamp has its own persisted hold; it is not an independent raw occupancy lamp.
 - The intermediate signal returns to Stop when its protected section becomes occupied. Once the whole train clears the first section, the sending station receives automatic acknowledgement and its white lamp relights (step 7.1).
-- A following departure can now be locked. The receiving station's white lamp and intermediate signal recover after the leading train clears its section and the receiving entry signal, including PN, is back at Stop, even if the following train is still behind it. The opposite intermediate signal remains at Stop.
+- A following departure can now be locked. After the leading train clears the receiving section and the entry signal, including PN, is back at Stop, the intermediate signal can return to green. The receiving white lamp remains extinguished while a following train or departure reservation is still present (table 89, receiving-station conditions 9.1d/9.2d). Sectional release at the sending station still permits the following departure. The opposite intermediate signal remains at Stop.
 - Held AH-83 PN prevents automatic acknowledgement; cancelling PN rechecks stored clear evidence on both endpoints. Missing/stale detector evidence never substitutes for clearance.
 - Consent remains granted until deliberately cancelled (§14.2.1.1c). The preview's entry-Stop checkboxes are disconnected test controls, not production railway controls.
 - Left/right is stored panel geometry, not a preview switch. **Ľavá stanica** places the mirrored panel; **Pravá stanica** places the normal panel. New AH records default to the left-station orientation. Existing saved orientations are preserved. The preview places A left and B right through the same layout helper and has no orientation checkbox.
-- Extinguished indication lenses and the off phase of flashing AH indications use solid `#333`, matching extinguished Voľnosť trate; flashing no longer fades to translucent red/white.
+- Extinguished indication lenses and the off phase of flashing AH indications use solid `#333`, matching extinguished Voľnosť trate; flashing now smoothly tweens between its own lit color and that dark lens color, without opacity fading.
 
 ## Website preparation
 
@@ -87,3 +87,9 @@ Run `npx vite --config scripts/ah-preview/vite.config.mjs`; open [the isolated p
 No destructive database migration is required. New fields are optional; old standalone-signal layouts remain readable for rollback, but the retired tile is not offered for new placement. Existing RPB uses its original command path.
 
 Before rollback, stop new AH movements, return the physical AH heads to Stop and remove the new test links when the line is clear. Restore the saved station layouts and bridge copies together, then revert this PR's implementation commit. The pre-change base is `566f3608f8df583cc19df25c7aa75cbf738b5af3`. Do not roll back a running newly commissioned AH installation while leaving its heads displaying the last clear command.
+
+## AH counters and receiving-lamp correction
+
+AH-83 has separate persisted six-digit counters for BP cancellation, Stop and PN. Valid BP cancellation increments only its own counter; pressing Stop increments its own counter, not PN. Replayed command IDs cannot increment twice, and releasing Stop does not increment. Zero displays are present before the first operation. Counter digits are one text group, so mirroring preserves left-to-right reading, including PN and the AH-82A operation counter.
+
+The follow-up review corrected an overly broad earlier interpretation of table 89: the receiving-column condition in 9.1d is not itself labelled AH-88A, and 9.2d repeats the no-following-train/no-following-route condition. The implementation therefore keeps receiving white dark while following traffic or its reservation remains, independently of the intermediate signal returning to green. Source wording also includes a repeated 9.2c/d entry; this clarification is recorded rather than claiming the table is unambiguous.

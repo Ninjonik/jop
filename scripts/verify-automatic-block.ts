@@ -187,7 +187,11 @@ async function main() {
         assert.equal((await piece(b)).resolvedSignalAspect, 'callOn');
         const stored = await db.collection<SessionDocument>('sessions').findOne({ _id: sessionId });
         assert.equal(stored!.runtime.lineblocks.link.ah!.pnCount.b, 1);
-        await command(b, 'ah:stop-signal');
+        const stopId = randomUUID();
+        await command(b, 'ah:stop-signal', stopId);
+        await command(b, 'ah:stop-signal', stopId);
+        assert.equal((await piece(b)).texts.stopcounter, '000001');
+        assert.equal((await piece(b)).texts.blockresetcounter, '000000');
         assert.equal((await piece(b)).resolvedSignalAspect, 'danger');
         await assert.rejects(command(b, 'ah:call-on'));
         await command(b, 'ah:release-signal');
@@ -246,7 +250,7 @@ async function main() {
       if (variant === 'ah83') {
         assert.equal((await piece(b)).resolvedSignalAspect, 'danger');
         await occupy(b, 'near', false, 'detector-b');
-        assert.equal((await piece(b)).groups.ahFree.state, 'free');
+        assert.equal((await piece(b)).groups.ahFree.state, 'held');
         assert.equal((await piece(b)).resolvedSignalAspect, 'caution');
         assert.equal((await piece(a)).groups.ahFree.state, 'held');
       }
@@ -255,7 +259,12 @@ async function main() {
       await routeClick(departureButton, 'right', true);
       if (variant === 'ah83') {
         assert.equal((await piece(a)).groups.lineblock.state, 'sending');
-        await command(a, 'ah:reset-block-condition');
+        const resetId = randomUUID();
+        await command(a, 'ah:reset-block-condition', resetId);
+        await command(a, 'ah:reset-block-condition', resetId);
+        assert.equal((await piece(a)).texts.blockresetcounter, '000001');
+        assert.equal((await piece(a)).texts.stopcounter, '000000');
+        assert.equal((await piece(b)).texts.stopcounter, '000001');
       }
       assert.equal((await piece(a)).groups.lineblock.state, 'sendingFree');
       console.log(

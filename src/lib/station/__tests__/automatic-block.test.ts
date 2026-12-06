@@ -34,6 +34,8 @@ const initial = (sender: 'a' | 'b' | null = null): AhRuntime => ({
   callOn: { a: false, b: false },
   locked: { a: false, b: false },
   occupiedCycle: { a: false, b: false },
+  resetCount: { a: 0, b: 0 },
+  stopCount: { a: 0, b: 0 },
   pnCount: { a: 0, b: 0 },
   resetBy: [],
   operations: { a: 0, b: 0 },
@@ -146,6 +148,9 @@ test('exceptional AH-83 reset needs both stations and clear detectors; AH-82A in
   operateAh(s, config, 'a', 'ah:reset-block-condition', false);
   assert.equal(s.locked.a, false);
   assert.equal(s.sender, 'a');
+  assert.equal(s.resetCount.a, 1);
+  assert.equal(s.stopCount.a, 0);
+  assert.equal(s.pnCount.a, 0);
   reserveAhDeparture(s, 'a');
   operateAh(s, config, 'b', 'ah:reset-block-condition', false);
   assert.equal(s.locked.a, true);
@@ -218,6 +223,8 @@ test('profile, dark board indications and integrated signal are projected withou
   projectAh(station, session);
   assert.deepEqual(s, before);
   assert.equal(station.layout.pieces[id].state.groups.signal.state, 'departure');
+  assert.equal(station.layout.pieces[id].state.texts.blockresetcounter, '000000');
+  assert.equal(station.layout.pieces[id].state.texts.stopcounter, '000000');
   assert.equal(ahConfiguration(station.layout.pieces[id])?.variant, 'ah83');
   station.layout.pieces[id].state.texts.blocksignaltext = 'Lo';
   projectAh(station, session);
@@ -252,6 +259,8 @@ test('profile, dark board indications and integrated signal are projected withou
   operateAh(s, config, 'b', 'ah:stop-signal', false);
   projectAh(station, session);
   assert.equal(station.layout.pieces[id].state.groups.signal.state, 'default');
+  assert.equal(station.layout.pieces[id].state.texts.stopcounter, '000001');
+  assert.equal(station.layout.pieces[id].state.texts.blockresetcounter, '000000');
   operateAh(s, config, 'b', 'ah:release-signal', false);
   operateAh(s, config, 'b', 'ah:call-on', false);
   projectAh(station, session);
@@ -380,7 +389,7 @@ for (const sender of ['a', 'b'] as const)
     releaseAhSection(state, config, receiver, false);
     check('held', 'held', 'default'); // entry is still permissive
     releaseAhSection(state, config, receiver, true);
-    check('held', 'free', 'departure'); // receiving section independent of following train
+    check('held', 'held', 'departure'); // signal clears, white waits for following movement/route
     observe(state, receiver, 'near', true); // following train passes intermediate signal
     observe(state, sender, 'near', false);
     releaseAhSection(state, config, sender, true);

@@ -31,6 +31,12 @@ export const ahRuntimeSchema = z.object({
   locked: z.object({ a: z.boolean(), b: z.boolean() }),
   resetBy: z.array(sideSchema).default([]),
   occupiedCycle: z.object({ a: z.boolean(), b: z.boolean() }).default({ a: false, b: false }),
+  resetCount: z
+    .object({ a: z.number().int().min(0), b: z.number().int().min(0) })
+    .default({ a: 0, b: 0 }),
+  stopCount: z
+    .object({ a: z.number().int().min(0), b: z.number().int().min(0) })
+    .default({ a: 0, b: 0 }),
   pnCount: z
     .object({ a: z.number().int().min(0), b: z.number().int().min(0) })
     .default({ a: 0, b: 0 }),
@@ -96,6 +102,8 @@ export function ahState(session: SessionDocument, link: SessionLineblockLink): A
     callOn: { a: false, b: false },
     locked: { a: false, b: false },
     occupiedCycle: { a: false, b: false },
+    resetCount: { a: 0, b: 0 },
+    stopCount: { a: 0, b: 0 },
     pnCount: { a: 0, b: 0 },
     resetBy: [],
     operations: { a: 0, b: 0 },
@@ -242,9 +250,12 @@ export function operateAh(
       break;
     case 'ah:stop-signal':
       signal();
+      if (!state.stop[side]) {
+        state.stopCount[side]++;
+        state.operations[side]++;
+      }
       state.stop[side] = true;
       state.callOn[side] = false;
-      state.operations[side]++;
       break;
     case 'ah:release-signal':
       signal();
@@ -274,6 +285,7 @@ export function operateAh(
           'AH recovery requires proven clear sections and no active route or call-on.',
         );
       state.operations[side]++;
+      state.resetCount[side]++;
       // A cancelled, unused departure route needs local BP cancellation to build
       // another route in the same direction (§105); this does not withdraw TS.
       if (
@@ -369,7 +381,10 @@ export function projectAh(station: StationDocument, session: SessionDocument) {
       state.sender === side
         ? canDepart
         : config.variant === 'ah83'
-          ? near === 'free' && !state.locked[side] && !state.receivingLampHeld
+          ? ahAllFree(state, config) &&
+            !state.locked.a &&
+            !state.locked.b &&
+            !state.receivingLampHeld
           : ahAllFree(state, config) && !state.locked.a && !state.locked.b;
     piece.state.groups.ahFree = {
       state: state.request === side ? 'request' : freeLamp ? 'free' : 'held',
@@ -393,6 +408,10 @@ export function projectAh(station: StationDocument, session: SessionDocument) {
       const name = piece.state.texts.blocksignaltext || 'So';
       piece.state.texts.signbuttontext = `Privolávacia návesť\n${name}`;
       piece.state.texts.bottomsealedbuttontext = `Stoj\nnávestidlo ${name}`;
+      piece.state.texts.blockresetcounter = String(state.resetCount[side])
+        .padStart(6, '0')
+        .slice(-6);
+      piece.state.texts.stopcounter = String(state.stopCount[side]).padStart(6, '0').slice(-6);
     }
     const digits = String(
       piece.type === 'lineblockAhSig' ? state.pnCount[side] : state.operations[side],

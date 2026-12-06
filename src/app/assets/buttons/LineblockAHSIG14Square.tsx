@@ -21,6 +21,8 @@ type LineblockAHSIG14SquareProps = SVGProps<SVGSVGElement> & {
   sealedcounterdigit5?: string;
   sealedcounterdigit6?: string;
   blocksignaltext?: string;
+  blockresetcounter?: string;
+  stopcounter?: string;
 };
 
 const LineblockAHSIG14Square = ({
@@ -42,6 +44,8 @@ const LineblockAHSIG14Square = ({
   sealedcounterdigit5,
   sealedcounterdigit6,
   blocksignaltext,
+  blockresetcounter,
+  stopcounter,
   ...props
 }: LineblockAHSIG14SquareProps) => (
   <svg
@@ -4207,7 +4211,12 @@ const LineblockAHSIG14Square = ({
       <circle fill="var(--detail-color, #6e6e6e)" cx={112.5} cy={51.35} r={13.63} />
       <circle fill="var(--main-color-alt, #b3b3b3)" cx={112.5} cy={51.35} r={10.9} />
       <circle
-        style={{ animation: 'var(--ah-middlecircle-animation, none)' }}
+        style={
+          {
+            animation: 'var(--ah-middlecircle-animation, none)',
+            '--ah-indication-on': 'var(--color-middlecircle, #333)',
+          } as SVGProps<SVGCircleElement>['style']
+        }
         fill="var(--color-middlecircle, #333)"
         cx={112.5}
         cy={51.35}
@@ -7557,7 +7566,12 @@ const LineblockAHSIG14Square = ({
       <circle fill="var(--detail-color, #6e6e6e)" cx={37.5} cy={51.35} r={13.63} />
       <circle fill="var(--main-color-alt, #b3b3b3)" cx={37.5} cy={51.35} r={10.9} />
       <circle
-        style={{ animation: 'var(--ah-topleftcircle-animation, none)' }}
+        style={
+          {
+            animation: 'var(--ah-topleftcircle-animation, none)',
+            '--ah-indication-on': 'var(--color-topleftcircle, #333)',
+          } as SVGProps<SVGCircleElement>['style']
+        }
         fill="var(--color-topleftcircle, #333)"
         cx={37.5}
         cy={51.35}
@@ -7580,7 +7594,12 @@ const LineblockAHSIG14Square = ({
       <circle fill="var(--detail-color, #6e6e6e)" cx={187.5} cy={51.35} r={13.63} />
       <circle fill="var(--main-color-alt, #b3b3b3)" cx={187.5} cy={51.35} r={10.9} />
       <circle
-        style={{ animation: 'var(--ah-toprightcircle-animation, none)' }}
+        style={
+          {
+            animation: 'var(--ah-toprightcircle-animation, none)',
+            '--ah-indication-on': 'var(--color-toprightcircle, #333)',
+          } as SVGProps<SVGCircleElement>['style']
+        }
         fill="var(--color-toprightcircle, #333)"
         cx={187.5}
         cy={51.35}
@@ -8432,24 +8451,48 @@ const LineblockAHSIG14Square = ({
         </tspan>
       ))}
     </text>
+    <text x={337.5} y={143.12} textAnchor="middle" dominantBaseline="central">
+      {[
+        sealedcounterdigit6,
+        sealedcounterdigit5,
+        sealedcounterdigit4,
+        sealedcounterdigit3,
+        sealedcounterdigit2,
+        sealedcounterdigit1,
+      ].map((digit, index) => (
+        <tspan
+          key={index}
+          x={314.23 + index * 9.65}
+          y={143.12}
+          fill={`var(--color-sealedcounterdigit${6 - index}, #D3D3D3)`}
+          fontSize={`var(--size-sealedcounterdigit${6 - index}, 6px)`}
+        >
+          {digit}
+        </tspan>
+      ))}
+    </text>
     {[
-      sealedcounterdigit6,
-      sealedcounterdigit5,
-      sealedcounterdigit4,
-      sealedcounterdigit3,
-      sealedcounterdigit2,
-      sealedcounterdigit1,
-    ].map((digit, index) => (
+      { value: blockresetcounter, key: 'blockresetcounter', y: 68.12 },
+      { value: stopcounter, key: 'stopcounter', y: 143.12 },
+    ].map((counter) => (
       <text
-        key={index}
-        x={314.23 + index * 9.65}
-        y={143.12}
+        key={counter.key}
+        x={487.5}
+        y={counter.y}
         textAnchor="middle"
         dominantBaseline="central"
-        fill={`var(--color-sealedcounterdigit${6 - index}, #D3D3D3)`}
-        fontSize={`var(--size-sealedcounterdigit${6 - index}, 6px)`}
+        fill={`var(--color-${counter.key}, #D3D3D3)`}
+        fontSize={`var(--size-${counter.key}, 6px)`}
       >
-        {digit}
+        {(counter.value ?? '000000')
+          .padStart(6, '0')
+          .slice(-6)
+          .split('')
+          .map((digit, index) => (
+            <tspan key={index} x={464.23 + index * 9.65} y={counter.y}>
+              {digit}
+            </tspan>
+          ))}
       </text>
     ))}
   </svg>

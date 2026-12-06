@@ -153,6 +153,8 @@ export const buttonTiles: TileCatalog = {
       sealedbuttontext: { fill: '#000', size: '8px', text: 'Vypnutie\nnapájania hradla' },
       signbuttontext: { fill: '#000', size: '7px', text: 'Privolávacia návesť\nSo' },
       blocksignaltext: { fill: '#000', size: '8px', text: 'So' },
+      blockresetcounter: { fill: '#D3D3D3', size: '6px', text: '000000' },
+      stopcounter: { fill: '#D3D3D3', size: '6px', text: '000000' },
       sealedcounterdigit6: { fill: '#D3D3D3', size: '6px', text: '0' },
       sealedcounterdigit5: { fill: '#D3D3D3', size: '6px', text: '0' },
       sealedcounterdigit4: { fill: '#D3D3D3', size: '6px', text: '0' },
