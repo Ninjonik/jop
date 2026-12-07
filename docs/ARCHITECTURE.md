@@ -1409,3 +1409,10 @@ plugin each serialize their requests; revisions reject stale writes/reports.
 Unchanged plugin polls omit catalogue reads and payloads. The browser pauses its
 connection reads while hidden in DIS. See the plugin README for installation,
 limits and verification.
+
+Entrance routes selected with a shunt-style button configured as a train control
+continue beyond that selection to the next departure signal (excluded, kept at
+danger), or the connected station track end. The continuation participates in
+ordered movement, reservation and fresh occupation checks. It does not choose a
+branch through another switch; such a destination requires explicit route geometry.
+The selected button remains the route target for interaction and cancellation.

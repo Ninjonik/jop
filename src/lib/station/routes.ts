@@ -1097,6 +1097,7 @@ function tracePlatformToNextControl(
   stopAtShuntControls: boolean,
   requireDepartureSignalAfterTerminal = false,
   passedDepartureSignalAndButtonBeforeStart = false,
+  continueToStationEdge = false,
 ) {
   const trace = staticRoutePlan(
     station.layout,
@@ -1108,6 +1109,7 @@ function tracePlatformToNextControl(
         stopAtShuntControls,
         requireDepartureSignalAfterTerminal,
         passedDepartureSignalAndButtonBeforeStart,
+        continueToStationEdge,
       ]),
     () =>
       calculateTracePlatformToNextControl(
@@ -1119,6 +1121,7 @@ function tracePlatformToNextControl(
         stopAtShuntControls,
         requireDepartureSignalAfterTerminal,
         passedDepartureSignalAndButtonBeforeStart,
+        continueToStationEdge,
       ),
   );
   return {
@@ -1139,6 +1142,7 @@ function calculateTracePlatformToNextControl(
   stopAtShuntControls: boolean,
   requireDepartureSignalAfterTerminal = false,
   passedDepartureSignalAndButtonBeforeStart = false,
+  continueToStationEdge = false,
 ) {
   const reservedMap: Record<string, ActiveTrainRouteOccupation> = {};
   const debugSteps: RouteDebugStep[] = [];
@@ -1160,6 +1164,19 @@ function calculateTracePlatformToNextControl(
     const piece = station.layout.pieces[currentPieceId];
     if (!piece || (stopAtShuntControls && isSignalPieceType(piece.type))) {
       break;
+    }
+
+    // A train button selects the arrival track, not its physical end. Keep
+    // departure signals at danger and never choose an unrequested switch branch.
+    if (continueToStationEdge) {
+      if (piece.type === 'departureSignal' || piece.type === 'departureSignalNoOcp') {
+        terminalPieceId = debugSteps.at(-1)?.pieceId ?? null;
+        break;
+      }
+      if (piece.type.includes('Switch')) {
+        failureReason = 'The entrance target must not pass a switch.';
+        break;
+      }
     }
 
     // An entrance target marks one platform only. Its continuation may end
@@ -1194,7 +1211,7 @@ function calculateTracePlatformToNextControl(
 
     // A normal train route reserves through intermediate shunt controls until
     // the next departure control; a shunt route terminates at any route control.
-    const isPlatformEndpoint = piece.type === 'departureButton';
+    const isPlatformEndpoint = !continueToStationEdge && piece.type === 'departureButton';
     if (isPlatformEndpoint || (stopAtShuntControls && isRouteControlPieceType(piece.type))) {
       if (requireDepartureSignalAfterTerminal) {
         const nextNeighbor = getTrackSideNeighbor(station, currentPieceId, directionSign);
@@ -1263,6 +1280,7 @@ function calculateTracePlatformToNextControl(
     pushStaticReservation(reservedMap, currentPieceId, occupation);
 
     debugSteps.push(traversalDebugStep(station, currentPieceId, option, false, tiles));
+    if (continueToStationEdge) terminalPieceId = currentPieceId;
 
     const neighbor = getNeighborTraversal(station, currentPieceId, option.exit);
     if (!neighbor) {
@@ -2396,7 +2414,7 @@ function* searchRoute(
           x: directionSign,
           y: 0,
         });
-        if (platformStart && !isTrainRouteButton(targetPiece)) {
+        if (platformStart) {
           const platform = tracePlatformToNextControl(
             station,
             platformStart.pieceId,
@@ -2404,13 +2422,14 @@ function* searchRoute(
             directionSign,
             tiles,
             false,
-            true,
+            !isTrainRouteButton(targetPiece),
             targetUsesShuntControl,
+            isTrainRouteButton(targetPiece),
           );
           if (platform.failureReason) {
             throw new RouteTargetGeometryError(platform.failureReason, prefixSteps);
           }
-          if (!platform.terminalPieceId) {
+          if (!platform.terminalPieceId && !isTrainRouteButton(targetPiece)) {
             throw new RouteTargetGeometryError(
               'The entrance target must continue to a departure button immediately followed by a departure signal.',
               prefixSteps,
@@ -2421,8 +2440,8 @@ function* searchRoute(
           });
           extraDebugSteps = [...extraDebugSteps, ...platform.debugSteps];
           // The selected arrival control establishes the route, but a normal
-          // entrance continues through the platform to its next departure
-          // button. Include that physical endpoint in the train path.
+          // entrance continues to its physical endpoint. Include the continuation
+          // in the ordered train path as well as the reservations.
           movementTargetPieceId = platform.terminalPieceId ?? targetPieceId;
         }
       }

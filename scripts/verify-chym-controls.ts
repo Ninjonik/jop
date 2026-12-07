@@ -51,7 +51,8 @@ async function main() {
     for (const to of targets) {
       try {
         const r = buildRouteFromSelection(station, from, to, tiles);
-        assert.equal(r.path.at(-1)?.pieceId, to);
+        assert.equal(r.targetPieceId, to);
+        assert.ok(r.path.some((step) => step.pieceId === to));
         routes++;
       } catch (e) {
         if (!(e instanceof Error) || !/No valid route|derive route|route endpoints/.test(e.message))

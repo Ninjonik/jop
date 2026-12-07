@@ -19,7 +19,7 @@ for (const reverse of [false, true])
       layout.pieces[entry].rotation = reverse ? 180 : 0;
       const track = place('track', 3);
       const endpoint = place(noOcp ? 'shuntButtonNoOcp' : 'shuntButton', 4);
-      place('track', 5);
+      const tail = place('track', 5);
       const station = stationDocumentSchema.parse({
         _id: 'test',
         stationId: 'Chym',
@@ -49,7 +49,8 @@ for (const reverse of [false, true])
       assert.equal(normalizeStationLayout(layout).pieces[endpoint].routeControlMode, 'train');
       const route = buildRouteFromSelection(station, approach, endpoint, tiles);
       assert.equal(route.targetPieceId, endpoint);
-      assert.equal(route.path.at(-1)?.pieceId, endpoint);
+      assert.equal(route.path.at(-1)?.pieceId, tail);
+      assert.ok(route.reservedOccupations.some((o) => o.pieceId === tail));
       assert.ok(route.reservedOccupations.some((o) => o.pieceId === track));
       assert.throws(
         () => buildRouteFromSelection(station, endpoint, approach, tiles),
@@ -59,6 +60,18 @@ for (const reverse of [false, true])
         () => buildRouteFromSelection(station, endpoint, approach, tiles, 'shunt'),
         /Train route buttons/,
       );
+      station.layout.pieces[tail].state.groups.occupation = { state: 'occupied', variant: 'normal' };
+      assert.throws(() => buildRouteFromSelection(station, approach, endpoint, tiles), /No valid route/);
+      station.layout.pieces[tail].state.groups.occupation = { state: 'default', variant: 'normal' };
+      const stopSignal = place(noOcp ? 'departureSignalNoOcp' : 'departureSignal', 6);
+      const beyond = place('track', 7);
+      // The departure signal stays outside the entrance route and at danger.
+      station.layout.pieces[stopSignal] = layout.pieces[stopSignal];
+      station.layout.pieces[beyond] = layout.pieces[beyond];
+      const stopped = buildRouteFromSelection(station, approach, endpoint, tiles);
+      assert.equal(stopped.path.at(-1)?.pieceId, tail);
+      assert.ok(!stopped.path.some((step) => step.pieceId === stopSignal || step.pieceId === beyond));
+      assert.ok(!stopped.signalPieceIds.includes(stopSignal));
       const oldTrack = layout.pieces[track];
       station.layout.pieces[track] = layout.pieces[track] = createPieceRecord(
         'departureSignal',
