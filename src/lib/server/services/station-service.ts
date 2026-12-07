@@ -24,7 +24,7 @@ import {
   indexRouteGeometry,
   staticRouteGeometry,
 } from '@/lib/station/route-geometry';
-import { isInteriorShuntRouteTarget } from '@/lib/station/routes';
+import { getPremainEntrySignal, isInteriorShuntRouteTarget } from '@/lib/station/routes';
 import { getPremainAspect } from '@/lib/station/signal-aspects';
 import { randomUUID } from 'crypto';
 import { sessionClockSnapshot } from '../dis/session-clock';
@@ -72,6 +72,7 @@ import {
   isLineblockPieceType,
   isPrivolavaciaCounterPieceType,
   isPrivolavaciaSignalPieceType,
+  isTrainRouteButton,
   parseCellRef,
   placePieceAt,
   transformPoint,
@@ -698,6 +699,7 @@ function applyRouteSelectionVisualState(
         piece.type,
         selection.routeType,
         selection.sourcePieceType === 'departureButton' ? selection.sourceControl : null,
+        piece.routeControlMode,
       ),
       variant: 'blinking',
     };
@@ -731,6 +733,7 @@ function applyPendingRouteVisualState(station: StationDocument, action: PendingA
           piece.type,
           action.payload.routeType === 'shunt' ? 'shunt' : 'normal',
           explicitControl,
+          piece.routeControlMode,
         ),
         variant: 'blinking',
       };
@@ -1319,33 +1322,7 @@ function getDepartureSignalPieceIdForButton(
 }
 
 function getEntrySignalPieceIdForPremain(station: StationDocument, premainSignalPieceId: string) {
-  const departureButtonPieceIds = Object.entries(station.layout.pieces)
-    .filter(([, piece]) => piece.type === 'departureButton')
-    .map(([pieceId]) => pieceId);
-
-  for (const departureButtonPieceId of departureButtonPieceIds) {
-    try {
-      const route = buildRouteFromSelection(
-        station,
-        premainSignalPieceId,
-        departureButtonPieceId,
-        tiles,
-        'normal',
-        false,
-      );
-      const entrySignalPieceId = route.signalPieceIds.find((pieceId) => {
-        const type = station.layout.pieces[pieceId]?.type;
-        return type === 'entrySignal' || type === 'entrySignalNoOcp';
-      });
-      if (entrySignalPieceId) {
-        return entrySignalPieceId;
-      }
-    } catch {
-      continue;
-    }
-  }
-
-  return null;
+  return getPremainEntrySignal(station, premainSignalPieceId, tiles);
 }
 
 function getPrivolavaciaSignalPieceIdForControl(station: StationDocument, pieceId: string) {
@@ -1354,7 +1331,7 @@ function getPrivolavaciaSignalPieceIdForControl(station: StationDocument, pieceI
     return null;
   }
 
-  if (piece.type === 'departureButton') {
+  if (piece.type === 'departureButton' || isTrainRouteButton(piece)) {
     return getDepartureSignalPieceIdForButton(station, pieceId);
   }
 
@@ -4444,14 +4421,15 @@ export const stationService = {
     },
   ) {
     return serializeSessionMutation(sessionId, async () => {
-      const stationId = normalizeRobloxStationId(input.stationId);
+      const reportedStationId = normalizeRobloxStationId(input.stationId);
       const [rawSession, station] = await Promise.all([
         sessionRepository.findById(sessionId),
-        stationRepository.findBySessionAndStationId(sessionId, stationId),
+        stationRepository.findForRoblox(sessionId, reportedStationId),
       ]);
       if (!rawSession || !station) {
         throw new Error('Station not found.');
       }
+      const stationId = station.stationId;
       const session = ensureSessionRuntimeState(rawSession);
       if (session.interpreter.kind !== 'roblox') {
         throw new Error('Occupation events are only accepted for Roblox sessions.');
@@ -4768,10 +4746,10 @@ export const stationService = {
     },
   ) {
     return serializeSessionMutation(sessionId, async () => {
-      const stationId = normalizeRobloxStationId(input.stationId);
+      const reportedStationId = normalizeRobloxStationId(input.stationId);
       const [rawSession, station] = await Promise.all([
         sessionRepository.findById(sessionId),
-        stationRepository.findBySessionAndStationId(sessionId, stationId),
+        stationRepository.findForRoblox(sessionId, reportedStationId),
       ]);
       if (!rawSession || !station) {
         throw new Error('Station not found.');
@@ -6336,8 +6314,9 @@ export const stationService = {
       const canStartNormalRoute =
         piece.type === 'premainSignal' ||
         piece.type === 'premainSignalNoOcp' ||
-        piece.type === 'departureButton';
-      const canStartShuntRoute = shuntEndpointTypes.has(piece.type);
+        piece.type === 'departureButton' ||
+        isTrainRouteButton(piece);
+      const canStartShuntRoute = shuntEndpointTypes.has(piece.type) && !isTrainRouteButton(piece);
 
       if (
         !station.runtime.routeSelection &&
@@ -6442,14 +6421,18 @@ export const stationService = {
       const targetPieceType = piece.type as string;
       const validPair =
         selection.routeType === 'shunt'
-          ? shuntEndpointTypes.has(targetPieceType)
+          ? shuntEndpointTypes.has(targetPieceType) && !isTrainRouteButton(piece)
           : ((selection.sourcePieceType === 'premainSignal' ||
               selection.sourcePieceType === 'premainSignalNoOcp') &&
               (targetPieceType === 'departureButton' ||
                 targetPieceType === 'shuntButton' ||
                 targetPieceType === 'shuntButtonNoOcp')) ||
-            (selection.sourcePieceType === 'departureButton' &&
-              (targetPieceType === 'shuntButton' || targetPieceType === 'shuntButtonNoOcp'));
+            ((selection.sourcePieceType === 'departureButton' ||
+              isTrainRouteButton(station.layout.pieces[selection.sourcePieceId])) &&
+              (targetPieceType === 'shuntButton' ||
+                targetPieceType === 'shuntButtonNoOcp' ||
+                targetPieceType === 'premainSignal' ||
+                targetPieceType === 'premainSignalNoOcp'));
       if (!validPair) {
         throw new Error(
           selection.routeType === 'shunt'

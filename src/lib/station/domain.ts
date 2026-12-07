@@ -1085,6 +1085,9 @@ function normalizePieceRecord(pieceId: string, piece: PieceRecord): PieceRecord 
 
   return {
     ...piece,
+    ...(piece.routeControlMode !== undefined
+      ? { routeControlMode: z.enum(['shunt', 'train']).parse(piece.routeControlMode) }
+      : {}),
     ...(piece.ah !== undefined
       ? {
           ah: ahConfigurationSchema.parse({

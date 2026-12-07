@@ -5,11 +5,13 @@ export function getButtonVisualState(
   pieceType: string,
   routeType: RuntimeRouteType,
   explicitControl: 'normal' | 'shunt' | null,
+  mode?: 'train' | 'shunt',
 ) {
   if (pieceType === 'departureButton') {
     return (explicitControl ?? routeType) === 'shunt' ? 'shunt' : 'departure';
   }
-  if (pieceType === 'shuntButton' || pieceType === 'shuntButtonNoOcp') return 'shunt';
+  if (pieceType === 'shuntButton' || pieceType === 'shuntButtonNoOcp')
+    return mode === 'train' ? 'departure' : 'shunt';
   return routeType === 'shunt' ? 'shunt' : 'departure';
 }
 

@@ -3867,5 +3867,9 @@
   "Prepojenie so Studiom vypršalo. Vytvorte nový párovací kód.": ["Prepojenie so Studiom vypršalo. Vytvorte nový párovací kód.", "The Studio connection expired. Create a new pairing code."],
   "Výber sa medzičasom zmenil. Zopakujte odoslanie.": ["Výber sa medzičasom zmenil. Zopakujte odoslanie.", "The selection changed. Send it again."],
   "Vybrané koľajisko patrí inému Roblox place. Otvorte správne place alebo zmeňte plán.": ["Vybrané koľajisko patrí inému Roblox place. Otvorte správne place alebo zmeňte plán.", "The selected layout belongs to another Roblox place. Open the correct place or change the layout."],
-  "Studio je spárované. Otvorte nástroj JOP Linker.": ["Studio je spárované. Otvorte nástroj JOP Linker.", "Studio is paired. Open the JOP Linker tool."]
+  "Studio je spárované. Otvorte nástroj JOP Linker.": ["Studio je spárované. Otvorte nástroj JOP Linker.", "Studio is paired. Open the JOP Linker tool."],
+  "Funkcia tlačidla": ["Funkcia tlačidla","Button function"],
+  "Posunové cesty": ["Posunové cesty","Shunting routes"],
+  "Vlakové cesty": ["Vlakové cesty","Train routes"],
+  "PN: k tomuto ovládaču sa nenašlo jednoznačné vchodové návestidlo.": ["PN: k tomuto ovládaču sa nenašlo jednoznačné vchodové návestidlo.","PN: no unique entry signal was found for this control."]
 }
