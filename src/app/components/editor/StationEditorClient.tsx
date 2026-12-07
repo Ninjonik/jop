@@ -16,6 +16,7 @@ import { normalizeStationLayout, type StationDocument } from '@/lib/station/doma
 
 import { AhConfigurationFields } from './components/AhConfigurationFields';
 import EditorControls from './components/EditorControls';
+import { LineblockDetectionFields } from './components/LineblockDetectionFields';
 import PlacementToolbar from './components/PlacementToolbar';
 import StationCanvas from './components/StationCanvas';
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './constants';
@@ -1066,6 +1067,25 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
           </span>
           <span>{t('Viac prvkov vyberiete cez Ctrl/Cmd + kliknutie.')}</span>
         </div>
+        <LineblockDetectionFields
+          layout={editorState}
+          selectedPieceIds={selectedPieceIds}
+          onSelect={(ids) =>
+            setSelectedCells(
+              ids
+                .filter((id) => editorState.pieces[id])
+                .flatMap((id) => getPieceCells(editorState, id)),
+            )
+          }
+          onChange={(id, detection) =>
+            setEditorState((current) => {
+              const piece = { ...current.pieces[id] };
+              if (detection) piece.lineblockDetection = detection;
+              else delete piece.lineblockDetection;
+              return { ...current, pieces: { ...current.pieces, [id]: piece } };
+            })
+          }
+        />
         {selectedPieceIds.length === 1 ? (
           <AhConfigurationFields
             piece={editorState.pieces[selectedPieceIds[0]]}

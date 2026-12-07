@@ -49,10 +49,14 @@ export type RegisteredLineblockTransit = {
   timetableId: string | null;
   enteredAt: string;
   arrived: boolean;
+  /** Positive reports at both ends established rear clearance; never a timeout. */
+  clearedAt?: string;
 };
 export type GsmRVehicle = {
   /** Physical journey survives radio deregistration and driver claim expiry. */
   lineblockTransit?: RegisteredLineblockTransit | null;
+  /** A through train can hold independently acknowledged incoming/outgoing blocks. */
+  lineblockTransits?: RegisteredLineblockTransit[];
   _id: string;
   sessionId: string;
   sensorId: string;

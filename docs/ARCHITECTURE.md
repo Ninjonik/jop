@@ -594,13 +594,16 @@ Movement rules:
   destination track; mock crossings retain that track sensor in `lineblockTransit`
 - registered Roblox crossings live on the existing `gsm_r_vehicles` record,
   outside the replaceable radio binding. The stable sensor ID and existing measured
-  front/contact location resolve arrival on an authored, labelled station track;
-  GVD membership and a surviving entrance route are not required
+  front/contact location resolve arrival on a receiving-side occupation section,
+  independently of operational track labels; GVD membership and a surviving
+  entrance route are not required. Boundary geometry defaults and optional
+  explicit detector groups are described in `docs/JUNCTION-DETECTION.md`
 - identity-only occupation reports also evaluate arrival, without replaying route
   release or axle-counter transitions; AH retains its existing automatic behavior
 
-Ordinary odhlaska acknowledges one arrival. Registered trains have independent
-pending crossings: another unresolved crossing keeps both endpoints receiving/sending.
+Ordinary odhlaska acknowledges one arrival. Registered Roblox release eligibility
+requires positive rear-clearance reports at both ends, separately from front
+arrival. Registered trains have independent pending crossings per block: another unresolved crossing keeps both endpoints receiving/sending.
 If physical occupation remains outside either linked entrance signal, the block also
 stays held until that occupation clears. Ending a driver claim or deregistering a
 radio never clears its crossing. Unidentified/disappeared trains require recovery;

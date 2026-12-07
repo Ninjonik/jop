@@ -5,7 +5,12 @@ import { normalizeStationLayout, stationDocumentSchema } from '../domain';
 import { createInitialStationLayout, createPieceRecord, placePieceAt } from '../layout';
 import { getButtonVisualState } from '../route-button-state';
 import { routeGeometrySignature } from '../route-geometry';
-import { buildRouteFromSelection, getPremainEntrySignal } from '../routes';
+import {
+  applyActiveRouteVisualState,
+  buildRouteFromSelection,
+  buildSignalRoutePlans,
+  getPremainEntrySignal,
+} from '../routes';
 
 for (const reverse of [false, true])
   for (const noOcp of [false, true]) {
@@ -92,16 +97,40 @@ for (const reverse of [false, true])
           outbound,
         ),
       );
+      const through = {
+        ...buildRouteFromSelection(station, approach, endpoint, tiles),
+        id: 'through',
+        createdAt: '',
+        passedSignalPieceIds: [],
+      };
+      station.runtime.activeTrainRoutes = { through };
+      assert.equal(
+        buildSignalRoutePlans(station, [through], tiles).get(entry)?.clearsStation,
+        true,
+      );
+      applyActiveRouteVisualState(station, tiles);
+      assert.equal(station.layout.pieces[entry].state.groups.signal.state, 'departure');
+      station.runtime.activeTrainRoutes = {};
+      for (const piece of Object.values(station.layout.pieces)) {
+        if (piece.state.groups.occupation)
+          piece.state.groups.occupation = { state: 'default', variant: 'normal' };
+      }
       delete layout.pieces[outbound];
       delete station.layout.pieces[outbound];
-      layout.map[1][reverse ? 3 : 6] = '';
-      station.layout.map[1][reverse ? 3 : 6] = '';
       const stopSignal = place(noOcp ? 'departureSignalNoOcp' : 'departureSignal', 6);
       const beyond = place('track', 7);
       // The departure signal stays outside the entrance route and at danger.
       station.layout.pieces[stopSignal] = layout.pieces[stopSignal];
       station.layout.pieces[beyond] = layout.pieces[beyond];
       const stopped = buildRouteFromSelection(station, approach, endpoint, tiles);
+      assert.equal(
+        buildSignalRoutePlans(
+          station,
+          [{ ...stopped, id: 'stop', createdAt: '', passedSignalPieceIds: [] }],
+          tiles,
+        ).get(entry)?.clearsStation,
+        false,
+      );
       assert.equal(stopped.path.at(-1)?.pieceId, tail);
       assert.ok(
         !stopped.path.some((step) => step.pieceId === stopSignal || step.pieceId === beyond),

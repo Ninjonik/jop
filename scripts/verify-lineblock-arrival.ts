@@ -26,12 +26,13 @@ async function main() {
   const endpoints = ['a', 'b'].map((stationId, index) => {
     const layout = createInitialStationLayout(12, 5, tiles, stateGroups);
     // Opposite boundaries exercise both outward directions.
-    const x = (column: number) => (index === 0 ? column : 11 - column);
+    const leftBoundary = (index === 0) !== process.argv.includes('--reverse');
+    const x = (column: number) => (leftBoundary ? column : 11 - column);
     const approach = placePieceAt(layout, 'track', x(0), 2, tiles, stateGroups)!;
     const premain = placePieceAt(layout, 'premainSignal', x(1), 2, tiles, stateGroups)!;
-    layout.pieces[premain].rotation = index === 0 ? 180 : 0;
+    layout.pieces[premain].rotation = leftBoundary ? 180 : 0;
     const entry = placePieceAt(layout, 'entrySignal', x(2), 2, tiles, stateGroups)!;
-    layout.pieces[entry].rotation = index === 0 ? 0 : 180;
+    layout.pieces[entry].rotation = leftBoundary ? 0 : 180;
     placePieceAt(layout, 'departureSignal', x(3), 2, tiles, stateGroups);
     placePieceAt(layout, 'departureButton', x(4), 2, tiles, stateGroups);
     const platform = placePieceAt(layout, 'track', x(5), 2, tiles, stateGroups)!;
@@ -39,6 +40,10 @@ async function main() {
     placePieceAt(layout, 'departureButton', x(6), 2, tiles, stateGroups);
     placePieceAt(layout, 'departureSignal', x(7), 2, tiles, stateGroups);
     const lineblock = placePieceAt(layout, 'lineblock', 4, 0, tiles, stateGroups)!;
+    layout.pieces[lineblock].lineblockDetection = {
+      linePieceIds: [approach],
+      arrivalPieceIds: [platform],
+    };
     layout.connections[lineblock] = premain;
     layout.connections[premain] = lineblock;
     layout.pieces[lineblock].state.groups.lineblock.state = index === 0 ? 'receiving' : 'sending';
@@ -69,6 +74,7 @@ async function main() {
   const state = (station: StationDocument, endpoint: typeof a) =>
     station.layout.pieces[endpoint.lineblock].state.groups.lineblock.state;
   let observation = Date.now();
+  let mockPhase = false;
   const sensors = [randomUUID(), randomUUID(), randomUUID()];
   const occupy = (
     endpoint: typeof a,
@@ -98,6 +104,7 @@ async function main() {
   async function assertPair(local: string, remote: string) {
     assert.equal(state((await read(a))!, a), local);
     assert.equal(state((await read(b))!, b), remote);
+    if (mockPhase) return;
     const snapshot = await stationService.getRobloxPhysicalSnapshot(sessionId);
     assert.equal(
       snapshot.stations.find((s) => s.stationId === a.stationId)!.pieces[a.lineblock].groups
@@ -177,11 +184,11 @@ async function main() {
     const token = (await read(a))?.runtime.approachBellTokens?.[a.lineblock];
     assert.ok(token, 'departure rings the existing approach bell');
     const first = (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0];
-    assert.ok(first.lineblockTransit);
+    assert.ok(first.lineblockTransits?.[0]);
     await occupy(b, b.approach, true, [sensors[0]]);
     assert.equal(
-      (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0].lineblockTransit?.id,
-      first.lineblockTransit.id,
+      (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0].lineblockTransits?.[0]?.id,
+      first.lineblockTransits![0].id,
       'duplicate report preserves crossing',
     );
     assert.equal((await read(a))?.runtime.approachBellTokens?.[a.lineblock], token);
@@ -198,13 +205,18 @@ async function main() {
     await assertPair('receiving', 'sending');
     // Identity changes on the already-occupied track, while the rear remains at entry.
     await occupy(a, a.platform, true, [sensors[0]], -10);
+    await assertPair('receiving', 'sending');
+    await assert.rejects(acknowledge(), /Arrival acknowledgement/);
+    await occupy(a, a.approach, false);
     await assertPair('receivingAwaitingConfirmation', 'sending');
     const bell = (await read(a))?.runtime.approachBellTokens?.[a.lineblock + ':odhlaska'];
-    assert.equal(bell, first.lineblockTransit.id);
+    assert.equal(bell, first.lineblockTransits![0].id);
     // Deregistering the radio must preserve the journey.
     const registered = (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0];
     await gsmRRepository.setBinding(registered, null);
-    assert.ok((await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0].lineblockTransit);
+    assert.ok(
+      (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0].lineblockTransits?.[0],
+    );
     const firstAcknowledgementId = randomUUID();
     await acknowledge(firstAcknowledgementId);
     await assertPair('receiving', 'sending');
@@ -223,9 +235,9 @@ async function main() {
       'retrying an older acknowledgement cannot acknowledge the next train',
     );
     await occupy(b, b.approach, true, [sensors[1]], 10);
-    await acknowledge();
-    await assertPair('receiving', 'sending');
+    await assert.rejects(acknowledge(), /Arrival acknowledgement|preukázateľne/);
     await occupy(b, b.approach, false);
+    await acknowledge();
     await assertPair('receivingFree', 'sendingFree');
     assert.equal((await gsmRRepository.listLineblockTransits(sessionId, 'link')).length, 0);
     const savedClearances = (await db.collection('sessions').findOne({ _id: sessionId } as never))!
@@ -339,8 +351,14 @@ async function main() {
       },
     };
     await db.collection('sessions').updateOne({ _id: sessionId } as never, {
-      $set: { 'runtime.trains': { [train.id]: train }, 'runtime.physicalOccupations': {} },
+      $set: {
+        mockMode: true,
+        interpreter: { kind: 'mock' },
+        'runtime.trains': { [train.id]: train },
+        'runtime.physicalOccupations': {},
+      },
     });
+    mockPhase = true;
     await stationService.getSession(sessionId);
     const deadline = Date.now() + 5000;
     while (state((await read(a))!, a) !== 'receivingAwaitingConfirmation') {

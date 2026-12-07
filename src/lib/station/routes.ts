@@ -1,3 +1,4 @@
+import { tiles as tilesForDepartureDetection } from '@/app/data/tiles';
 import type {
   ActiveTrainRoute,
   ActiveTrainRouteOccupation,
@@ -1623,6 +1624,7 @@ function getOrderedFacingSignals(station: StationDocument, route: ActiveTrainRou
       return (
         piece?.state.groups.signal &&
         piece.type !== 'shuntSignal' &&
+        (!isPremainSignalPieceType(piece.type) || pieceId === route.sourcePieceId) &&
         getSignalFacingDirection(piece.type, piece.rotation) === route.direction
       );
     })
@@ -1638,6 +1640,43 @@ export function getPremainEntryLinks(station: StationDocument, tiles: TileCatalo
   return staticRouteGeometry(station.layout, 'getPremainEntryLinks:' + JSON.stringify([]), () =>
     calculatePremainEntryLinks(station, tiles),
   );
+}
+
+/** Trace only the physical approach outside an entry; branching needs explicit authoring. */
+export function getApproachDetectionSections(
+  station: StationDocument,
+  entryId: string,
+  tiles: TileCatalog,
+  inside = false,
+) {
+  const entry = station.layout.pieces[entryId];
+  const direction = entry && getSignalFacingDirection(entry.type, entry.rotation);
+  if (!direction) return null;
+  let current = {
+    pieceId: entryId,
+    entry: { x: (direction === 'left-to-right' ? 1 : -1) * (inside ? -1 : 1), y: 0 },
+  };
+  const sections: string[] = [];
+  const visited = new Set<string>();
+  while (!visited.has(current.pieceId)) {
+    visited.add(current.pieceId);
+    if (
+      current.pieceId !== entryId &&
+      station.layout.pieces[current.pieceId]?.state.groups.occupation
+    )
+      sections.push(current.pieceId);
+    if (inside && sections.length) return sections;
+    const options = getTraversalOptions(station, current.pieceId, tiles).filter(
+      (option) => toOffsetKey(option.entry) === toOffsetKey(current.entry),
+    );
+    const exits = new Map(options.map((option) => [toOffsetKey(option.exit), option.exit]));
+    if (exits.size > 1) return null;
+    const exit = [...exits.values()][0];
+    const next = exit ? getNeighborTraversal(station, current.pieceId, exit) : null;
+    if (!next) return sections;
+    current = next;
+  }
+  return null;
 }
 
 /** PN resolves only the unique entry signal on this approach, independently of routes. */
@@ -1737,7 +1776,9 @@ export function buildSignalRoutePlans(
           route.routeClass === 'premain-to-platform' && platformKey
             ? (outboundStartByPlatform.get(platformKey) ?? null)
             : null,
-        clearsStation: route.routeClass === 'platform-to-premain',
+        clearsStation:
+          route.routeClass === 'platform-to-premain' ||
+          getOutboundRoutePremainPieceId(station, route) !== null,
       });
     });
   });
@@ -2715,6 +2756,27 @@ export function isInteriorShuntRouteTarget(
 
 /** First monitored interstation piece; exclude station-throat sensors when the boundary is drawn. */
 export function firstDepartureSection(station: StationDocument, route: ActiveTrainRoute) {
+  if (route.routeClass === 'premain-to-platform') {
+    const outbound = getOutboundRoutePremainPieceId(station, route);
+    if (!outbound) return null;
+    const block = Object.values(station.runtime.lineblockPremainLinks).find(
+      (link) => link.premainSignalPieceId === outbound,
+    );
+    const assigned =
+      block && station.layout.pieces[block.lineblockPieceId]?.lineblockDetection?.linePieceIds;
+    const entryId = getPremainEntryLinks(station, tilesForDepartureDetection).get(outbound);
+    const boundary = route.path.findIndex((step) => step.pieceId === entryId);
+    if (boundary < 0) return null;
+    return (
+      route.path
+        .slice(boundary + 1)
+        .find(
+          (step) =>
+            station.layout.pieces[step.pieceId]?.state.groups.occupation &&
+            (!assigned || assigned.includes(step.pieceId)),
+        )?.pieceId ?? null
+    );
+  }
   if (route.routeClass !== 'platform-to-premain') return null;
   const signal = route.path.findIndex((step) =>
     ['departureSignal', 'departureSignalNoOcp'].includes(station.layout.pieces[step.pieceId]?.type),
