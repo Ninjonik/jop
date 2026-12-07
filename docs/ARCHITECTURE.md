@@ -1381,3 +1381,24 @@ management command reuses the EDD cancellation representation, revision/audit
 rules, uniqueness and completed-movement checks. All other EDD writes retain the
 live station-claim requirement. Cancelled trains remain visible in station-board
 lists and the existing timetable graph; platform departure displays exclude them.
+
+### Studio link authoring
+
+`roblox/studio-linker` is an edit-mode-only local plugin, built by
+`scripts/build-studio-linker.ts`. Its native viewport palette edits the existing
+`JOPPieceLinks` child StringValues and explicit component attributes with Studio
+Undo recordings. Add retains other station bindings; Replace replaces all
+bindings on each selected Instance. The plugin never owns runtime occupancy,
+geometry or station snapshots. Its checker treats multi-station/multi-object
+bindings as legitimate and unloaded catalogue references as unverified.
+
+`/api/roblox/studio-link` authenticates DIS managers and owns one-use pairing and
+revisioned authoring manifests. `/plugin` exchanges a pairing code for an expiring
+opaque token, then serves changed manifests and receives diagnostic coverage.
+`studio_link_sessions` stores hashed credentials, owner and optional place scope,
+with TTL expiry and fresh expiry checks on every operation. This collection is
+independent of live Roblox sessions and the runtime bridge secret. Browser and
+plugin each serialize their requests; revisions reject stale writes/reports.
+Unchanged plugin polls omit catalogue reads and payloads. The browser pauses its
+connection reads while hidden in DIS. See the plugin README for installation,
+limits and verification.

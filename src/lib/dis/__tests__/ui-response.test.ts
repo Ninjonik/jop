@@ -1342,3 +1342,108 @@ test('lineblock continuous buffer loops once without restarting on repeated play
   assert.equal(closes, 1);
   assert.equal(sources.length, 1);
 });
+
+test('Studio pairing locks duplicate clicks, aborts hidden reads and ignores their late reports', async (context) => {
+  const { default: StudioConnection } = await import('@/app/components/linker/StudioConnection');
+  const creation = deferred<Response>();
+  const pendingStatus = deferred<Response>();
+  let creates = 0;
+  let statusSignal: AbortSignal | undefined;
+  let active = true;
+  const reports: string[][] = [];
+  const manifest = { pieces: [], selection: [] };
+  context.mock.method(globalThis, 'fetch', async (_url: unknown, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    if (body.action === 'create') {
+      creates++;
+      return creation.promise;
+    }
+    if (body.action === 'status') {
+      statusSignal = init?.signal ?? undefined;
+      return pendingStatus.promise;
+    }
+    throw new Error(`Unexpected Studio command ${body.action}`);
+  });
+  const view = await mountHook(
+    context,
+    () => null,
+    () =>
+      createElement(
+        DisReadVisibility,
+        { active },
+        createElement(StudioConnection, {
+          manifest,
+          onLinked: (keys) => reports.push(keys),
+          onNext: () => {},
+        }),
+      ),
+  );
+  const connect = view.container.querySelector('button')!;
+  await act(async () => {
+    connect.click();
+    connect.click();
+  });
+  assert.equal(creates, 1, 'one pairing session for duplicate clicks before rerender');
+  await act(async () =>
+    creation.resolve(
+      Response.json({
+        id: 'pair-session',
+        code: 'abcdefghijklmnop',
+        pairUntil: '2099-01-01',
+        expiresAt: '2099-01-01',
+        revision: 0,
+      }),
+    ),
+  );
+  assert(statusSignal && !statusSignal.aborted);
+  active = false;
+  await view.render();
+  assert(statusSignal.aborted, 'hiding the workspace cancels the real request');
+  const before = reports.length;
+  await act(async () =>
+    pendingStatus.resolve(
+      Response.json({
+        paired: true,
+        connected: true,
+        revision: 0,
+        report: { linked: ['old-station/old-piece'], dirty: false },
+      }),
+    ),
+  );
+  assert.equal(reports.length, before, 'a late hidden response must not restore stale coverage');
+});
+
+test('Studio selection sync uses the newest draft after a delayed status read', async (context) => {
+  const { default: StudioConnection } = await import('@/app/components/linker/StudioConnection');
+  const status = deferred<Response>();
+  const initial = { pieces: [], selection: [{ stationId: 'station-a', pieceId: 'old' }] };
+  let manifest = initial;
+  const writes: unknown[] = [];
+  context.mock.method(globalThis, 'fetch', async (_url: unknown, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    if (body.action === 'create')
+      return Response.json({ id: 'pair-session', code: 'abcdefghijklmnop', revision: 0 });
+    if (body.action === 'status') return status.promise;
+    if (body.action === 'update') {
+      writes.push(body.manifest);
+      return Response.json({ revision: 1 });
+    }
+    throw new Error(`Unexpected Studio command ${body.action}`);
+  });
+  const view = await mountHook(
+    context,
+    () => null,
+    () => createElement(StudioConnection, { manifest, onLinked: () => {}, onNext: () => {} }),
+  );
+  await act(async () => view.container.querySelector('button')!.click());
+  manifest = { pieces: [], selection: [{ stationId: 'station-b', pieceId: 'new' }] };
+  await view.render();
+  await act(async () =>
+    status.resolve(Response.json({ paired: true, connected: true, revision: 0, report: null })),
+  );
+  assert.deepEqual(
+    writes,
+    [manifest],
+    'the old selection must never be published after a newer draft',
+  );
+});

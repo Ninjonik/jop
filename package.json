@@ -29,7 +29,9 @@
     "test:dis:http": "node --env-file=.env.local --import tsx scripts/verify-dis.ts",
     "preview:edd": "vite --config scripts/edd-preview/vite.config.mjs",
     "test:session-activity": "node --env-file=.env.local --import tsx scripts/verify-session-activity.ts",
-    "test:dis:edd": "node --env-file=.env.local --import tsx scripts/verify-edd-persistence.ts"
+    "test:dis:edd": "node --env-file=.env.local --import tsx scripts/verify-edd-persistence.ts",
+    "studio-linker:build": "node --import tsx scripts/build-studio-linker.ts",
+    "studio-linker:install": "node --import tsx scripts/build-studio-linker.ts --install"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",
