@@ -80,7 +80,7 @@ default naming contract.
 The default occupation naming contract is:
 
 - normal track sensor: one or more parts named `Occupancy`
-- `singleSwitch` and `singleExtendedSwitch`: one or more `Straight` parts and one or more `Diagonal` parts
+- `singleSwitch`, `singleExtendedSwitch` and `singleMegaSwitch`: one or more `Straight` parts and one or more `Diagonal` parts
 - `crossoverSwitch`: one or more `Lower`, `Diagonal`, and `Upper` parts
 - `extendedSwitch`: one or more `LowerStraight`, `LowerDiagonal`,
   `UpperStraight`, and `UpperDiagonal` parts
@@ -91,7 +91,7 @@ part in that section is occupied, the whole section reports occupied.
 For `extendedSwitch`, the middle JOP traversal is shared, so both
 `LowerDiagonal` and `UpperStraight` report the same traversal state.
 
-For `singleExtendedSwitch`, `Straight` reports `blTbr` and `Diagonal` reports
+For `singleExtendedSwitch` and `singleMegaSwitch`, `Straight` reports `blTbr` and `Diagonal` reports
 `blTtr`. The bridge determines this from the linked JOP tile type; no custom
 `traversalState` is needed.
 
@@ -100,6 +100,7 @@ linked switch model contains mutually exclusive physical variants named `ONE`,
 `TWO`, and optionally `THREE`:
 
 - `singleSwitch`: `ONE = blTbr`, `TWO = blTtr`
+- `singleExtendedSwitch` / `singleMegaSwitch`: `ONE = blTbr`, `TWO = blTtr`
 - `crossoverSwitch`: `ONE = tlTtrAblTbr`, `TWO = blTtr`
 - `extendedSwitch`: `ONE = blTbr`, `TWO = blTtr`, `THREE = blTmr`
 

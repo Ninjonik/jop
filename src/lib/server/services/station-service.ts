@@ -1722,7 +1722,10 @@ function normalizeRobloxOccupationTraversalState(pieceType: string, traversalSta
   // occupation state for a single switch, but a single extended switch uses
   // `blTtr` for its diagonal route. Keep accepting the old value so a bridge
   // update cannot leave an existing physical occupation under a stale key.
-  if (pieceType === 'singleExtendedSwitch' && traversalState === 't') {
+  if (
+    (pieceType === 'singleExtendedSwitch' || pieceType === 'singleMegaSwitch') &&
+    traversalState === 't'
+  ) {
     return 'blTtr';
   }
 
@@ -1941,6 +1944,7 @@ type ExitPoint = {
 };
 
 const PN_TRAVERSAL_FALLBACK_TYPES: Record<string, string> = {
+  singleMegaSwitchNoOcp: 'singleMegaSwitch',
   departureSignalNoOcp: 'departureSignal',
   entrySignalNoOcp: 'entrySignal',
   premainSignalNoOcp: 'premainSignal',

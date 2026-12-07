@@ -134,6 +134,7 @@ local function updateCamera()
 end
 
 local function enterCloseUp(radio)
+	if player:GetAttribute("HandyCamActive") then return end
 	if active and active.radio == radio then exitCloseUp(); return end
 	local display = radio:FindFirstChild("Part")
 	local gui = display and display:FindFirstChildOfClass("SurfaceGui")

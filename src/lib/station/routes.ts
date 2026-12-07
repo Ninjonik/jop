@@ -73,6 +73,7 @@ const TRAVERSAL_FALLBACK_TYPES: Record<string, string> = {
   entrySignalNoOcp: 'entrySignal',
   extendedSwitchNoOcp: 'extendedSwitch',
   singleExtendedSwitchNoOcp: 'singleExtendedSwitch',
+  singleMegaSwitchNoOcp: 'singleMegaSwitch',
   premainSignalNoOcp: 'premainSignal',
   shuntButtonNoOcp: 'shuntButton',
   shuntSignalNoOcp: 'shuntSignal',

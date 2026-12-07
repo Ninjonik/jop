@@ -13,7 +13,8 @@ export type ConnectedSwitchControl = {
 };
 
 function normalizeSwitchType(pieceType: string) {
-  return pieceType.endsWith('NoOcp') ? pieceType.slice(0, -'NoOcp'.length) : pieceType;
+  const base = pieceType.endsWith('NoOcp') ? pieceType.slice(0, -'NoOcp'.length) : pieceType;
+  return base === 'singleMegaSwitch' ? 'singleExtendedSwitch' : base;
 }
 
 export function isPhysicalSwitchType(pieceType: string) {

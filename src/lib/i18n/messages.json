@@ -2652,6 +2652,8 @@
   "switchButton": ["Výhybkové tlačidlo", "Points control"],
   "singleSwitch": ["Výhybka", "Points"],
   "singleSwitchNoOcp": ["Výhybka bez kontroly obsadenia", "Points without occupation detection"],
+  "singleMegaSwitch": ["Veľmi dlhá výhybka", "Extra-long points"],
+  "singleMegaSwitchNoOcp": ["Veľmi dlhá výhybka bez kontroly obsadenia", "Extra-long points without occupation detection"],
   "singleExtendedSwitch": ["Predĺžená výhybka", "Extended points"],
   "singleExtendedSwitchNoOcp": [
     "Predĺžená výhybka bez kontroly obsadenia",
