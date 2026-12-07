@@ -13,6 +13,8 @@ import {
   type StationDocument,
 } from '../src/lib/station/domain';
 import { createInitialStationLayout, placePieceAt } from '../src/lib/station/layout';
+import { buildRouteFromSelection } from '../src/lib/station/routes';
+import { describeStudioLayout } from '../src/lib/station/studio-link';
 
 async function main() {
   const cloud = mock.method(robloxRuntimeInterpreter, 'sessionChanged', async () => {});
@@ -38,6 +40,11 @@ async function main() {
       const id = placePieceAt(layout, type, 4, 2, tiles, stateGroups)!;
       const button = placePieceAt(layout, 'switchButton', 0, 0, tiles, stateGroups)!;
       layout.connections[button] = `${id}:main`;
+      const manifestPiece = describeStudioLayout('test', layout, tiles).find(
+        (p) => p.pieceId === id,
+      )!;
+      assert.equal(manifestPiece.capabilities?.switch, true);
+      assert.equal(manifestPiece.capabilities?.occupation, type === 'singleMegaSwitch');
       const stationId = type.toLowerCase();
       const station = stationDocumentSchema.parse({
         _id: `${sessionId}:${stationId}`,
@@ -112,6 +119,91 @@ async function main() {
         }
       } else assert.equal(aligned.layout.pieces[id].state.groups.occupation, undefined);
     }
+    for (const noOcp of [false, true]) {
+      for (const panel of ['lineblock', 'lineblockAhNoSig', 'lineblockAhSig']) {
+        const layout = createInitialStationLayout(12, 4, tiles, stateGroups);
+        const premain = placePieceAt(
+          layout,
+          noOcp ? 'premainSignalNoOcp' : 'premainSignal',
+          0,
+          2,
+          tiles,
+          stateGroups,
+        )!;
+        layout.pieces[premain].rotation = 180;
+        placePieceAt(layout, 'entrySignal', 1, 2, tiles, stateGroups);
+        placePieceAt(layout, 'departureSignal', 2, 2, tiles, stateGroups);
+        const target = placePieceAt(layout, 'departureButton', 3, 2, tiles, stateGroups)!;
+        placePieceAt(layout, 'track', 4, 2, tiles, stateGroups);
+        placePieceAt(layout, 'departureButton', 5, 2, tiles, stateGroups);
+        placePieceAt(layout, 'departureSignal', 6, 2, tiles, stateGroups);
+        const block = placePieceAt(layout, panel, 1, 0, tiles, stateGroups)!;
+        layout.connections[block] = premain;
+        const stationId = `${panel.toLowerCase()}-${noOcp}`;
+        const station = stationDocumentSchema.parse({
+          _id: `${sessionId}:${stationId}`,
+          sessionId,
+          stationId,
+          revision: 0,
+          layout,
+          runtime: {
+            pendingActions: {},
+            lineblockPremainLinks: {},
+            premainSignalStates: {},
+            routeSelection: null,
+            activeTrainRoutes: {},
+            switchAlignments: {},
+          },
+          createdAt: now,
+          updatedAt: now,
+        });
+        await db.collection<StationDocument>('stations').insertOne(station);
+        const unpaired = (await stationService.getStation(sessionId, stationId))!;
+        assert.equal(unpaired.runtime.premainSignalStates[premain].withoutTzz, true);
+        assert.equal(unpaired.runtime.premainSignalStates[premain].canBuildPath, true);
+        assert.equal(
+          buildRouteFromSelection(unpaired, premain, target, tiles).routeClass,
+          'premain-to-platform',
+        );
+        assert.equal(
+          buildRouteFromSelection(unpaired, target, premain, tiles).routeClass,
+          'platform-to-premain',
+        );
+        // A paired block retains its protection even if its remote station is unavailable.
+        await db.collection('sessions').updateOne({ _id: sessionId } as never, {
+          $set: {
+            'topology.lineblockLinks.qa': {
+              id: 'qa',
+              sessionId,
+              a: { stationId, pieceId: block },
+              b: { stationId: 'remote', pieceId: 'remote-block' },
+              defaultFlow: 'neutral',
+              createdAt: now,
+            },
+          },
+        });
+        const paired = (await stationService.getStation(sessionId, stationId))!;
+        assert.equal(paired.runtime.premainSignalStates[premain].withoutTzz, false);
+        assert.equal(paired.runtime.premainSignalStates[premain].canBuildPath, false);
+        assert.throws(() => buildRouteFromSelection(paired, target, premain, tiles), /lineblock/);
+        assert.equal(
+          buildRouteFromSelection(paired, premain, target, tiles).routeClass,
+          'premain-to-platform',
+        );
+        await db
+          .collection('sessions')
+          .updateOne({ _id: sessionId } as never, { $unset: { 'topology.lineblockLinks.qa': '' } });
+        assert.equal(
+          (await stationService.getStation(sessionId, stationId))!.runtime.premainSignalStates[
+            premain
+          ].withoutTzz,
+          true,
+        );
+      }
+    }
+    console.log(
+      'PASS: Server-derived without-TZZ routes for RPB/AH82A/AH83, OCP/NOOCP, pairing/unpairing and missing remote protection; latest Studio linker compatibility.',
+    );
     console.log(
       'PASS: Mongo-persisted mega switch feedback, straight/legacy diagonal occupation, clearing and NOOCP alignment.',
     );

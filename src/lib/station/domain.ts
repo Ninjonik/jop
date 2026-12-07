@@ -174,6 +174,8 @@ export type LineblockPremainLink = {
 export type PremainRuntimeState = {
   linkedLineblockPieceId: string;
   canBuildPath: boolean;
+  /** Derived from session topology; an unpaired panel does not control this station edge. */
+  withoutTzz?: boolean;
 };
 
 export type RuntimeRouteDirection = 'left-to-right' | 'right-to-left';
@@ -579,6 +581,7 @@ export const stationDocumentSchema = z.object({
       z.object({
         linkedLineblockPieceId: z.string().trim().min(1),
         canBuildPath: z.boolean(),
+        withoutTzz: z.boolean().optional(),
       }),
     ),
     privolavaciaSelection: z

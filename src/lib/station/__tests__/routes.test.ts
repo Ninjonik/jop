@@ -113,6 +113,56 @@ function createTestStation(): StationDocument {
   };
 }
 
+for (const noOcp of [false, true]) {
+  for (const panel of ['lineblock', 'lineblockAhNoSig', 'lineblockAhSig']) {
+    test(`without-TZZ entrance/departure with an unpaired ${panel}, no OCP ${noOcp}`, () => {
+      const station = createTestStation();
+      station.layout = createInitialStationLayout(12, 4, tiles, stateGroups);
+      const premain = placePieceAt(
+        station.layout,
+        noOcp ? 'premainSignalNoOcp' : 'premainSignal',
+        0,
+        2,
+        tiles,
+        stateGroups,
+      )!;
+      station.layout.pieces[premain].rotation = 180;
+      placePieceAt(station.layout, 'entrySignal', 1, 2, tiles, stateGroups);
+      placePieceAt(station.layout, 'departureSignal', 2, 2, tiles, stateGroups);
+      const target = placePieceAt(station.layout, 'departureButton', 3, 2, tiles, stateGroups)!;
+      placePieceAt(station.layout, 'track', 4, 2, tiles, stateGroups);
+      placePieceAt(station.layout, 'departureButton', 5, 2, tiles, stateGroups);
+      placePieceAt(station.layout, 'departureSignal', 6, 2, tiles, stateGroups);
+      const id = placePieceAt(station.layout, panel, 1, 0, tiles, stateGroups)!;
+      station.runtime.premainSignalStates[premain] = {
+        linkedLineblockPieceId: id,
+        canBuildPath: true,
+        withoutTzz: true,
+      };
+      assert.equal(
+        buildRouteFromSelection(station, premain, target, tiles).routeClass,
+        'premain-to-platform',
+      );
+      assert.equal(
+        buildRouteFromSelection(station, target, premain, tiles).routeClass,
+        'platform-to-premain',
+      );
+      station.runtime.premainSignalStates[premain].withoutTzz = false;
+      assert.throws(() => buildRouteFromSelection(station, target, premain, tiles), /lineblock/);
+      station.runtime.premainSignalStates[premain].linkedLineblockPieceId = 'removed';
+      assert.equal(
+        buildRouteFromSelection(station, target, premain, tiles).routeClass,
+        'platform-to-premain',
+      );
+      delete station.runtime.premainSignalStates[premain];
+      assert.equal(
+        buildRouteFromSelection(station, target, premain, tiles).routeClass,
+        'platform-to-premain',
+      );
+    });
+  }
+}
+
 function createFinalShuntSignalStation(withFollowingFacingShuntSignal: boolean) {
   const layout = createInitialStationLayout(8, 3, tiles, stateGroups);
   const targetPieceId = placePieceAt(

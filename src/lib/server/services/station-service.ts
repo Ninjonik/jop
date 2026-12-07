@@ -643,7 +643,7 @@ function applyLineblockDefaultFlowToStations(
   setLineblockVisualState(stationB, pieceBId, 'default');
 }
 
-function syncPremainAvailability(station: StationDocument) {
+function syncPremainAvailability(station: StationDocument, session?: SessionDocument) {
   if (!station.runtime) {
     station.runtime = {
       pendingActions: {},
@@ -665,9 +665,18 @@ function syncPremainAvailability(station: StationDocument) {
   const nextStates: StationDocument['runtime']['premainSignalStates'] = {};
 
   Object.values(station.runtime.lineblockPremainLinks).forEach((link) => {
+    const withoutTzz = session
+      ? !Object.values(session.topology.lineblockLinks).some((paired) =>
+          [paired.a, paired.b].some(
+            (end) => end.stationId === station.stationId && end.pieceId === link.lineblockPieceId,
+          ),
+        )
+      : station.runtime.premainSignalStates[link.premainSignalPieceId]?.withoutTzz === true;
     nextStates[link.premainSignalPieceId] = {
       linkedLineblockPieceId: link.lineblockPieceId,
-      canBuildPath: getLineblockVisualState(station, link.lineblockPieceId) === 'sendingFree',
+      withoutTzz,
+      canBuildPath:
+        withoutTzz || getLineblockVisualState(station, link.lineblockPieceId) === 'sendingFree',
     };
   });
 
@@ -1492,6 +1501,7 @@ export function isRobloxSessionLive(
 }
 
 function applySessionTrainOccupations(station: StationDocument, session: SessionDocument) {
+  syncPremainAvailability(station, session);
   const mockOccupiedSensors = Object.values(session.runtime.trains).flatMap((train) =>
     train.occupiedSensors
       .filter((sensor) => sensor.stationId === station.stationId)

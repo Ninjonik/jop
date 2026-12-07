@@ -1493,6 +1493,7 @@ function canDepartThroughLineblock(station: StationDocument, premainSignalPieceI
   }
 
   const lineblockPiece = station.layout.pieces[premainState.linkedLineblockPieceId];
+  if (!lineblockPiece || premainState.withoutTzz === true) return true;
   const lineblockState = lineblockPiece?.state.groups.lineblock?.state ?? 'default';
 
   return lineblockState === 'sendingFree';
@@ -2513,8 +2514,8 @@ function* searchRoute(
           : null;
 
       if (validateRuntimeAvailability && routeClass === 'platform-to-premain') {
-        const premainSignalPieceId = signalPieceIds.find(
-          (pieceId) => station.layout.pieces[pieceId]?.type === 'premainSignal',
+        const premainSignalPieceId = signalPieceIds.find((pieceId) =>
+          ['premainSignal', 'premainSignalNoOcp'].includes(station.layout.pieces[pieceId]?.type),
         );
         if (!premainSignalPieceId || !canDepartThroughLineblock(station, premainSignalPieceId)) {
           throw new Error(
