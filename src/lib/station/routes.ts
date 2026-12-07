@@ -8,7 +8,12 @@ import type {
   RuntimeRouteType,
   StationDocument,
 } from './domain';
-import { isPremainSignalPieceType, parseCellRef, transformPoint } from './layout';
+import {
+  isPremainSignalPieceType,
+  isTrainRouteButton,
+  parseCellRef,
+  transformPoint,
+} from './layout';
 import {
   getPieceAnchor,
   getPieceCells,
@@ -1602,34 +1607,13 @@ export function getPremainEntryLinks(station: StationDocument, tiles: TileCatalo
   );
 }
 
-/** Preserve the route-based PN target lookup, but resolve it only once per layout. */
+/** PN resolves only the unique entry signal on this approach, independently of routes. */
 export function getPremainEntrySignal(
   station: StationDocument,
   premainSignalPieceId: string,
   tiles: TileCatalog,
 ): string | null {
-  return staticRouteGeometry(station.layout, `premain-route-entry:${premainSignalPieceId}`, () => {
-    for (const [pieceId, piece] of Object.entries(station.layout.pieces)) {
-      if (piece.type !== 'departureButton') continue;
-      try {
-        const route = buildRouteFromSelection(
-          station,
-          premainSignalPieceId,
-          pieceId,
-          tiles,
-          'normal',
-          false,
-        );
-        const entry = route.signalPieceIds.find((id) =>
-          ['entrySignal', 'entrySignalNoOcp'].includes(station.layout.pieces[id]?.type),
-        );
-        if (entry) return entry;
-      } catch {
-        continue;
-      }
-    }
-    return null;
-  });
+  return getPremainEntryLinks(station, tiles).get(premainSignalPieceId) ?? null;
 }
 
 function calculatePremainEntryLinks(station: StationDocument, tiles: TileCatalog) {
@@ -2218,6 +2202,8 @@ function* searchRoute(
     throw new Error('Route endpoints were not found.');
   }
 
+  if (routeType === 'shunt' && (isTrainRouteButton(sourcePiece) || isTrainRouteButton(targetPiece)))
+    throw new Error('Train route buttons cannot be used for shunting routes.');
   const routeClass: RuntimeRouteClass =
     routeType === 'shunt'
       ? 'shunt'
@@ -2293,6 +2279,13 @@ function* searchRoute(
 
     const currentKey = `${current.pieceId}:${toOffsetKey(current.entry)}`;
     if (currentKey === targetKey) {
+      if (
+        routeClass === 'premain-to-platform' &&
+        isTrainRouteButton(targetPiece) &&
+        !current.hasEntranceSignal
+      ) {
+        throw new Error('A train-route destination must lie beyond its entry signal.');
+      }
       const piece = station.layout.pieces[current.pieceId];
       const isTargetShuntEndpoint = routeType === 'shunt' && current.pieceId === targetPieceId;
       const targetContribution = getTargetPieceContribution(
@@ -2403,7 +2396,7 @@ function* searchRoute(
           x: directionSign,
           y: 0,
         });
-        if (platformStart) {
+        if (platformStart && !isTrainRouteButton(targetPiece)) {
           const platform = tracePlatformToNextControl(
             station,
             platformStart.pieceId,

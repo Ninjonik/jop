@@ -133,6 +133,7 @@ interface Props {
   onContextMenuConnect: () => void;
   onContextMenuDisconnect: () => void;
   onContextMenuRemove: () => void;
+  onSetRouteControlMode: (mode: 'shunt' | 'train') => void;
 }
 
 export default function StationCanvas({
@@ -159,6 +160,7 @@ export default function StationCanvas({
   onContextMenuConnect,
   onContextMenuDisconnect,
   onContextMenuRemove,
+  onSetRouteControlMode,
 }: Props) {
   const renderablePieces = getRenderablePieces(editorState);
 
@@ -268,6 +270,7 @@ export default function StationCanvas({
           onConnect={onContextMenuConnect}
           onDisconnect={onContextMenuDisconnect}
           onRemove={onContextMenuRemove}
+          onSetRouteControlMode={onSetRouteControlMode}
         />
       </div>
     </div>

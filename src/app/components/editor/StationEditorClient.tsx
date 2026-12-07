@@ -484,6 +484,9 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
       canMirror,
       isTrackCrossing: isTrackCrossingPieceType(piece.type),
       isSwitch: isSwitchPieceType(piece.type),
+      ...(['shuntButton', 'shuntButtonNoOcp'].includes(piece.type)
+        ? { routeControlMode: piece.routeControlMode ?? 'shunt' }
+        : {}),
       textKeys,
       canStartConnection,
       canConnectToPending,
@@ -1140,6 +1143,9 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
         onContextMenuConnect={handleContextMenuConnect}
         onContextMenuDisconnect={handleContextMenuDisconnect}
         onContextMenuRemove={handleContextMenuRemove}
+        onSetRouteControlMode={(routeControlMode) =>
+          updateContextPiece((piece) => ({ ...piece, routeControlMode }))
+        }
       />
       <input
         ref={fileInputRef}

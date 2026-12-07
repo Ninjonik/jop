@@ -1,5 +1,6 @@
 'use client';
 import { apiFetch } from '@/lib/api-client';
+import { isTrainRouteButton } from '@/lib/station/layout';
 import { AhTileControls } from './AhTileControls';
 
 import { StationReminders } from '@/app/components/dis/StationReminders';
@@ -358,7 +359,12 @@ export default function StationRuntimeBoard({
           if (!endpointPiece?.state.groups.button) continue;
           next[endpoint.id] = {
             commandId,
-            state: getButtonVisualState(endpointPiece.type, routeType, endpoint.control),
+            state: getButtonVisualState(
+              endpointPiece.type,
+              routeType,
+              endpoint.control,
+              endpointPiece.routeControlMode,
+            ),
           };
         }
         return next;
@@ -693,6 +699,10 @@ export default function StationRuntimeBoard({
     }
 
     const entrySignalPieceId = getEntrySignalPieceIdForPremain(station, pieceId);
+    if (!entrySignalPieceId) {
+      onErrorChange(t('PN: k tomuto ovládaču sa nenašlo jednoznačné vchodové návestidlo.'));
+      return;
+    }
     if (hasActivePrivolavaciaSignal(entrySignalPieceId)) {
       void submitPrivolavaciaInteract(pieceId, 'right');
       return;
@@ -900,7 +910,7 @@ export default function StationRuntimeBoard({
           const shuntControlSide = getOrientedSide(piece.rotation, piece.mirrored, 'right');
           const bufferControlSide = getOrientedSide(piece.rotation, piece.mirrored, 'left');
           const departureSignalPieceId =
-            piece.type === 'departureButton'
+            piece.type === 'departureButton' || isTrainRouteButton(piece)
               ? getDepartureSignalPieceIdForButton(station, pieceId)
               : null;
           const hasServerPendingAction = Object.values(station.runtime.pendingActions).some(
@@ -1182,18 +1192,27 @@ export default function StationRuntimeBoard({
                     void submitRouteInteract(
                       pieceId,
                       'left',
-                      (station.runtime.routeSelection?.routeType ??
-                        routeRequestInFlight.current?.control) === 'normal'
+                      isTrainRouteButton(piece) ||
+                        (station.runtime.routeSelection?.routeType ??
+                          routeRequestInFlight.current?.control) === 'normal'
                         ? 'normal'
                         : 'shunt',
                     )
                   }
                   onContextMenu={(event) => {
                     event.preventDefault();
+                    if (
+                      isTrainRouteButton(piece) &&
+                      hasActivePrivolavaciaSignal(departureSignalPieceId)
+                    ) {
+                      void submitPrivolavaciaInteract(pieceId, 'right');
+                      return;
+                    }
                     handleRouteContextMenu(
                       pieceId,
-                      (station.runtime.routeSelection?.routeType ??
-                        routeRequestInFlight.current?.control) === 'normal'
+                      isTrainRouteButton(piece) ||
+                        (station.runtime.routeSelection?.routeType ??
+                          routeRequestInFlight.current?.control) === 'normal'
                         ? 'normal'
                         : 'shunt',
                       event.timeStamp,

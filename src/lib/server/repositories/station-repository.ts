@@ -4,6 +4,7 @@ import type { Collection } from 'mongodb';
 import { recordSessionActivity } from '../session-activity';
 
 import type { StationDocument } from '@/lib/station/domain';
+import { stationIdSchema } from '@/lib/station/domain';
 
 import { getMongoDb } from '../mongo';
 
@@ -45,6 +46,22 @@ export const stationRepository = {
   async findBySessionAndStationId(sessionId: string, stationId: string) {
     const collection = await getCollection();
     const station = await collection.findOne({ sessionId, stationId });
+    if (station) observedStates.set(station, pieceStates(station));
+    return station;
+  },
+
+  /** Bridge identifiers ignore case, while saved occupations retain the authored identity. */
+  async findForRoblox(sessionId: string, stationId: string) {
+    // The schema permits only letters, digits, colon, underscore and hyphen.
+    const name = stationIdSchema.parse(stationId);
+    const matches = await (
+      await getCollection()
+    )
+      .find({ sessionId, stationId: { $regex: '^' + name + '$', $options: 'i' } })
+      .limit(2)
+      .toArray();
+    if (matches.length > 1) throw new Error('Ambiguous Roblox station identity.');
+    const station = matches[0] ?? null;
     if (station) observedStates.set(station, pieceStates(station));
     return station;
   },

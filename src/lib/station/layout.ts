@@ -53,6 +53,7 @@ export interface PieceRecord {
   mirrored: boolean;
   /** Maximum speed through the diverging route; omitted remains the legacy 40 km/h. */
   switchSpeed?: 40 | 60 | 80 | 100;
+  routeControlMode?: 'shunt' | 'train';
   /** Optional authoring metadata; never controls railway movement. */
   trackLabel?: string;
   ah?: import('./automatic-block').AhConfiguration;
@@ -878,4 +879,13 @@ export function getPrivolavaciaSignalLinksFromLayout(layout: StationLayout) {
   });
 
   return links;
+}
+
+/** Explicit train endpoints retain the existing shunt-button artwork and wiring. */
+export function isTrainRouteButton(piece: PieceRecord | undefined) {
+  return (
+    !!piece &&
+    (piece.type === 'shuntButton' || piece.type === 'shuntButtonNoOcp') &&
+    piece.routeControlMode === 'train'
+  );
 }

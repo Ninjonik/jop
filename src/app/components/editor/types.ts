@@ -23,6 +23,7 @@ export interface PieceContextMenuState {
   canMirror: boolean;
   isTrackCrossing: boolean;
   isSwitch: boolean;
+  routeControlMode?: 'shunt' | 'train';
   textKeys: string[];
   canStartConnection: boolean;
   canConnectToPending: boolean;

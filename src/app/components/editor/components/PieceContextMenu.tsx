@@ -20,6 +20,7 @@ interface Props {
   onConnect: () => void;
   onDisconnect: () => void;
   onRemove: () => void;
+  onSetRouteControlMode: (mode: 'shunt' | 'train') => void;
 }
 
 const VIEWPORT_MARGIN = 8;
@@ -37,6 +38,7 @@ export default function PieceContextMenu({
   onConnect,
   onDisconnect,
   onRemove,
+  onSetRouteControlMode,
 }: Props) {
   const t = useTranslation();
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -121,6 +123,19 @@ export default function PieceContextMenu({
           {t('Upraviť {0}', textKey)}
         </button>
       ))}
+      {contextMenu.routeControlMode !== undefined ? (
+        <label className="grid gap-1 border-b border-[var(--aero-panel-border)] px-2 py-2 text-sm">
+          {t('Funkcia tlačidla')}
+          <select
+            className="aero-select"
+            value={contextMenu.routeControlMode}
+            onChange={(e) => onSetRouteControlMode(e.target.value as 'shunt' | 'train')}
+          >
+            <option value="shunt">{t('Posunové cesty')}</option>
+            <option value="train">{t('Vlakové cesty')}</option>
+          </select>
+        </label>
+      ) : null}
       {contextMenu.isTrackCrossing ? (
         <button
           type="button"

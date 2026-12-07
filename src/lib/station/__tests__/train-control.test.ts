@@ -1,0 +1,85 @@
+import { stateGroups, tiles } from '@/app/data/tiles';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { normalizeStationLayout, stationDocumentSchema } from '../domain';
+import { createInitialStationLayout, createPieceRecord, placePieceAt } from '../layout';
+import { getButtonVisualState } from '../route-button-state';
+import { routeGeometrySignature } from '../route-geometry';
+import { buildRouteFromSelection, getPremainEntrySignal } from '../routes';
+
+for (const reverse of [false, true])
+  for (const noOcp of [false, true]) {
+    test(`train endpoint and independent PN lookup: reverse ${reverse}, NOOCP ${noOcp}`, () => {
+      const layout = createInitialStationLayout(10, 3, tiles, stateGroups);
+      const place = (type: string, x: number) =>
+        placePieceAt(layout, type, reverse ? 9 - x : x, 1, tiles, stateGroups)!;
+      const approach = place(noOcp ? 'premainSignalNoOcp' : 'premainSignal', 1);
+      layout.pieces[approach].rotation = reverse ? 0 : 180;
+      const entry = place(noOcp ? 'entrySignalNoOcp' : 'entrySignal', 2);
+      layout.pieces[entry].rotation = reverse ? 180 : 0;
+      const track = place('track', 3);
+      const endpoint = place(noOcp ? 'shuntButtonNoOcp' : 'shuntButton', 4);
+      place('track', 5);
+      const station = stationDocumentSchema.parse({
+        _id: 'test',
+        stationId: 'Chym',
+        sessionId: 'qa',
+        revision: 0,
+        layout,
+        runtime: {
+          pendingActions: {},
+          lineblockPremainLinks: {},
+          premainSignalStates: {},
+          routeSelection: null,
+          activeTrainRoutes: {},
+          switchAlignments: {},
+        },
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      assert.equal(getPremainEntrySignal(station, approach, tiles), entry);
+      const before = routeGeometrySignature(layout);
+      layout.pieces[endpoint].routeControlMode = 'train';
+      assert.equal(
+        getButtonVisualState(layout.pieces[endpoint].type, 'normal', null, 'train'),
+        'departure',
+      );
+      assert.equal(getButtonVisualState(layout.pieces[endpoint].type, 'normal', null), 'shunt');
+      assert.notEqual(routeGeometrySignature(layout), before);
+      assert.equal(normalizeStationLayout(layout).pieces[endpoint].routeControlMode, 'train');
+      const route = buildRouteFromSelection(station, approach, endpoint, tiles);
+      assert.equal(route.targetPieceId, endpoint);
+      assert.equal(route.path.at(-1)?.pieceId, endpoint);
+      assert.ok(route.reservedOccupations.some((o) => o.pieceId === track));
+      assert.throws(
+        () => buildRouteFromSelection(station, endpoint, approach, tiles),
+        /derive route endpoints/,
+      );
+      assert.throws(
+        () => buildRouteFromSelection(station, endpoint, approach, tiles, 'shunt'),
+        /Train route buttons/,
+      );
+      const oldTrack = layout.pieces[track];
+      station.layout.pieces[track] = layout.pieces[track] = createPieceRecord(
+        'departureSignal',
+        tiles.departureSignal,
+        stateGroups,
+      );
+      layout.pieces[track].rotation = reverse ? 180 : 0;
+      assert.equal(
+        buildRouteFromSelection(station, endpoint, approach, tiles).routeClass,
+        'platform-to-premain',
+      );
+      station.layout.pieces[track] = layout.pieces[track] = oldTrack;
+      layout.pieces[track].state.groups.occupation = { state: 'occupied', variant: 'normal' };
+      assert.throws(
+        () => buildRouteFromSelection(station, approach, endpoint, tiles),
+        /No valid route/,
+      );
+      assert.equal(getPremainEntrySignal(station, approach, tiles), entry);
+      // Missing route destinations must not prevent PN lookup.
+      delete layout.pieces[endpoint];
+      delete station.layout.pieces[endpoint];
+      assert.equal(getPremainEntrySignal(station, approach, tiles), entry);
+    });
+  }
