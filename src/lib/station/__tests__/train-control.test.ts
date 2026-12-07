@@ -60,9 +60,42 @@ for (const reverse of [false, true])
         () => buildRouteFromSelection(station, endpoint, approach, tiles, 'shunt'),
         /Train route buttons/,
       );
-      station.layout.pieces[tail].state.groups.occupation = { state: 'occupied', variant: 'normal' };
-      assert.throws(() => buildRouteFromSelection(station, approach, endpoint, tiles), /No valid route/);
+      station.layout.pieces[tail].state.groups.occupation = {
+        state: 'occupied',
+        variant: 'normal',
+      };
+      assert.throws(
+        () => buildRouteFromSelection(station, approach, endpoint, tiles),
+        /No valid route/,
+      );
       station.layout.pieces[tail].state.groups.occupation = { state: 'default', variant: 'normal' };
+      const outbound = place(noOcp ? 'premainSignalNoOcp' : 'premainSignal', 6);
+      const block = 'outbound-block';
+      layout.pieces[block] = createPieceRecord('lineblock', tiles.lineblock, stateGroups);
+      station.layout.map = layout.map;
+      station.layout.pieces[outbound] = layout.pieces[outbound];
+      station.layout.pieces[block] = layout.pieces[block];
+      station.runtime.premainSignalStates[outbound] = {
+        linkedLineblockPieceId: block,
+        canBuildPath: true,
+      };
+      for (const state of ['default', 'receivingFree', 'receiving', 'sending']) {
+        station.layout.pieces[block].state.groups.lineblock.state = state;
+        assert.throws(
+          () => buildRouteFromSelection(station, approach, endpoint, tiles),
+          /lineblock does not currently allow/,
+        );
+      }
+      station.layout.pieces[block].state.groups.lineblock.state = 'sendingFree';
+      assert.ok(
+        buildRouteFromSelection(station, approach, endpoint, tiles).signalPieceIds.includes(
+          outbound,
+        ),
+      );
+      delete layout.pieces[outbound];
+      delete station.layout.pieces[outbound];
+      layout.map[1][reverse ? 3 : 6] = '';
+      station.layout.map[1][reverse ? 3 : 6] = '';
       const stopSignal = place(noOcp ? 'departureSignalNoOcp' : 'departureSignal', 6);
       const beyond = place('track', 7);
       // The departure signal stays outside the entrance route and at danger.
@@ -70,7 +103,9 @@ for (const reverse of [false, true])
       station.layout.pieces[beyond] = layout.pieces[beyond];
       const stopped = buildRouteFromSelection(station, approach, endpoint, tiles);
       assert.equal(stopped.path.at(-1)?.pieceId, tail);
-      assert.ok(!stopped.path.some((step) => step.pieceId === stopSignal || step.pieceId === beyond));
+      assert.ok(
+        !stopped.path.some((step) => step.pieceId === stopSignal || step.pieceId === beyond),
+      );
       assert.ok(!stopped.signalPieceIds.includes(stopSignal));
       const oldTrack = layout.pieces[track];
       station.layout.pieces[track] = layout.pieces[track] = createPieceRecord(

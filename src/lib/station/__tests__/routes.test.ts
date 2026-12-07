@@ -5,7 +5,7 @@ import { tiles } from '@/app/data/tiles';
 import type { StationDocument } from '../domain';
 import { serializeStationLayout } from '../domain';
 import { createInitialStationLayout, placePieceAt } from '../layout';
-import { buildRouteFromSelection } from '../routes';
+import { assertRouteReservationsAvailable, buildRouteFromSelection } from '../routes';
 
 test('entrance routes do not require lineblock consent', () => {
   const station = createTestStation();
@@ -534,4 +534,58 @@ test('cached shunt-tail geometry filters current occupations without retaining s
   assert.deepEqual(search(true), occupiedTail);
   station.layout.pieces[tail].state.groups.occupation = { state: 'default', variant: 'normal' };
   assert.deepEqual(search(true), free);
+});
+
+for (const reverse of [false, true]) {
+  for (const cache of [false, true]) {
+    test(`opposing entrance routes cannot share reserved track: reverse ${reverse}, cache ${cache}`, () => {
+      const station = createTestStation();
+      station.layout = createInitialStationLayout(10, 3, tiles, stateGroups);
+      const put = (type: string, x: number) => placePieceAt(station.layout, type, reverse ? 9 - x : x, 1, tiles, stateGroups)!;
+      const left = put('premainSignal', 0);
+      station.layout.pieces[left].rotation = reverse ? 0 : 180;
+      station.layout.pieces[put('entrySignal', 1)].rotation = reverse ? 180 : 0;
+      const target = put('shuntButton', 2);
+      station.layout.pieces[target].routeControlMode = 'train';
+      const shared = put('track', 3);
+      put('track', 4);
+      const oppositeTarget = put('shuntButton', 5);
+      station.layout.pieces[oppositeTarget].routeControlMode = 'train';
+      station.layout.pieces[put('entrySignal', 6)].rotation = reverse ? 0 : 180;
+      const right = put('premainSignal', 7);
+      station.layout.pieces[right].rotation = reverse ? 180 : 0;
+      const search = (from: string, to: string) => buildRouteFromSelection(station, from, to, tiles, 'normal', true, 'normal', cache);
+      const original = search(left, target);
+      // Cache the opposing candidate while the track is still free.
+      search(right, oppositeTarget);
+      station.runtime.activeTrainRoutes.first = {
+        ...original, id: 'first', createdAt: station.createdAt, passedSignalPieceIds: [],
+      };
+      assert.throws(() => search(right, oppositeTarget), /No valid route/);
+      assert.throws(() => search(left, target), /No valid route/);
+      // A conflict confined to the continuation must also be rejected.
+      station.runtime.activeTrainRoutes.first.reservedOccupations = original.reservedOccupations.filter((o) => o.pieceId === shared);
+      assert.throws(() => search(left, target), /No valid route/);
+      delete station.runtime.activeTrainRoutes.first;
+      station.layout.pieces[shared].state.groups.occupation = { state: 'reserved', variant: 'normal' };
+      assert.throws(() => search(left, target), /No valid route/);
+      station.layout.pieces[shared].state.groups.occupation = { state: 'default', variant: 'normal' };
+      assert.deepEqual(search(left, target), original);
+    });
+  }
+}
+
+
+test('reservation guard preserves independent crossover branches and rejects shared or diagonal traversal', () => {
+  const station = createTestStation();
+  station.layout = createInitialStationLayout(6, 4, tiles, stateGroups);
+  const crossing = placePieceAt(station.layout, 'crossoverSwitch', 1, 1, tiles, stateGroups)!;
+  const reserved = { pieceId: crossing, state: 't', variant: 'reserved' };
+  station.layout.pieces[crossing].state.groups.occupation = { state: 't', variant: 'reserved' };
+  assert.doesNotThrow(() => assertRouteReservationsAvailable(station, [{ ...reserved, state: 'b' }]));
+  for (const state of ['t', 'blTtr', 'tlTtrAblTbr']) {
+    assert.throws(() => assertRouteReservationsAvailable(station, [{ ...reserved, state }]), /No valid route/);
+  }
+  station.layout.pieces[crossing].state.groups.occupation = { state: 'tlTtrAblTbr', variant: 'topOccupiedBottomReserved' };
+  assert.throws(() => assertRouteReservationsAvailable(station, [{ ...reserved, state: 'b' }]), /No valid route/);
 });

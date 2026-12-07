@@ -1522,6 +1522,21 @@ function canDepartThroughLineblock(station: StationDocument, premainSignalPieceI
   return lineblockState === 'sendingFree';
 }
 
+/** A through entrance has an outbound boundary in addition to its source approach. */
+export function getOutboundRoutePremainPieceId(
+  station: StationDocument,
+  route: Pick<ActiveTrainRoute, 'routeClass' | 'sourcePieceId' | 'signalPieceIds'>,
+) {
+  if (route.routeClass === 'shunt') return null;
+  return (
+    route.signalPieceIds.find(
+      (pieceId) =>
+        isPremainSignalPieceType(station.layout.pieces[pieceId]?.type) &&
+        (route.routeClass !== 'premain-to-platform' || pieceId !== route.sourcePieceId),
+    ) ?? null
+  );
+}
+
 export type SignalRoutePlan = {
   nextSignalPieceId: string | null;
   clearsStation: boolean;
@@ -1865,20 +1880,25 @@ function mergeCrossoverOccupations(
   };
 }
 
-function containsOccupiedBranch(occupation: ActiveTrainRouteOccupation) {
-  return (
-    occupation.state === 'occupied' ||
-    occupation.variant === 'occupied' ||
-    occupation.variant.includes('Occupied')
-  );
-}
-
-function isTraversalBlockedByOccupation(
+function isTraversalBlocked(
   station: StationDocument,
   pieceId: string,
-  _requiredOccupationState?: string,
+  requiredOccupationState?: string,
 ) {
   const piece = station.layout.pieces[pieceId];
+  // Reservations are exclusive regardless of direction. Consult persisted routes
+  // as well as their visual projection, which need not have been applied yet.
+  const reservations = Object.values(station.runtime.activeTrainRoutes).flatMap((route) =>
+    route.reservedOccupations.filter((reservation) => reservation.pieceId === pieceId),
+  );
+  if (
+    reservations.some(
+      (reservation) =>
+        piece?.type !== 'crossoverSwitch' ||
+        crossoverTraversalStatesConflict(reservation.state, requiredOccupationState ?? 'reserved'),
+    )
+  )
+    return true;
   const selection = piece?.state.groups.occupation;
   if (!piece || !selection) {
     return false;
@@ -1889,9 +1909,7 @@ function isTraversalBlockedByOccupation(
     state: selection.state,
     variant: selection.variant,
   };
-  if (!containsOccupiedBranch(current)) {
-    return false;
-  }
+  if (selection.state === 'default') return false;
 
   if (piece.type !== 'crossoverSwitch') {
     return true;
@@ -1899,7 +1917,7 @@ function isTraversalBlockedByOccupation(
 
   const required: ActiveTrainRouteOccupation = {
     pieceId,
-    state: _requiredOccupationState ?? 'reserved',
+    state: requiredOccupationState ?? 'reserved',
     variant: 'reserved',
   };
   const currentBranches = getCrossoverBranches(current);
@@ -1909,9 +1927,22 @@ function isTraversalBlockedByOccupation(
   }
 
   return (
-    (requiredBranches.top !== undefined && currentBranches.top === 'occupied') ||
-    (requiredBranches.bottom !== undefined && currentBranches.bottom === 'occupied')
+    (requiredBranches.top !== undefined && currentBranches.top !== undefined) ||
+    (requiredBranches.bottom !== undefined && currentBranches.bottom !== undefined)
   );
+}
+
+/** Recheck under the session mutation lock immediately before persisting a route. */
+export function assertRouteReservationsAvailable(
+  station: StationDocument,
+  reservations: readonly ActiveTrainRouteOccupation[],
+) {
+  if (
+    reservations.some((reservation) =>
+      isTraversalBlocked(station, reservation.pieceId, reservation.state),
+    )
+  )
+    throw new Error('No valid route could be found for the selected endpoints.');
 }
 
 export function applyActiveRouteVisualState(station: StationDocument, tiles: TileCatalog) {
@@ -2439,6 +2470,14 @@ function* searchRoute(
             pushReservation(station, extraReservedMap, occupation.pieceId, occupation);
           });
           extraDebugSteps = [...extraDebugSteps, ...platform.debugSteps];
+          signalPieceIds = Array.from(
+            new Set([
+              ...signalPieceIds,
+              ...platform.debugSteps
+                .filter((step) => isPremainSignalPieceType(step.pieceType))
+                .map((step) => step.pieceId),
+            ]),
+          );
           // The selected arrival control establishes the route, but a normal
           // entrance continues to its physical endpoint. Include the continuation
           // in the ordered train path as well as the reservations.
@@ -2525,11 +2564,16 @@ function* searchRoute(
             )
           : null;
 
-      if (validateRuntimeAvailability && routeClass === 'platform-to-premain') {
-        const premainSignalPieceId = signalPieceIds.find((pieceId) =>
-          ['premainSignal', 'premainSignalNoOcp'].includes(station.layout.pieces[pieceId]?.type),
-        );
-        if (!premainSignalPieceId || !canDepartThroughLineblock(station, premainSignalPieceId)) {
+      if (validateRuntimeAvailability && routeType === 'normal') {
+        const premainSignalPieceId = getOutboundRoutePremainPieceId(station, {
+          routeClass,
+          sourcePieceId,
+          signalPieceIds,
+        });
+        if (
+          (routeClass === 'platform-to-premain' && !premainSignalPieceId) ||
+          (premainSignalPieceId && !canDepartThroughLineblock(station, premainSignalPieceId))
+        ) {
           throw new Error(
             'The linked lineblock does not currently allow an outbound route in this direction.',
           );
@@ -2540,7 +2584,7 @@ function* searchRoute(
         (step) =>
           step.occupationState &&
           !occupiedShuntTailPieceIds.has(step.pieceId) &&
-          isTraversalBlockedByOccupation(station, step.pieceId, step.occupationState),
+          isTraversalBlocked(station, step.pieceId, step.occupationState),
       );
       if (validateRuntimeAvailability && occupiedStep) {
         continue;
@@ -2553,6 +2597,13 @@ function* searchRoute(
       if (validateRuntimeAvailability && fixedSwitchStep) {
         continue;
       }
+      if (
+        validateRuntimeAvailability &&
+        reservedOccupations.some((reservation) =>
+          isTraversalBlocked(station, reservation.pieceId, reservation.state),
+        )
+      )
+        continue;
 
       return {
         prefix: prefixSteps,
@@ -2596,7 +2647,7 @@ function* searchRoute(
       .filter(
         (option) =>
           !validateRuntimeAvailability ||
-          ((!isTraversalBlockedByOccupation(station, current.pieceId, option.occupationState) ||
+          ((!isTraversalBlocked(station, current.pieceId, option.occupationState) ||
             isEntranceApproach) &&
             isSwitchTraversalAllowedByButtonLocks(station, current.pieceId, option.state)),
       );

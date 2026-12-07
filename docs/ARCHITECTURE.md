@@ -1416,3 +1416,13 @@ danger), or the connected station track end. The continuation participates in
 ordered movement, reservation and fresh occupation checks. It does not choose a
 branch through another switch; such a destination requires explicit route geometry.
 The selected button remains the route target for interaction and cancellation.
+
+Route availability checks both persisted active reservations and their projected
+visual state, independently of direction, with only compatible crossover branches
+allowed to coexist. The session mutation lock protects a final reservation check
+before a route is committed. A through entrance that continues beyond its selected
+train control to an outbound premain must pass that boundary's departure consent
+check and reserve its paired block endpoints; cancellation, AH locking and mock
+boundary crossing use the same outbound-premain resolver. Verify isolated persisted
+results and snapshots with
+`node --env-file=.env.local --import tsx scripts/verify-route-exclusivity.ts`.

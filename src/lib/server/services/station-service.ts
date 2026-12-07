@@ -80,10 +80,12 @@ import {
 import {
   applyActiveRouteVisualState,
   applyTrainOccupationVisualState,
+  assertRouteReservationsAvailable,
   buildRouteFromSelection,
   buildSignalRoutePlans,
   crossoverTraversalStatesConflict,
   firstDepartureSection,
+  getOutboundRoutePremainPieceId,
   getPremainEntryLinks,
 } from '@/lib/station/routes';
 import {
@@ -2567,22 +2569,12 @@ async function setOutboundRouteLineblockStates(
     remote: 'receiving' | 'receivingFree' | 'receivingAwaitingConfirmation';
   },
 ) {
-  if (routeClass !== 'platform-to-premain') {
-    return null;
-  }
-
-  const localPremainIdFromSource =
-    typeof sourcePieceId === 'string' &&
-    (station.layout.pieces[sourcePieceId]?.type === 'premainSignal' ||
-      station.layout.pieces[sourcePieceId]?.type === 'premainSignalNoOcp')
-      ? sourcePieceId
-      : null;
-  const localPremainIdFromSignals =
-    signalPieceIds?.find((pieceId) => {
-      const type = station.layout.pieces[pieceId]?.type;
-      return type === 'premainSignal' || type === 'premainSignalNoOcp';
-    }) ?? null;
-  const localPremainId = localPremainIdFromSource ?? localPremainIdFromSignals;
+  if (!routeClass || !sourcePieceId || !signalPieceIds) return null;
+  const localPremainId = getOutboundRoutePremainPieceId(station, {
+    routeClass,
+    sourcePieceId,
+    signalPieceIds,
+  });
   if (!localPremainId) {
     return null;
   }
@@ -2622,6 +2614,14 @@ async function setOutboundRouteLineblockStates(
     syncPremainAvailability(station);
     syncPremainAvailability(remoteStation);
     return remoteStation;
+  }
+  if (
+    nextStates.local === 'sending' &&
+    getLineblockVisualState(station, localPremainLink.lineblockPieceId) !== 'sendingFree'
+  ) {
+    throw new Error(
+      'The linked lineblock does not currently allow an outbound route in this direction.',
+    );
   }
   setLineblockVisualState(station, localPremainLink.lineblockPieceId, nextStates.local);
   setLineblockVisualState(remoteStation, linked.remote.pieceId, nextStates.remote);
@@ -3132,6 +3132,8 @@ async function completeRouteAction(
           passedSignalPieceIds: [],
           createdAt: nowIso(),
         };
+
+        assertRouteReservationsAvailable(station, route.reservedOccupations);
 
         // Validate every motor before committing any alignment. A later occupied
         // switch must not leave the earlier switches changed on a failed build.
@@ -5129,15 +5131,12 @@ export const stationService = {
       if (
         !completedRoute ||
         completedRoute.routeType !== 'normal' ||
-        completedRoute.routeClass !== 'platform-to-premain'
+        !getOutboundRoutePremainPieceId(currentStation, completedRoute)
       ) {
         throw new Error('No active route continues from the train current position.');
       }
 
-      const localPremainId = completedRoute.signalPieceIds.find((pieceId) => {
-        const type = currentStation.layout.pieces[pieceId]?.type;
-        return type === 'premainSignal' || type === 'premainSignalNoOcp';
-      });
+      const localPremainId = getOutboundRoutePremainPieceId(currentStation, completedRoute);
       const localPremainLink = localPremainId
         ? Object.values(currentStation.runtime.lineblockPremainLinks).find(
             (link) => link.premainSignalPieceId === localPremainId,
@@ -5931,11 +5930,8 @@ export const stationService = {
             [linked.link.a.pieceId, linked.link.b.pieceId].some(
               (id) =>
                 !!s.runtime.lineblockPremainLinks[id] &&
-                route.routeClass === 'platform-to-premain' &&
-                (s.runtime.lineblockPremainLinks[id].premainSignalPieceId === route.targetPieceId ||
-                  route.signalPieceIds.includes(
-                    s.runtime.lineblockPremainLinks[id].premainSignalPieceId,
-                  )),
+                getOutboundRoutePremainPieceId(s, route) ===
+                  s.runtime.lineblockPremainLinks[id].premainSignalPieceId,
             ),
           ),
         );
