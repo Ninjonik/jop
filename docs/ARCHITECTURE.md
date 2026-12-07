@@ -221,6 +221,19 @@ Each tile entry can define:
 - static style variables
 - text slots
 
+`singleMegaSwitch` and `singleMegaSwitchNoOcp` are the 3×4 extra-long single-switch
+artwork (six occupied board cells). They retain the single-extended switch's
+one `main` motor and branch states; only their footprint and route endpoints
+differ. The NOOCP version uses the same route geometry without occupation lamps.
+Roblox `Diagonal` (`t`) reports are normalized to `blTtr` for both long variants.
+
+Station edges without an inter-station lineblock pairing operate without TZZ:
+entrance/departure route setting does not require lineblock consent. An unpaired
+RPB/AH panel may remain in the drawing; `withoutTzz` is derived from session
+topology in the premain projection. Existing paired blocks retain all consent,
+occupation and detector requirements. This does not invent telephone reports
+or change the EDD's telephone-working records.
+
 Important rule:
 
 - `tiles.ts` is static tile metadata, not per-station mutable state.

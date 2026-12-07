@@ -9,9 +9,52 @@ import SwitchExtendedNOOCP6Square from '@/app/assets/switches/SwitchExtendedNOOC
 import SwitchSingle2Square from '@/app/assets/switches/SwitchSingle2Square';
 import SwitchSingleExtended6Square from '@/app/assets/switches/SwitchSingleExtended6Square';
 import SwitchSingleExtendedNOOCP6Square from '@/app/assets/switches/SwitchSingleExtendedNOOCP6Square';
+import SwitchSingleMega12Square from '@/app/assets/switches/SwitchSingleMega12Square';
+import SwitchSingleMegaNOOCP12Square from '@/app/assets/switches/SwitchSingleMegaNOOCP12Square';
 import SwitchSingleNOOCP2Square from '@/app/assets/switches/SwitchSingleNOOCP2Square';
 
 export const switchTiles: TileCatalog = {
+  singleMegaSwitchNoOcp: {
+    component: SwitchSingleMegaNOOCP12Square,
+    space: { x: 3, y: 4 },
+    usedSpace: [
+      [0, 0],
+      [0, 1],
+      [1, 1],
+      [1, 2],
+      [2, 2],
+      [2, 3],
+    ],
+    traversable: false,
+    staticStyles: { ...boardColorsDark, ...boardColorsWithStripe },
+    texts: { bottomswitchtext: { fill: '#000000', size: '10px', text: '1' } },
+  },
+  singleMegaSwitch: {
+    component: SwitchSingleMega12Square,
+    space: { x: 3, y: 4 },
+    usedSpace: [
+      [0, 0],
+      [0, 1],
+      [1, 1],
+      [1, 2],
+      [2, 2],
+      [2, 3],
+    ],
+    // Same switch as singleExtendedSwitch, with its bottom connection one cell farther right/down.
+    traversable: {
+      blTbr: { '1,3': '3,3', '3,3': '1,3' },
+      blTtr: { '3,3': '-1,0', '-1,0': '3,3' },
+    },
+    groups: {
+      occupation: {
+        states: ['default', 'setting', 'blTbr', 'blTtr'],
+        defaultState: 'default',
+        variants: { blTbr: ['occupied', 'reserved'], blTtr: ['occupied', 'reserved'] },
+      },
+    },
+    staticStyles: { ...boardColorsDark, ...boardColorsWithStripe },
+    texts: { bottomswitchtext: { fill: '#000000', size: '10px', text: '1' } },
+  },
   crossoverSwitchNoOcp: {
     component: SwitchCrossoverNOOCP2Square,
     space: { x: 1, y: 2 },
@@ -167,7 +210,12 @@ export const switchTiles: TileCatalog = {
   singleExtendedSwitchNoOcp: {
     component: SwitchSingleExtendedNOOCP6Square,
     space: { x: 2, y: 3 },
-    usedSpace: [[0, 0], [0, 1], [1, 1], [1, 2]],
+    usedSpace: [
+      [0, 0],
+      [0, 1],
+      [1, 1],
+      [1, 2],
+    ],
     traversable: false,
     staticStyles: { ...boardColorsDark, ...boardColorsWithStripe },
     texts: {
@@ -182,7 +230,12 @@ export const switchTiles: TileCatalog = {
   singleExtendedSwitch: {
     component: SwitchSingleExtended6Square,
     space: { x: 2, y: 3 },
-    usedSpace: [[0, 0], [0, 1], [1, 1], [1, 2]],
+    usedSpace: [
+      [0, 0],
+      [0, 1],
+      [1, 1],
+      [1, 2],
+    ],
     // The source SVG is the mirrored extended-switch orientation.
     traversable: {
       blTbr: {

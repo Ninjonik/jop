@@ -73,6 +73,7 @@ const TRAVERSAL_FALLBACK_TYPES: Record<string, string> = {
   entrySignalNoOcp: 'entrySignal',
   extendedSwitchNoOcp: 'extendedSwitch',
   singleExtendedSwitchNoOcp: 'singleExtendedSwitch',
+  singleMegaSwitchNoOcp: 'singleMegaSwitch',
   premainSignalNoOcp: 'premainSignal',
   shuntButtonNoOcp: 'shuntButton',
   shuntSignalNoOcp: 'shuntSignal',
@@ -1492,6 +1493,7 @@ function canDepartThroughLineblock(station: StationDocument, premainSignalPieceI
   }
 
   const lineblockPiece = station.layout.pieces[premainState.linkedLineblockPieceId];
+  if (!lineblockPiece || premainState.withoutTzz === true) return true;
   const lineblockState = lineblockPiece?.state.groups.lineblock?.state ?? 'default';
 
   return lineblockState === 'sendingFree';
@@ -2512,8 +2514,8 @@ function* searchRoute(
           : null;
 
       if (validateRuntimeAvailability && routeClass === 'platform-to-premain') {
-        const premainSignalPieceId = signalPieceIds.find(
-          (pieceId) => station.layout.pieces[pieceId]?.type === 'premainSignal',
+        const premainSignalPieceId = signalPieceIds.find((pieceId) =>
+          ['premainSignal', 'premainSignalNoOcp'].includes(station.layout.pieces[pieceId]?.type),
         );
         if (!premainSignalPieceId || !canDepartThroughLineblock(station, premainSignalPieceId)) {
           throw new Error(

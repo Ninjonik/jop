@@ -16,6 +16,8 @@ const SWITCH_TILE_KEYS = new Set([
   'extendedSwitch',
   'singleExtendedSwitchNoOcp',
   'singleExtendedSwitch',
+  'singleMegaSwitchNoOcp',
+  'singleMegaSwitch',
   'singleSwitchNoOcp',
   'singleSwitch',
 ]);
@@ -525,7 +527,9 @@ function getSwitchEndpointSlot(
     tileKey === 'singleSwitch' ||
     tileKey === 'singleSwitchNoOcp' ||
     tileKey === 'singleExtendedSwitch' ||
-    tileKey === 'singleExtendedSwitchNoOcp'
+    tileKey === 'singleExtendedSwitchNoOcp' ||
+    tileKey === 'singleMegaSwitch' ||
+    tileKey === 'singleMegaSwitchNoOcp'
   ) {
     return 'main';
   }
@@ -538,7 +542,9 @@ function getSwitchEndpointSlot(
     tileKey === 'extendedSwitch' ||
     tileKey === 'extendedSwitchNoOcp' ||
     tileKey === 'singleExtendedSwitch' ||
-    tileKey === 'singleExtendedSwitchNoOcp'
+    tileKey === 'singleExtendedSwitchNoOcp' ||
+    tileKey === 'singleMegaSwitch' ||
+    tileKey === 'singleMegaSwitchNoOcp'
   ) {
     return localX === 0 ? 'lower' : 'upper';
   }
@@ -659,7 +665,9 @@ export function getAllConnectionEndpointKeysForPiece(layout: StationLayout, piec
     piece.type === 'singleSwitch' ||
     piece.type === 'singleSwitchNoOcp' ||
     piece.type === 'singleExtendedSwitch' ||
-    piece.type === 'singleExtendedSwitchNoOcp'
+    piece.type === 'singleExtendedSwitchNoOcp' ||
+    piece.type === 'singleMegaSwitch' ||
+    piece.type === 'singleMegaSwitchNoOcp'
   ) {
     return [`${pieceId}:main`];
   }

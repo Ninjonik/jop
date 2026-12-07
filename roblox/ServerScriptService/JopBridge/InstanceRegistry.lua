@@ -113,7 +113,7 @@ local function normalizeOccupationTraversalForPiece(link, report, state)
 	-- single extended switch's diagonal route is `blTtr`. Both models expose
 	-- Straight/Diagonal sensors, so resolve the ambiguous sensor name using the
 	-- linked JOP tile type from the latest snapshot.
-	if state.pieceType == "singleExtendedSwitch" and report.traversalState == "t" then
+	if (state.pieceType == "singleExtendedSwitch" or state.pieceType == "singleMegaSwitch") and report.traversalState == "t" then
 		local normalized = {}
 		for key, value in pairs(report) do
 			normalized[key] = value
