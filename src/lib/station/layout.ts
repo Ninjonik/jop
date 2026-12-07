@@ -392,6 +392,59 @@ export function expandStationLayout(
   return { width, height, map, pieces, connections: { ...layout.connections } };
 }
 
+/** Remove an edge and whole intersecting pieces; never leave partial tile footprints. */
+export function shrinkStationLayout(
+  layout: StationLayout,
+  edge: LayoutExpansionDirection,
+  tiles: TileCatalog,
+  stateGroups: StateGroupRegistry,
+): StationLayout {
+  const horizontal = edge === 'left' || edge === 'right';
+  if ((horizontal ? layout.width : layout.height) <= 1) return layout;
+
+  const removedPieceIds = new Set<string>();
+  layout.map.forEach((row, y) =>
+    row.forEach((ref, x) => {
+      if (
+        (edge === 'left' && x === 0) ||
+        (edge === 'right' && x === layout.width - 1) ||
+        (edge === 'top' && y === 0) ||
+        (edge === 'bottom' && y === layout.height - 1)
+      ) {
+        removedPieceIds.add(parseCellRef(ref).pieceId);
+      }
+    }),
+  );
+  const pieces = Object.fromEntries(
+    Object.entries(layout.pieces).filter(([id]) => !removedPieceIds.has(id)),
+  );
+  const rows =
+    edge === 'top' ? layout.map.slice(1) : edge === 'bottom' ? layout.map.slice(0, -1) : layout.map;
+  const map = rows.map((row) => {
+    const cells = edge === 'left' ? row.slice(1) : edge === 'right' ? row.slice(0, -1) : row;
+    return cells.map((ref) => {
+      if (!removedPieceIds.has(parseCellRef(ref).pieceId)) return ref;
+      const id = createId();
+      pieces[id] = createPieceRecord(FILLER_TILE_KEY, tiles[FILLER_TILE_KEY], stateGroups);
+      return `${id}.0` as GridCellRef;
+    });
+  });
+  const connections = Object.fromEntries(
+    Object.entries(layout.connections).filter(
+      ([from, to]) =>
+        !removedPieceIds.has(getConnectionPieceId(from)) &&
+        !removedPieceIds.has(getConnectionPieceId(to)),
+    ),
+  );
+  return {
+    width: layout.width - (horizontal ? 1 : 0),
+    height: layout.height - (horizontal ? 0 : 1),
+    map,
+    pieces,
+    connections,
+  };
+}
+
 export function getRenderablePieces(layout: StationLayout) {
   const refs = new Map<string, { cells: [number, number][] }>();
 

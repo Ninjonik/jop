@@ -1,4 +1,10 @@
 {
+  "Zmenšiť:": ["Zmenšiť:", "Shrink:"],
+  "Odstrániť horný riadok": ["Odstrániť horný riadok", "Remove top row"],
+  "Odstrániť dolný riadok": ["Odstrániť dolný riadok", "Remove bottom row"],
+  "Odstrániť ľavý stĺpec": ["Odstrániť ľavý stĺpec", "Remove left column"],
+  "Odstrániť pravý stĺpec": ["Odstrániť pravý stĺpec", "Remove right column"],
+  "{0}? Prvky zasahujúce do odstránenej časti sa odstránia celé vrátane ich prepojení. Pokračovať?": ["{0}? Prvky zasahujúce do odstránenej časti sa odstránia celé vrátane ich prepojení. Pokračovať?", "{0}? Pieces touching the removed area will be deleted entirely, including their connections. Continue?"],
   "Hlasitosť traťových bzučiakov": ["Hlasitosť traťových bzučiakov", "Lineblock buzzer volume"],
   "Vyskúšať traťový bzučiak": ["Vyskúšať traťový bzučiak", "Test lineblock buzzer"],
   "Zvuk traťového bzučiaka je zablokovaný.": ["Zvuk traťového bzučiaka je zablokovaný.", "Lineblock buzzer audio is blocked."],

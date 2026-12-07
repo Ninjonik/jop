@@ -20,6 +20,9 @@ interface Props {
   onHighlightJopPieceLinks: () => void;
   onShowTraversablePathsChange: (value: boolean) => void;
   onSet: () => void;
+  layoutWidth: number;
+  layoutHeight: number;
+  onShrink: (edge: LayoutExpansionDirection) => void;
   onExpand: (direction: LayoutExpansionDirection) => void;
   onImport: () => void;
   onExport: () => void;
@@ -43,6 +46,9 @@ export default function EditorControls({
   onShowTraversablePathsChange,
   onSet,
   onExpand,
+  onShrink,
+  layoutWidth,
+  layoutHeight,
   onImport,
   onExport,
   onSave,
@@ -132,6 +138,27 @@ export default function EditorControls({
                       : 'right'
               }
             />
+          </button>
+        ))}
+        <span className="ml-2">{t('Zmenšiť:')}</span>
+        {(
+          [
+            ['top', 'down', 'Odstrániť horný riadok'],
+            ['left', 'right', 'Odstrániť ľavý stĺpec'],
+            ['right', 'back', 'Odstrániť pravý stĺpec'],
+            ['bottom', 'up', 'Odstrániť dolný riadok'],
+          ] as const
+        ).map(([edge, icon, label]) => (
+          <button
+            key={edge}
+            type="button"
+            className="aero-btn"
+            onClick={() => onShrink(edge)}
+            disabled={(edge === 'left' || edge === 'right' ? layoutWidth : layoutHeight) <= 1}
+            aria-label={t(label)}
+            title={t(label)}
+          >
+            <AeroIcon name={icon} />
           </button>
         ))}
       </div>

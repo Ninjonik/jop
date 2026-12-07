@@ -54,6 +54,7 @@ import {
   isTrackCrossingPieceType,
   isTrackPieceType,
   parseCellRef,
+  shrinkStationLayout,
   toCellKey,
   type LayoutExpansionDirection,
 } from './utils';
@@ -319,6 +320,33 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
     setEditorState((current) => expandStationLayout(current, direction, 1, tiles, stateGroups));
     setDraftWidth(editorState.width + (direction === 'left' || direction === 'right' ? 1 : 0));
     setDraftHeight(editorState.height + (direction === 'top' || direction === 'bottom' ? 1 : 0));
+    setSelectedCells([]);
+    clearPlacementUi();
+    clearContextMenu();
+    setPendingConnectionEndpointKey(null);
+  };
+
+  const handleShrinkBoard = (edge: LayoutExpansionDirection) => {
+    const horizontal = edge === 'left' || edge === 'right';
+    if ((horizontal ? editorState.width : editorState.height) <= 1) return;
+    const edgeLabel = {
+      left: 'Odstrániť ľavý stĺpec',
+      right: 'Odstrániť pravý stĺpec',
+      top: 'Odstrániť horný riadok',
+      bottom: 'Odstrániť dolný riadok',
+    }[edge];
+    if (
+      !window.confirm(
+        t(
+          '{0}? Prvky zasahujúce do odstránenej časti sa odstránia celé vrátane ich prepojení. Pokračovať?',
+          t(edgeLabel),
+        ),
+      )
+    )
+      return;
+    setEditorState((current) => shrinkStationLayout(current, edge, tiles, stateGroups));
+    setDraftWidth(editorState.width - (horizontal ? 1 : 0));
+    setDraftHeight(editorState.height - (horizontal ? 0 : 1));
     setSelectedCells([]);
     clearPlacementUi();
     clearContextMenu();
@@ -993,6 +1021,9 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
           onShowTraversablePathsChange={setShowTraversablePaths}
           onSet={handleResetBoard}
           onExpand={handleExpandBoard}
+          onShrink={handleShrinkBoard}
+          layoutWidth={editorState.width}
+          layoutHeight={editorState.height}
           onImport={() => fileInputRef.current?.click()}
           onExport={handleExport}
           onSave={sessionId && stationId && !isStationLoading ? handleSaveStation : undefined}
