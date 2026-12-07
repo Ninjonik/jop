@@ -1098,6 +1098,16 @@ function normalizePieceRecord(pieceId: string, piece: PieceRecord): PieceRecord 
           }),
         }
       : {}),
+    ...(piece.lineblockDetection !== undefined
+      ? {
+          lineblockDetection: z
+            .object({
+              linePieceIds: z.array(z.string().min(1)).max(4096),
+              arrivalPieceIds: z.array(z.string().min(1)).max(4096),
+            })
+            .parse(piece.lineblockDetection),
+        }
+      : {}),
     ...(piece.trackLabel !== undefined
       ? { trackLabel: z.string().trim().max(5).parse(piece.trackLabel) }
       : {}),

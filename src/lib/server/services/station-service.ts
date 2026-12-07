@@ -13,6 +13,10 @@ import {
   type AhSection,
 } from '@/lib/station/automatic-block';
 import { getLayoutWiring } from '@/lib/station/layout-wiring';
+import {
+  detectedLineClearance,
+  lineblockDetectionSections,
+} from '@/lib/station/lineblock-detection';
 import { truncateReservedRoute } from '@/lib/station/partial-route-cancellation';
 import type { PhysicalVehicleContact } from '@/lib/station/physical-trains';
 import { registeredLineblockProgress } from '@/lib/station/registered-lineblock';
@@ -1526,6 +1530,30 @@ function isLineblockAdjacentSectionOccupied(
   session: SessionDocument,
   lineblockPieceId: string,
 ) {
+  if (!isAhLineblockPieceType(station.layout.pieces[lineblockPieceId]?.type)) {
+    const sections = lineblockDetectionSections(station, lineblockPieceId);
+    if (!sections.lineAssignmentValid) return null;
+    const reports = Object.values(session.runtime.physicalOccupations).filter(
+      (report) =>
+        report.stationId === station.stationId && sections.linePieceIds.includes(report.pieceId),
+    );
+    const occupied =
+      reports.some((report) => report.occupied) ||
+      Object.values(session.runtime.trains).some((train) =>
+        train.occupiedSensors.some(
+          (sensor) =>
+            sensor.stationId === station.stationId &&
+            sections.linePieceIds.includes(sensor.pieceId),
+        ),
+      );
+    if (occupied) return true;
+    if (
+      session.interpreter.kind === 'roblox' &&
+      sections.linePieceIds.some((id) => !reports.some((report) => report.pieceId === id))
+    )
+      return null;
+    return false;
+  }
   const premainLink = station.runtime.lineblockPremainLinks[lineblockPieceId];
   if (!premainLink) return null;
   const entrySignalPieceId = getPremainEntryLinks(station, tiles).get(
@@ -3843,6 +3871,9 @@ async function updateRegisteredLineblockArrivals(
     if (!linked) continue;
     const vehicles = await gsmRRepository.listLineblockTransits(session._id, linked.link.id);
     let nextArrival: string | null = null;
+    const remote = vehicles.length
+      ? await stationRepository.findBySessionAndStationId(session._id, linked.remote.stationId)
+      : null;
     for (const vehicle of vehicles) {
       const transit = vehicle.lineblockTransit!;
       if (
@@ -3850,12 +3881,30 @@ async function updateRegisteredLineblockArrivals(
         transit.receivingPieceId !== premain.lineblockPieceId
       )
         continue;
-      const updated = registeredLineblockProgress(transit, vehicle.sensorId, session, station);
+      let updated = registeredLineblockProgress(transit, vehicle.sensorId, session, station);
+      const lineClear =
+        !!remote &&
+        detectedLineClearance(station, session, premain.lineblockPieceId, transit.enteredAt) &&
+        detectedLineClearance(remote, session, linked.remote.pieceId, transit.enteredAt);
+      if (updated.arrived && lineClear && !updated.clearedAt)
+        updated = { ...updated, clearedAt: nowIso() };
       if (updated !== transit) await gsmRRepository.setLineblockTransit(vehicle, updated);
-      if (updated.arrived) nextArrival ??= updated.id;
+      if (updated.arrived && updated.clearedAt && lineClear) nextArrival ??= updated.id;
     }
-    if (!nextArrival) continue;
     const runtime = session.runtime.lineblocks[linked.link.id];
+    if (!nextArrival) {
+      if (runtime?.arrivalAcknowledgementEligible) {
+        runtime.arrivalAcknowledgementEligible = false;
+        // Revoked eligibility is not a dispatcher acknowledgement. Arrival
+        // evidence remains on the individual registered crossing.
+        runtime.entryPassed = false;
+        runtime.updatedAt = nowIso();
+        setLineblockVisualState(station, premain.lineblockPieceId, 'receiving');
+        syncPremainAvailability(station);
+        changed = true;
+      }
+      continue;
+    }
     if (runtime?.arrivalAcknowledgementEligible) continue;
     setLineblockVisualState(station, premain.lineblockPieceId, 'receivingAwaitingConfirmation');
     session.runtime.lineblocks[linked.link.id] = {
@@ -3877,7 +3926,7 @@ async function updateRegisteredLineblockArrivals(
   return changed;
 }
 
-/** Acknowledgement can precede rear clearance; physical occupation still holds the block. */
+/** Legacy acknowledgements can precede clearance; retain their physical hold. */
 async function releaseAcknowledgedRegisteredLineblocks(
   session: SessionDocument,
   station: StationDocument,
@@ -4534,8 +4583,12 @@ export const stationService = {
         (legacyOccupationKey
           ? session.runtime.physicalOccupations[legacyOccupationKey]
           : undefined);
-      if (current && Date.parse(current.observedAt) > Date.parse(input.observedAt)) {
-        return { applied: false, station };
+      if (current) {
+        const reportOrder = Date.parse(input.observedAt) - Date.parse(current.observedAt);
+        // Equal-time contradictions are not clearance evidence: occupation wins
+        // in either delivery order, while a later report can establish clearance.
+        if (reportOrder < 0 || (reportOrder === 0 && (current.occupied || !input.occupied)))
+          return { applied: false, station };
       }
 
       if (legacyOccupationKey) {
@@ -4560,7 +4613,7 @@ export const stationService = {
           if (!linked) continue;
           const departureRoute = Object.values(station.runtime.activeTrainRoutes).find(
             (route) =>
-              route.targetPieceId === link.premainSignalPieceId &&
+              getOutboundRoutePremainPieceId(station, route) === link.premainSignalPieceId &&
               firstDepartureSection(station, route) === input.pieceId,
           );
           const departureSection = session.runtime.lineblocks[linked.link.id]?.departureSection;
@@ -4601,7 +4654,12 @@ export const stationService = {
             });
             runtime.departureSection = { stationId, pieceId: input.pieceId };
             for (const vehicle of vehicles) {
-              if (!vehicle.binding || vehicle.lineblockTransit) continue;
+              if (
+                !vehicle.binding ||
+                vehicle.lineblockTransit?.linkId === linked.link.id ||
+                vehicle.lineblockTransits?.some((transit) => transit.linkId === linked.link.id)
+              )
+                continue;
               const saved = await gsmRRepository.setLineblockTransit(vehicle, {
                 id: randomUUID(),
                 linkId: linked.link.id,
@@ -4653,6 +4711,27 @@ export const stationService = {
       applyRuntimeState(station);
       releaseAhSections(station, session);
       const arrivalChanged = await updateRegisteredLineblockArrivals(session, station);
+      for (const link of Object.values(session.topology.lineblockLinks)) {
+        const remoteEndpoint =
+          link.a.stationId === station.stationId
+            ? link.b
+            : link.b.stationId === station.stationId
+              ? link.a
+              : null;
+        if (!remoteEndpoint) continue;
+        const remote = await stationRepository.findBySessionAndStationId(
+          sessionId,
+          remoteEndpoint.stationId,
+        );
+        if (!remote || isAhLineblockPieceType(remote.layout.pieces[remoteEndpoint.pieceId]?.type))
+          continue;
+        ensureStationRuntimeState(remote);
+        if (await updateRegisteredLineblockArrivals(session, remote)) {
+          applyRuntimeStateWithTrainOccupations(remote, session);
+          bumpRevision(remote);
+          await saveStation(remote, { skipRuntimeNotify: true });
+        }
+      }
       const clearanceChanged = await releaseAcknowledgedRegisteredLineblocks(session, station);
       if (current?.occupied === input.occupied) {
         // Identity can change while a circuit stays occupied. Resolve arrivals,
@@ -5844,6 +5923,7 @@ export const stationService = {
           .filter(
             (vehicle) =>
               vehicle.lineblockTransit?.arrived &&
+              vehicle.lineblockTransit.clearedAt &&
               vehicle.lineblockTransit.toStation === localStation.stationId &&
               vehicle.lineblockTransit.receivingPieceId === command.payload.pieceId,
           )
@@ -5853,9 +5933,21 @@ export const stationService = {
         const vehicle = arrived[0];
         if (!vehicle || !session.runtime.lineblocks[linked.link.id]?.arrivalAcknowledgementEligible)
           throw new Error(
-            'OdhlĂˇĹˇka je dostupnĂˇ po zistenĂ­ prĂ­chodu registrovanĂ©ho vlaku na staniÄŤnĂş koÄľaj.',
+            'Odhláška je dostupná po zistení príchodu a uvoľnení celej prichádzajúcej trate. Chýbajúcu detekciu overte v obnove.',
           );
         const pending = vehicle.lineblockTransit!;
+        if (
+          !detectedLineClearance(
+            localStation,
+            session,
+            command.payload.pieceId,
+            pending.enteredAt,
+          ) ||
+          !detectedLineClearance(remoteStation, session, linked.remote.pieceId, pending.enteredAt)
+        )
+          throw new Error(
+            'Prichádzajúca trať nie je preukázateľne voľná. Overte obsadenie a detekciu.',
+          );
         const clock = await sessionClockSnapshot(session._id);
         session.runtime.blockClearances = [
           ...(session.runtime.blockClearances || []),

@@ -1,5 +1,6 @@
 import type { RegisteredLineblockTransit } from '@/lib/roblox/gsm-r';
 import type { SessionDocument, StationDocument } from './domain';
+import { lineblockDetectionSections } from './lineblock-detection';
 import {
   frontmostContact,
   physicalVehicleContacts,
@@ -32,9 +33,8 @@ export function registeredLineblockProgress(
     )
   )
     return transit; // A tied detector report cannot prove which section the front reached.
-  const piece = station.layout.pieces[front.pieceId];
-  // Named station tracks are the same authored labels used by contact locations.
-  // Entrance signals and throat sensors must never qualify merely by being in A.
-  if (!piece?.type.startsWith('track') || !piece.trackLabel?.trim()) return transit;
+  const sections = lineblockDetectionSections(station, transit.receivingPieceId);
+  if (!sections.arrivalPieceIds.includes(front.pieceId)) return transit;
+  if (sections.explicit && sections.issues.length) return transit;
   return { ...transit, arrived: true };
 }

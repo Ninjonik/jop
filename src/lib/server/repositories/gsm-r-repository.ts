@@ -14,6 +14,7 @@ async function collection() {
   indexesReady ??= Promise.all([
     vehicles.createIndex({ sessionId: 1, sensorId: 1 }, { unique: true }),
     vehicles.createIndex({ sessionId: 1, 'lineblockTransit.linkId': 1 }),
+    vehicles.createIndex({ sessionId: 1, 'lineblockTransits.linkId': 1 }),
     vehicles.createIndex(
       { sessionId: 1, 'binding.trainNumber': 1, 'binding.functionCode': 1 },
       { unique: true, partialFilterExpression: { 'binding.trainNumber': { $type: 'string' } } },
@@ -39,40 +40,128 @@ export const gsmRRepository = {
     return (await collection()).find({ sessionId, sensorId: { $in: sensorIds } }).toArray();
   },
   async listLineblockTransits(sessionId: string, linkId: string) {
-    return (await collection())
-      .find<Pick<GsmRVehicle, '_id' | 'sensorId' | 'lineblockTransit'>>(
-        { sessionId, 'lineblockTransit.linkId': linkId },
-        { projection: { _id: 1, sensorId: 1, lineblockTransit: 1 } },
+    const vehicles = await (
+      await collection()
+    )
+      .find(
+        {
+          sessionId,
+          $or: [{ 'lineblockTransit.linkId': linkId }, { 'lineblockTransits.linkId': linkId }],
+        },
+        { projection: { _id: 1, sensorId: 1, lineblockTransit: 1, lineblockTransits: 1 } },
       )
       .toArray();
+    return vehicles.flatMap((vehicle) => {
+      const transits = [
+        ...(vehicle.lineblockTransits ?? []),
+        ...(vehicle.lineblockTransit ? [vehicle.lineblockTransit] : []),
+      ];
+      return transits
+        .filter((transit) => transit.linkId === linkId)
+        .map((transit) => ({
+          _id: vehicle._id,
+          sensorId: vehicle.sensorId,
+          lineblockTransit: transit,
+        }));
+    });
   },
   async setLineblockTransit(
     vehicle: Pick<GsmRVehicle, '_id'>,
     transit: RegisteredLineblockTransit,
   ) {
+    // One journey per vehicle/block; independent blocks survive through movements.
+    // Upgrade the legacy singleton atomically, without losing an unacknowledged arrival.
     return (await collection()).findOneAndUpdate(
       {
         _id: vehicle._id,
-        $or: [{ lineblockTransit: null }, { 'lineblockTransit.id': transit.id }],
+        $and: [
+          {
+            $or: [
+              { 'lineblockTransit.linkId': { $ne: transit.linkId } },
+              { 'lineblockTransit.id': transit.id },
+            ],
+          },
+          {
+            lineblockTransits: {
+              $not: {
+                $elemMatch: {
+                  linkId: transit.linkId,
+                  id: { $ne: transit.id },
+                },
+              },
+            },
+          },
+        ],
       },
-      { $set: { lineblockTransit: transit } },
+      [
+        {
+          $set: {
+            lineblockTransits: {
+              $concatArrays: [
+                {
+                  $filter: {
+                    input: {
+                      $concatArrays: [
+                        { $ifNull: ['$lineblockTransits', []] },
+                        {
+                          $cond: [
+                            { $ifNull: ['$lineblockTransit', false] },
+                            ['$lineblockTransit'],
+                            [],
+                          ],
+                        },
+                      ],
+                    },
+                    as: 'transit',
+                    cond: { $ne: ['$$transit.id', { $literal: transit.id }] },
+                  },
+                },
+                { $literal: [transit] },
+              ],
+            },
+          },
+        },
+        { $unset: 'lineblockTransit' },
+      ],
       { returnDocument: 'after' },
     );
   },
   async clearLineblockTransit(vehicle: Pick<GsmRVehicle, '_id' | 'lineblockTransit'>) {
+    const id = vehicle.lineblockTransit?.id;
+    if (!id) return;
     await (
       await collection()
     ).updateOne(
-      { _id: vehicle._id, 'lineblockTransit.id': vehicle.lineblockTransit?.id },
-      { $unset: { lineblockTransit: '' } },
+      { _id: vehicle._id },
+      {
+        $pull: { lineblockTransits: { id } },
+      },
+    );
+    await (
+      await collection()
+    ).updateOne(
+      { _id: vehicle._id, 'lineblockTransit.id': id },
+      {
+        $unset: { lineblockTransit: '' },
+      },
     );
   },
   async resetLineblockTransits(sessionId: string, linkId: string) {
     await (
       await collection()
     ).updateMany(
+      { sessionId, 'lineblockTransits.linkId': linkId },
+      {
+        $pull: { lineblockTransits: { linkId } },
+      },
+    );
+    await (
+      await collection()
+    ).updateMany(
       { sessionId, 'lineblockTransit.linkId': linkId },
-      { $unset: { lineblockTransit: '' } },
+      {
+        $unset: { lineblockTransit: '' },
+      },
     );
   },
 

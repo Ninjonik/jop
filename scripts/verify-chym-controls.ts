@@ -14,7 +14,11 @@ import {
   getPrivolavaciaSignalLinksFromLayout,
   isTrainRouteButton,
 } from '../src/lib/station/layout';
-import { buildRouteFromSelection, getPremainEntrySignal } from '../src/lib/station/routes';
+import {
+  buildRouteFromSelection,
+  getOutboundRoutePremainPieceId,
+  getPremainEntrySignal,
+} from '../src/lib/station/routes';
 
 // Run with a read-only exported audit snapshot; never operates its original session.
 async function main() {
@@ -26,6 +30,10 @@ async function main() {
     sessionId: `chym-qa-${randomUUID()}`,
   });
   station.runtime = {
+    approachBellTokens: {},
+    physicalTrainLabels: {},
+    privolavaciaSelection: null,
+    activePrivolavaciaSignals: {},
     pendingActions: {},
     activeTrainRoutes: {},
     switchAlignments: {},
@@ -36,8 +44,6 @@ async function main() {
   for (const piece of Object.values(station.layout.pieces)) {
     if (piece.state.groups.occupation)
       piece.state.groups.occupation = { state: 'default', variant: 'normal' };
-    if (piece.type === 'shuntButton' || piece.type === 'shuntButtonNoOcp')
-      piece.routeControlMode = 'train';
   }
   const approaches = Object.keys(station.layout.pieces).filter((id) =>
     station.layout.pieces[id].type.startsWith('premainSignal'),
@@ -46,6 +52,7 @@ async function main() {
     isTrainRouteButton(station.layout.pieces[id]),
   );
   let routes = 0;
+  const validRoutes: ReturnType<typeof buildRouteFromSelection>[] = [];
   for (const from of approaches) {
     assert.ok(getPremainEntrySignal(station, from, tiles), `Missing entry for ${from}`);
     for (const to of targets) {
@@ -53,9 +60,15 @@ async function main() {
         const r = buildRouteFromSelection(station, from, to, tiles);
         assert.equal(r.targetPieceId, to);
         assert.ok(r.path.some((step) => step.pieceId === to));
+        validRoutes.push(r);
         routes++;
       } catch (e) {
-        if (!(e instanceof Error) || !/No valid route|derive route|route endpoints/.test(e.message))
+        if (
+          !(e instanceof Error) ||
+          !/No valid route|derive route|route endpoints|entrance target must not pass/.test(
+            e.message,
+          )
+        )
           throw e;
       }
     }
@@ -68,26 +81,58 @@ async function main() {
   const cloud = mock.method(robloxRuntimeInterpreter, 'sessionChanged', async () => {});
   const now = new Date().toISOString();
   try {
-    await db
-      .collection('sessions')
-      .insertOne(
-        sessionDocumentSchema.parse({
-          _id: station.sessionId,
-          status: 'active',
-          mockMode: false,
-          interpreter: {
-            kind: 'roblox',
-            universeId: '1',
-            placeId: '1',
-            serverId: station.sessionId,
-          },
-          createdAt: now,
-          updatedAt: now,
-          topology: { lineblockLinks: {} },
-          runtime: { trains: {}, lineblocks: {}, physicalOccupations: {} },
-        }) as never,
-      );
+    await db.collection('sessions').insertOne(
+      sessionDocumentSchema.parse({
+        _id: station.sessionId,
+        status: 'active',
+        mockMode: false,
+        interpreter: {
+          kind: 'roblox',
+          universeId: '1',
+          placeId: '1',
+          serverId: station.sessionId,
+        },
+        createdAt: now,
+        updatedAt: now,
+        topology: { lineblockLinks: {} },
+        runtime: { trains: {}, lineblocks: {}, physicalOccupations: {} },
+      }) as never,
+    );
     await db.collection('stations').insertOne(station as never);
+    let throughCount = 0;
+    for (const [index, route] of validRoutes.entries()) {
+      const active = { ...route, id: `route-${index}`, createdAt: now, passedSignalPieceIds: [] };
+      await db.collection('stations').updateOne(
+        { sessionId: station.sessionId, stationId: station.stationId },
+        {
+          $set: { 'runtime.activeTrainRoutes': { [active.id]: active } },
+        },
+      );
+      const snapshot = await stationService.getRobloxPhysicalSnapshot(station.sessionId);
+      const rendered = snapshot.stations.find((s) => s.stationId === station.stationId)!;
+      for (const reservation of route.reservedOccupations) {
+        assert.deepEqual(
+          rendered.pieces[reservation.pieceId].groups.occupation,
+          { state: reservation.state, variant: reservation.variant },
+          'every continuation reservation is rendered separately from red occupation',
+        );
+      }
+      if (getOutboundRoutePremainPieceId(station, active)) {
+        const entryId = getPremainEntrySignal(station, route.sourcePieceId, tiles)!;
+        assert.match(rendered.pieces[entryId].resolvedSignalAspect!, /^proceed/);
+        assert.ok(!rendered.pieces[entryId].resolvedSignalAspect!.includes('Caution'));
+        throughCount++;
+      }
+    }
+    await db
+      .collection('stations')
+      .updateOne(
+        { sessionId: station.sessionId, stationId: station.stationId },
+        { $set: { 'runtime.activeTrainRoutes': {} } },
+      );
+    console.log(
+      `PASS: ${validRoutes.length} actual route reservation snapshots, including ${throughCount} outbound through-route aspects.`,
+    );
     const pnLinks = getPrivolavaciaSignalLinksFromLayout(station.layout);
     let cancelled = 0;
     for (const from of approaches) {
@@ -113,7 +158,10 @@ async function main() {
       assert.equal(JSON.stringify(cleared.layout.pieces[counter].state.texts), digits);
       cancelled++;
     }
-    assert.equal(cancelled, 4);
+    assert.equal(
+      cancelled,
+      Object.keys(getPrivolavaciaSignalLinksFromLayout(station.layout)).length,
+    );
     const points = Object.keys(station.layout.pieces).find(
       (id) => station.layout.pieces[id].type === 'singleMegaSwitch',
     )!;

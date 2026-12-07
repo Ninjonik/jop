@@ -56,6 +56,8 @@ export interface PieceRecord {
   routeControlMode?: 'shunt' | 'train';
   /** Optional authoring metadata; never controls railway movement. */
   trackLabel?: string;
+  /** Explicit detector groups for this lineblock; absent preserves legacy geometry. */
+  lineblockDetection?: { linePieceIds: string[]; arrivalPieceIds: string[] };
   ah?: import('./automatic-block').AhConfiguration;
   levelCrossingTimings?: {
     warningSeconds?: number;

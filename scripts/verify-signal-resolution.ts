@@ -6,7 +6,11 @@ import { sessionRepository } from '../src/lib/server/repositories/session-reposi
 import { stationRepository } from '../src/lib/server/repositories/station-repository';
 import { stationService } from '../src/lib/server/services/station-service';
 import { sessionDocumentSchema, stationDocumentSchema } from '../src/lib/station/domain';
-import { createInitialStationLayout, placePieceAt } from '../src/lib/station/layout';
+import {
+  createInitialStationLayout,
+  createPieceRecord,
+  placePieceAt,
+} from '../src/lib/station/layout';
 import { buildRouteFromSelection } from '../src/lib/station/routes';
 
 async function main() {
@@ -93,7 +97,7 @@ async function main() {
       assert.equal(pieces[entry].resolvedSignalAspect, expected);
       assert.equal(
         pieces[premain].resolvedSignalAspect,
-        expected === 'caution' ? 'proceed' : 'expect40',
+        expected === 'caution' || expected === 'proceed' ? 'proceed' : 'expect40',
       );
       if (occupied) assert.equal(pieces[parkedTrack].groups.occupation.state, 'occupied');
     }
@@ -116,6 +120,38 @@ async function main() {
     }
     await check(routes[1], 'proceed40Caution', true);
     await check(routes[0], 'caution', true);
+    // Replace both station destinations with train controls continuing to an
+    // outgoing edge. The main signal terminates at the line, not at a distant.
+    station.runtime.activeTrainRoutes = {};
+    for (const piece of Object.values(station.layout.pieces)) {
+      if (piece.state.groups.occupation)
+        piece.state.groups.occupation = { state: 'default', variant: 'normal' };
+    }
+    for (const y of [2, 1]) {
+      for (const x of [3, 6, 7]) {
+        const ref = station.layout.map[y][x];
+        const id = ref.slice(0, ref.lastIndexOf('.'));
+        station.layout.pieces[id] = createPieceRecord('track', tiles.track, stateGroups);
+      }
+      const target = targets[y === 2 ? 0 : 1];
+      station.layout.pieces[target] = createPieceRecord(
+        'shuntButton',
+        tiles.shuntButton,
+        stateGroups,
+      );
+      station.layout.pieces[target].routeControlMode = 'train';
+      const outgoing = placePieceAt(station.layout, 'premainSignal', 8, y, tiles, stateGroups)!;
+      placePieceAt(station.layout, 'track', 9, y, tiles, stateGroups);
+      station.layout.pieces[outgoing].rotation = 0;
+    }
+    const throughRoutes = targets.map((target, index) => ({
+      ...buildRouteFromSelection(station, premain, target, tiles),
+      id: 'through-' + index,
+      createdAt: now,
+      passedSignalPieceIds: [],
+    }));
+    await check(throughRoutes[0], 'proceed', false);
+    await check(throughRoutes[1], 'proceed40Proceed', false);
     console.log(
       'PASS: unrelated occupied tracks and switches do not add a speed restriction; diverging-to-straight transitions clear it in the Roblox snapshot.',
     );
