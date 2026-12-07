@@ -80,6 +80,7 @@ export default function PieceContextMenu({
   return (
     <div
       ref={menuRef}
+      onClick={(event) => event.stopPropagation()}
       className="authoring-menu fixed z-30 flex min-w-24 max-w-[calc(100vw-1rem)] flex-col overflow-y-auto border border-[var(--aero-panel-border)] bg-[var(--aero-panel-bg)] shadow-md"
       style={{
         left: position.left,
