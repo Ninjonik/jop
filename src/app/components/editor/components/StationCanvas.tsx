@@ -162,6 +162,7 @@ export default function StationCanvas({
   onContextMenuRemove,
   onSetRouteControlMode,
 }: Props) {
+  const t = useTranslation();
   const renderablePieces = getRenderablePieces(editorState);
 
   return (
@@ -214,6 +215,19 @@ export default function StationCanvas({
                 }}
                 className="h-full w-full object-contain"
               />
+              {piece.trackLabel ? (
+                <span
+                  className="absolute top-0 right-0 rounded-sm border px-1 text-[10px] leading-tight"
+                  style={{
+                    background: 'var(--aero-panel-bg)',
+                    color: 'var(--aero-text)',
+                    borderColor: 'var(--aero-panel-border)',
+                  }}
+                  aria-label={`${t('Koľaj')}: ${piece.trackLabel}`}
+                >
+                  {piece.trackLabel}
+                </span>
+              ) : null}
               {showTraversablePaths ? (
                 <TraversablePathOverlay
                   pieceId={pieceId}
