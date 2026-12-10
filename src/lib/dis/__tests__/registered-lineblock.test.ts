@@ -81,11 +81,10 @@ test('registered arrival uses the measured front on a labelled track while the r
   assert.equal(result.id, transit.id);
   assert.equal(transit.arrived, false);
 });
-test('unrelated trains, unknown direction, tied reports, throat tracks and old reports cannot prove arrival', () => {
+test('unrelated trains, unknown direction, throat tracks and old reports cannot prove arrival', () => {
   for (const current of [
     session({ pieceId: 'platform', distance: 0, sensorId: '00000000-0000-4000-8000-000000000002' }),
     session({ pieceId: 'platform', distance: null }, { pieceId: 'entry', distance: null }),
-    session({ pieceId: 'platform', distance: 0 }, { pieceId: 'entry', distance: 0 }),
     session({ pieceId: 'throat', distance: 0 }),
     session({ pieceId: 'platform', distance: 0, observedAt: '2026-12-04T09:00:00Z' }),
     session({ pieceId: 'platform', distance: 0, stationId: 'b' }),
@@ -100,6 +99,45 @@ test('unrelated trains, unknown direction, tied reports, throat tracks and old r
       ),
       transit,
     );
+});
+
+test('receiving-board aliases do not require a separate arrival detector or track number', () => {
+  const junction = structuredClone(station);
+  delete junction.layout.pieces.platform.trackLabel;
+  junction.layout.pieces.block = {
+    type: 'lineblock',
+    rotation: 0,
+    mirrored: false,
+    state: { groups: {}, texts: {} },
+    lineblockDetection: { linePieceIds: ['entry'], arrivalPieceIds: ['platform'] },
+  };
+  junction.layout.pieces.entry.state = {
+    groups: { occupation: { state: 'default', variant: 'normal' } },
+    texts: {},
+  };
+  for (const contacts of [
+    [
+      { pieceId: 'entry', distance: -5 },
+      { pieceId: 'platform', distance: -5 },
+    ],
+    [
+      { pieceId: 'platform', distance: -5 },
+      { pieceId: 'entry', distance: -5 },
+    ],
+  ]) {
+    const current = session(...contacts);
+    assert.equal(
+      registeredLineblockProgress(
+        transit,
+        '00000000-0000-4000-8000-000000000001',
+        current,
+        junction,
+      ).arrived,
+      true,
+    );
+    // Reaching the boundary cannot release an occupied RPB line.
+    assert.equal(detectedLineClearance(junction, current, 'block', transit.enteredAt), false);
+  }
 });
 
 test('junction arrival groups are independent of track names and line clearance', () => {

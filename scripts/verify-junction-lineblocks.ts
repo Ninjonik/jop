@@ -27,7 +27,7 @@ async function main() {
     const put = (type: string, x: number) => placePieceAt(layout, type, x, 1, tiles, stateGroups)!;
     const approach = put('premainSignal', 1);
     layout.pieces[approach].rotation = 180;
-    put('entrySignal', 2);
+    const entry = put('entrySignal', 2);
     const inside = put('track', 3);
     const target = put('shuntButton', 4);
     layout.pieces[target].routeControlMode = 'train';
@@ -40,10 +40,7 @@ async function main() {
     const outBlock = placePieceAt(layout, 'lineblock', 6, 3, tiles, stateGroups)!;
     layout.connections[block] = approach;
     layout.connections[outBlock] = outbound;
-    layout.pieces[block].lineblockDetection = {
-      linePieceIds: [approach],
-      arrivalPieceIds: [inside],
-    };
+    // Incoming RPB uses automatic geometry; no numbered track/manual groups.
     layout.pieces[outBlock].lineblockDetection = {
       linePieceIds: [outbound],
       arrivalPieceIds: [otherInside],
@@ -65,7 +62,7 @@ async function main() {
       createdAt: now,
       updatedAt: now,
     });
-    return { station, approach, inside, outbound, block, outBlock, target };
+    return { station, approach, entry, inside, outbound, block, outBlock, target };
   };
   const junction = create('Chym'),
     origin = create('Vesele'),
@@ -173,6 +170,8 @@ async function main() {
     await report(origin, origin.approach, true, 20);
     const occupiedAt = new Date(++timestamp).toISOString();
     await report(junction, junction.approach, true, 10, occupiedAt);
+    // Reproduce Chým: one detector reports entry + receiving-side tile equally.
+    await report(junction, junction.entry, true, -10);
     await report(junction, junction.inside, true, -10);
     assert.equal(
       (await read())!.runtime.lineblockPremainLinks[junction.block].lineblockPieceId,

@@ -7,7 +7,7 @@ import {
   physicalVehicleStation,
 } from './physical-trains';
 
-/** Reuse measured front location; a cancelled entrance route is not arrival evidence. */
+/** Receiving-side contact is evidence; the service separately requires full RPB clearance. */
 export function registeredLineblockProgress(
   transit: RegisteredLineblockTransit,
   sensorId: string,
@@ -23,18 +23,19 @@ export function registeredLineblockProgress(
   );
   const front = frontmostContact(contacts);
   if (!front) return transit;
-  if (
-    front.distanceToFront !== null &&
-    contacts.some(
-      (contact) =>
-        contact.pieceId !== front.pieceId &&
-        contact.distanceToFront !== null &&
-        Math.abs(contact.distanceToFront - front.distanceToFront!) <= 0.000001,
-    )
-  )
-    return transit; // A tied detector report cannot prove which section the front reached.
   const sections = lineblockDetectionSections(station, transit.receivingPieceId);
-  if (!sections.arrivalPieceIds.includes(front.pieceId)) return transit;
   if (sections.explicit && sections.issues.length) return transit;
+  // One physical detector can legitimately drive the entry signal and the next
+  // board element. Their equal front measurements are aliases, not conflicting
+  // stations. Keep cross-station ambiguity rejected by physicalVehicleStation.
+  const reachedArrival = contacts.some(
+    (contact) =>
+      sections.arrivalPieceIds.includes(contact.pieceId) &&
+      (contact === front ||
+        (front.distanceToFront !== null &&
+          contact.distanceToFront !== null &&
+          Math.abs(contact.distanceToFront - front.distanceToFront) <= 0.000001)),
+  );
+  if (!reachedArrival) return transit;
   return { ...transit, arrived: true };
 }
