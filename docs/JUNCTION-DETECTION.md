@@ -90,6 +90,31 @@ saved network revision 27 and Chým's actual VL/inside element IDs also passes
 with the automatic groups. No live station layout, Studio binding or script was
 changed by these checks.
 
+## Physical crossings without GSM-R registration
+
+RPB crossing creation now uses the vehicle UUID supplied by occupancy telemetry,
+without requiring radio initialization, a driver claim or a train number. Missing
+physical vehicle records are initialized only after a valid outbound normal train
+route (or its retained departure-section evidence) establishes the departure.
+Shunt routes and local receiving-side movement cannot create that evidence.
+Consent/direction, reset timestamps, measured receiving-side contact and fresh
+whole-line clearance at both ends remain required. AH uses its existing detector
+state machine and is not changed to use these RPB crossings.
+
+Unregistered crossings and their acknowledgement records store a null train
+number. Existing numbered records remain compatible. Anonymous clearance is
+retained for acknowledgement/idempotency but cannot update any numbered EDD row;
+registration later does not guess or reassign a pending crossing's train number.
+No live journey is reconstructed from currently free detectors after deployment.
+An already missed crossing requires the established deliberate recovery or a new
+complete test movement, not an automatic release.
+
+`verify-lineblock-arrival.ts --unregistered` exercises departures without even
+initializing GSM-R first, both-end clearance and acknowledgement, multiple trains,
+and rejects local entry-area shunting plus outbound shunt routes. Add `--reverse`
+for the opposite board orientation. The registered variant and the junction
+shared-detector regression remain separate checks.
+
 ## Signals and scope of the rule interpretation
 
 The existing tile functions distinguish entry/departure main signals from

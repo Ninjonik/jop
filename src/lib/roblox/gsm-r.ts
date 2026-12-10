@@ -45,7 +45,8 @@ export type RegisteredLineblockTransit = {
   fromStation: string;
   toStation: string;
   receivingPieceId: string;
-  trainNumber: string;
+  /** Optional operational label; the physical sensor identity owns the crossing. */
+  trainNumber: string | null;
   timetableId: string | null;
   enteredAt: string;
   arrived: boolean;

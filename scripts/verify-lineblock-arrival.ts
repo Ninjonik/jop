@@ -23,6 +23,7 @@ async function main() {
   const sessionId = `arrival-qa-${randomUUID()}`;
   const now = new Date().toISOString();
   const notifications = mock.method(robloxRuntimeInterpreter, 'sessionChanged', async () => {});
+  const unregistered = process.argv.includes('--unregistered');
   const endpoints = ['a', 'b'].map((stationId, index) => {
     const layout = createInitialStationLayout(12, 5, tiles, stateGroups);
     // Opposite boundaries exercise both outward directions.
@@ -163,14 +164,11 @@ async function main() {
       createdAt: now,
     };
     assert.equal(firstDepartureSection(b.station, departure), b.approach);
-    await db
-      .collection<StationDocument>('stations')
-      .updateOne(
-        { sessionId, stationId: b.stationId },
-        { $set: { 'runtime.activeTrainRoutes.qa-departure': departure } },
-      );
-    await gsmRRepository.initialize(sessionId, sensors);
-    for (const [index, vehicle] of (await gsmRRepository.list(sessionId)).entries()) {
+    if (!unregistered) await gsmRRepository.initialize(sessionId, sensors);
+    for (const [index, vehicle] of (unregistered
+      ? []
+      : await gsmRRepository.list(sessionId)
+    ).entries()) {
       await gsmRRepository.setBinding(vehicle, {
         userId: 'qa-' + index,
         driverId: String(100 + index),
@@ -180,11 +178,50 @@ async function main() {
         functionCode: '01',
       });
     }
+    // Local shunting near the entry must not manufacture an incoming journey.
+    await occupy(a, a.entry, true, [sensors[0]], 10);
+    await occupy(a, a.platform, true, [sensors[0]], -10);
+    await occupy(a, a.entry, false);
+    await occupy(a, a.platform, false);
+    await occupy(a, a.approach, false);
+    await occupy(b, b.approach, false);
+    assert.equal((await gsmRRepository.listLineblockTransits(sessionId, 'link')).length, 0);
+    await assertPair('receiving', 'sending');
+    await assert.rejects(acknowledge(), /Arrival acknowledgement/);
+    // Even a shunting route touching the departure section cannot start a crossing.
+    await db.collection<StationDocument>('stations').updateOne(
+      { sessionId, stationId: b.stationId },
+      {
+        $set: {
+          'runtime.activeTrainRoutes.qa-shunt': {
+            ...departure,
+            id: 'qa-shunt',
+            routeType: 'shunt',
+            routeClass: 'shunt',
+          },
+        },
+      },
+    );
+    await occupy(b, b.approach, true, [sensors[0]]);
+    await occupy(b, b.approach, false);
+    assert.equal((await gsmRRepository.listLineblockTransits(sessionId, 'link')).length, 0);
+    await assertPair('receiving', 'sending');
+    await assert.rejects(acknowledge(), /Arrival acknowledgement/);
+    await db
+      .collection<StationDocument>('stations')
+      .updateOne(
+        { sessionId, stationId: b.stationId },
+        { $set: { 'runtime.activeTrainRoutes': { 'qa-departure': departure } } },
+      );
     await occupy(b, b.approach, true, [sensors[0]]);
     const token = (await read(a))?.runtime.approachBellTokens?.[a.lineblock];
     assert.ok(token, 'departure rings the existing approach bell');
     const first = (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0];
     assert.ok(first.lineblockTransits?.[0]);
+    if (unregistered) {
+      assert.equal(first.binding, null);
+      assert.equal(first.lineblockTransits![0].trainNumber, null);
+    }
     await occupy(b, b.approach, true, [sensors[0]]);
     assert.equal(
       (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0].lineblockTransits?.[0]?.id,
@@ -371,7 +408,7 @@ async function main() {
     const saved = await db.collection('sessions').findOne({ _id: sessionId } as never);
     assert.equal(saved!.runtime.trains[train.id].lineblockTransit, null);
     console.log(
-      'PASS: registered identity, custom numbers, multiple crossings, telemetry-only arrival, route cancellation, deregistration, disappeared trains, emergency reset, mock destination arrival and paired snapshots.',
+      `PASS (${unregistered ? 'no GSM-R initialization/registration' : 'registered'}): local and outgoing shunting rejected; physical crossings, multiple trains, paired clearance, deregistration, recovery and mock arrival.`,
     );
   } finally {
     // Drain queued snapshot publications before deleting the isolated session.

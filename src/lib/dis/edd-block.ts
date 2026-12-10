@@ -11,7 +11,8 @@ export type BlockTrain = {
   enteredAt: string;
   releaseMethod?: 'rpb' | 'ah';
 };
-export type BlockClearance = BlockTrain & {
+export type BlockClearance = Omit<BlockTrain, 'trainNumber'> & {
+  trainNumber: string | null;
   id: string;
   linkId: string;
   at: string;
@@ -65,9 +66,9 @@ export function projectBlockClearances(
     byTrain.set(key, [...(byTrain.get(key) || []), index]);
   });
   for (const event of events) {
-    if (event.date !== operatingDate) continue;
+    if (event.date !== operatingDate || !event.trainNumber) continue;
     for (const station of [event.fromStation, event.toStation]) {
-      const candidates = (byTrain.get(station + ':' + event.trainNumber) || []).filter(
+      const candidates: number[] = (byTrain.get(station + ':' + event.trainNumber) || []).filter(
         (i) => !event.timetableId || result[i].timetableId === event.timetableId,
       );
       if (candidates.length !== 1) continue;

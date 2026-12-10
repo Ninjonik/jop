@@ -68,6 +68,14 @@ test('equipment reports never attach to another day, timetable or ambiguous repe
     assert.deepEqual(r.journal, {});
 });
 test('unknown radio identity creates no train-specific report and legacy events need a unique match', () => {
+  assert.deepEqual(
+    projectBlockClearances(
+      [record('a'), record('b')],
+      [{ ...event, trainNumber: null }],
+      event.date,
+    ),
+    [record('a'), record('b')],
+  );
   const noId = { ...event, timetableId: null };
   assert.equal(
     projectBlockClearances([record('a')], [noId], event.date)[0].journal?.departure?.clearanceAt
