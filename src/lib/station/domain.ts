@@ -786,7 +786,7 @@ export const sessionDocumentSchema = z.object({
         z.object({
           id: z.string(),
           linkId: z.string(),
-          trainNumber: z.string(),
+          trainNumber: z.string().nullable(),
           timetableId: z.string().nullable().optional(),
           fromStation: z.string(),
           toStation: z.string(),

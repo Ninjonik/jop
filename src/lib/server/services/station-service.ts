@@ -4613,6 +4613,7 @@ export const stationService = {
           if (!linked) continue;
           const departureRoute = Object.values(station.runtime.activeTrainRoutes).find(
             (route) =>
+              route.routeType === 'normal' &&
               getOutboundRoutePremainPieceId(station, route) === link.premainSignalPieceId &&
               firstDepartureSection(station, route) === input.pieceId,
           );
@@ -4639,10 +4640,20 @@ export const stationService = {
             continue;
           ensureStationRuntimeState(remote);
           const sensorIds = [...new Set((input.vehicles || []).map((v) => v.sensorId))];
-          const vehicles = await gsmRRepository.listBySensors(sessionId, sensorIds);
           const automatic = isAhLineblockPieceType(
             station.layout.pieces[link.lineblockPieceId].type,
           );
+          let vehicles = await gsmRRepository.listBySensors(sessionId, sensorIds);
+          // Occupancy identity is enough for RPB; radio initialization and a
+          // driver/train-number assignment are independent of physical clearance.
+          if (!automatic && vehicles.length < sensorIds.length) {
+            const known = new Set(vehicles.map((vehicle) => vehicle.sensorId));
+            await gsmRRepository.initialize(
+              sessionId,
+              sensorIds.filter((id) => !known.has(id)),
+            );
+            vehicles = await gsmRRepository.listBySensors(sessionId, sensorIds);
+          }
           let newCrossing = false;
           if (!automatic) {
             const runtime = (session.runtime.lineblocks[linked.link.id] ??= {
@@ -4655,7 +4666,6 @@ export const stationService = {
             runtime.departureSection = { stationId, pieceId: input.pieceId };
             for (const vehicle of vehicles) {
               if (
-                !vehicle.binding ||
                 vehicle.lineblockTransit?.linkId === linked.link.id ||
                 vehicle.lineblockTransits?.some((transit) => transit.linkId === linked.link.id)
               )
@@ -4666,8 +4676,8 @@ export const stationService = {
                 fromStation: stationId,
                 toStation: remote.stationId,
                 receivingPieceId: linked.remote.pieceId,
-                trainNumber: vehicle.binding.trainNumber,
-                timetableId: vehicle.binding.timetableId,
+                trainNumber: vehicle.binding?.trainNumber ?? null,
+                timetableId: vehicle.binding?.timetableId ?? null,
                 enteredAt: input.observedAt,
                 arrived: false,
               });

@@ -9,8 +9,10 @@ No station track labels or Studio bindings are rewritten by this change.
 
 1. Link the RPB panel to its approach/predzvesť and verify the corresponding
    entry main signal can be resolved. Each incoming line has its own boundary.
-2. In the station editor, open **Detekcia príchodu RPB** and select that boundary.
-   **Zvýrazniť** selects its existing sections on the board.
+2. Normally no further arrival assignment is needed. The linked entry boundary
+   supplies the geometry automatically, including at a junction without numbered
+   station tracks. **Detekcia príchodu RPB** is an override for unusual layouts;
+   **Zvýrazniť** shows its existing sections on the board.
 3. The default traces connected approach geometry outward from the entry and
    uses the first occupation section inside the entry for arrival. Branching
    approach geometry is unknown and requires an explicit assignment. Older
@@ -31,13 +33,17 @@ No station track labels or Studio bindings are rewritten by this change.
 7. Verify physical sensor coverage on **both** boards. Board assignment does not
    create a Roblox detector. Keep valid multi-board `JOPPieceLinks`: a short line
    may have one logical detector linked to both boards. Do not duplicate its
-   physical train identity. A tied front report across boards remains unknown
-   until a distinct receiving-side detector establishes arrival.
+   physical train identity. Equal measured front reports on the receiving board
+   may include both the entry signal and the first inside element: either can
+   represent the same detector, so the inside contact counts as arrival evidence.
+   Equal front reports across different stations still remain unknown until
+   receiving-side detection resolves the station.
 
 Arrival and clearance are different evidence. A measured front on the receiving
 side latches arrival for the registered crossing. Each configured line section
 at both ends must then have an explicit unoccupied report newer than departure.
-Missing, occupied, stale, tied, or contradictory equal-time reports cannot prove
+Missing, occupied, stale, or contradictory equal-time reports cannot prove
+clearance. Shared receiving-board contacts do not by themselves prove rear
 clearance. The button becomes eligible only after arrival and clearance; fresh
 clearance is checked again under the session mutation lock on acknowledgement.
 New occupation revokes eligibility. Another pending train keeps the block held.
@@ -51,6 +57,63 @@ write. A through train can enter its outgoing block while its incoming crossing
 is still pending acknowledgement. Clearing/resetting one block removes only
 that block's crossing. Neither RPB acknowledgement nor its equipment clearance
 record writes the EDD telephone **Odhláška** time field.
+
+## RPB automatic-detection fix (10 December 2026)
+
+The saved Chým boundary uses one physical detector for VL and its adjacent
+receiving-side board element. Rejecting equal front measurements from different
+pieces on the same board prevented the registered arrival from latching. RPB now
+accepts a receiving-side member of the measured front group. This changes neither
+sensor bindings nor the persisted layout and needs no additional track number.
+Explicit detection overrides remain supported; invalid overrides stay blocked.
+
+The service still checks every incoming-line detector on both boards after
+departure, revokes acknowledgement eligibility on renewed occupation, and retains
+independent crossings for through trains. Route cancellation and timeouts remain
+insufficient evidence. Cross-station ambiguity remains blocked.
+
+This is an RPB-only change. AH-83 retains independent first/second block release,
+including following trains while the second block remains occupied; AH-82A keeps
+its undivided-block rules. No AB controller is currently implemented in this
+repository. A future AB controller must release individual protected blocks and
+must not reuse the RPB whole-line acknowledgement guard.
+
+Regression coverage includes automatic geometry with an unnumbered junction,
+entry/inside aliases, persisted button eligibility, remote-end rear clearance,
+stale/conflicting reports, and independent incoming/outgoing transits. A live
+Roblox train run is still needed to verify the installed sensors end to end.
+
+Validation against `origin/master` `cfc9ef7`: 90 station/registered-arrival tests,
+the isolated Mongo junction test, both directions of `verify-lineblock-arrival`,
+targeted ESLint and production API/SPA builds pass. A read-only reproduction using
+saved network revision 27 and Chým's actual VL/inside element IDs also passes
+with the automatic groups. No live station layout, Studio binding or script was
+changed by these checks.
+
+## Physical crossings without GSM-R registration
+
+RPB crossing creation now uses the vehicle UUID supplied by occupancy telemetry,
+without requiring radio initialization, a driver claim or a train number. Missing
+physical vehicle records are initialized only after a valid outbound normal train
+route (or its retained departure-section evidence) establishes the departure.
+Shunt routes and local receiving-side movement cannot create that evidence.
+Consent/direction, reset timestamps, measured receiving-side contact and fresh
+whole-line clearance at both ends remain required. AH uses its existing detector
+state machine and is not changed to use these RPB crossings.
+
+Unregistered crossings and their acknowledgement records store a null train
+number. Existing numbered records remain compatible. Anonymous clearance is
+retained for acknowledgement/idempotency but cannot update any numbered EDD row;
+registration later does not guess or reassign a pending crossing's train number.
+No live journey is reconstructed from currently free detectors after deployment.
+An already missed crossing requires the established deliberate recovery or a new
+complete test movement, not an automatic release.
+
+`verify-lineblock-arrival.ts --unregistered` exercises departures without even
+initializing GSM-R first, both-end clearance and acknowledgement, multiple trains,
+and rejects local entry-area shunting plus outbound shunt routes. Add `--reverse`
+for the opposite board orientation. The registered variant and the junction
+shared-detector regression remain separate checks.
 
 ## Signals and scope of the rule interpretation
 
