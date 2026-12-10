@@ -290,24 +290,20 @@ local function buildOccupationSections(instance)
 	return sections
 end
 
-local function getSectionTouchCount(section)
-	local total = 0
-	for _, count in pairs(section.touchCounts or {}) do
-		total += count
-	end
-	return total
-end
-
 local function sampleSectionOccupied(section)
 	local touchingParts = {}
+	local params = section.queryParams
+	if not params then
+		params = OverlapParams.new()
+		params.CollisionGroup = COUNTERS_GROUP_NAME
+		params.RespectCanCollide = false
+		section.queryParams = params
+	end
 
 	for _, block in ipairs(section.parts) do
 		if block.Parent then
-			local params = OverlapParams.new()
 			params.FilterType = Enum.RaycastFilterType.Exclude
 			params.FilterDescendantsInstances = { block }
-			params.CollisionGroup = COUNTERS_GROUP_NAME
-			params.RespectCanCollide = false
 
 			local parts = workspace:GetPartBoundsInBox(
 				block.CFrame,
@@ -315,8 +311,16 @@ local function sampleSectionOccupied(section)
 				params
 			)
 
+			local candidates = {}
 			for _, part in ipairs(parts) do
-				if isSensorPart(part) then
+				if isSensorPart(part) then table.insert(candidates, part) end
+			end
+			if #candidates > 0 then
+				-- A curved union's bounding box includes space outside the track.
+				-- Keep the cheap broad phase, but confirm actual collision geometry.
+				params.FilterType = Enum.RaycastFilterType.Include
+				params.FilterDescendantsInstances = candidates
+				for _, part in ipairs(workspace:GetPartsInPart(block, params)) do
 					touchingParts[part] = true
 				end
 			end
@@ -363,10 +367,6 @@ local function reportSectionOccupiedChange(section, report, occupied)
 	if section.occupationSignature == signature then return end
 	section.occupationSignature, section.occupied = signature, occupied
 	report({ occupied = occupied, traversalState = section.traversalState, vehicles = vehicles })
-end
-
-local function refreshSectionFromTouchState(section, report)
-	reportSectionOccupiedChange(section, report, getSectionTouchCount(section) > 0)
 end
 
 -- AŽD 71 crossing controller. It intentionally accepts both known model
@@ -816,108 +816,75 @@ end
 function HardwareDriver.ObserveOccupation(instance, report, capabilities)
 	capabilities = capabilities or HardwareDriver.DescribeInstance(instance)
 	local sections = capabilities.occupations or {}
-	if #sections == 0 then
-		return function() end
-	end
-
+	if #sections == 0 then return function() end end
 	ensureCountersCollisionGroup()
-	local running = true
-	local disconnectors = {}
 	HardwareDriver.HideOccupationSensors(instance, capabilities)
+	local running = true
+	local disconnectors, reconcilers = {}, {}
 
 	for _, section in ipairs(sections) do
 		section.touchCounts = {}
 		section.occupationSignature = nil
 		section.occupied = false
 		section.clearGeneration = 0
-
-		local initiallyOccupied, sampledTouchingParts = sampleSectionOccupied(section)
-		for part, _ in pairs(sampledTouchingParts) do
-			section.touchCounts[part] = 1
+		local clearPending = false
+		local function publish(occupied, touchingParts)
+			section.touchCounts = {}
+			for part in pairs(touchingParts) do section.touchCounts[part] = 1 end
+			reportSectionOccupiedChange(section, report, occupied)
 		end
-		reportSectionOccupiedChange(section, report, initiallyOccupied)
-
-		local function noteTouch(part)
-			if not running or not isSensorPart(part) then
-				return
-			end
-
-			section.touchCounts[part] = (section.touchCounts[part] or 0) + 1
-			section.clearGeneration += 1
-			refreshSectionFromTouchState(section, report)
-		end
-
-		local function noteTouchEnded(part)
-			if not running or not isSensorPart(part) then
-				return
-			end
-
-			local current = section.touchCounts[part]
-			if current == nil then
-				return
-			end
-
-			if current <= 1 then
-				section.touchCounts[part] = nil
+		local function reconcile()
+			if not running then return end
+			local occupied, touchingParts = sampleSectionOccupied(section)
+			if occupied then
+				section.clearGeneration += 1
+				clearPending = false
+				publish(true, touchingParts)
+			elseif section.occupied then
+				if clearPending then return end
+				clearPending = true
+				section.clearGeneration += 1
+				local generation = section.clearGeneration
+				-- TouchEnded and periodic scans use the same confirmed-clear rule.
+				task.delay(OCCUPANCY_CLEAR_SETTLE_SECONDS, function()
+					if not running or section.clearGeneration ~= generation then return end
+					clearPending = false
+					local stillOccupied, remaining = sampleSectionOccupied(section)
+					publish(stillOccupied, remaining)
+				end)
 			else
-				section.touchCounts[part] = current - 1
+				publish(false, touchingParts)
 			end
-
-			if getSectionTouchCount(section) > 0 then
-				refreshSectionFromTouchState(section, report)
-				return
-			end
-
-			section.clearGeneration += 1
-			local generation = section.clearGeneration
-			task.delay(OCCUPANCY_CLEAR_SETTLE_SECONDS, function()
-				if not running or section.clearGeneration ~= generation then
-					return
-				end
-
-				local occupied, resampledTouchingParts = sampleSectionOccupied(section)
-				section.touchCounts = {}
-				for sampledPart, _ in pairs(resampledTouchingParts) do
-					section.touchCounts[sampledPart] = 1
-				end
-				reportSectionOccupiedChange(section, report, occupied)
-			end)
 		end
-
+		local initiallyOccupied, touchingParts = sampleSectionOccupied(section)
+		publish(initiallyOccupied, touchingParts)
+		push(reconcilers, reconcile)
 		for _, block in ipairs(section.parts) do
-			push(disconnectors, block.Touched:Connect(noteTouch))
-			push(disconnectors, block.TouchEnded:Connect(noteTouchEnded))
+			push(disconnectors, block.Touched:Connect(function(part)
+				if not running or not isSensorPart(part) then return end
+				-- Positive contact is immediate. Rebuild geometry instead of
+				-- decrementing touch counts that a periodic scan replaced.
+				section.clearGeneration += 1
+				clearPending = false
+				section.touchCounts[part] = 1
+				reportSectionOccupiedChange(section, report, true)
+			end))
+			push(disconnectors, block.TouchEnded:Connect(function(part)
+				if running and isSensorPart(part) then reconcile() end
+			end))
 		end
 	end
-
 	task.spawn(function()
 		while running do
 			task.wait(OCCUPANCY_RECONCILE_SECONDS)
-
-			if not running then
-				break
-			end
-
-			for _, section in ipairs(sections) do
-				if not section.occupied then
-					continue
-				end
-
-				local occupied, touchingParts = sampleSectionOccupied(section)
-				section.touchCounts = {}
-				for sampledPart, _ in pairs(touchingParts) do
-					section.touchCounts[sampledPart] = 1
-				end
-				reportSectionOccupiedChange(section, report, occupied)
-			end
+			if not running then break end
+			-- Also recover missed contacts on a previously free section.
+			for _, reconcile in ipairs(reconcilers) do reconcile() end
 		end
 	end)
-
 	return function()
 		running = false
-		for _, connection in ipairs(disconnectors) do
-			connection:Disconnect()
-		end
+		for _, connection in ipairs(disconnectors) do connection:Disconnect() end
 	end
 end
 

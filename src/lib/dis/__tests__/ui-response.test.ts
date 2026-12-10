@@ -1021,7 +1021,7 @@ for (const outcome of ['completed', 'failed'] as const) {
   });
 }
 
-test('odhlaska bell handles existing requests, browser autoplay recovery, duplicate snapshots and acknowledgement', async (context) => {
+test('odhlaska is silent; real approaches play once with autoplay recovery and duplicate suppression', async (context) => {
   const layout = createInitialStationLayout(4, 3, tiles, stateGroups);
   const block = placePieceAt(layout, 'lineblock', 0, 0, tiles, stateGroups)!;
   layout.pieces[block].state.groups.lineblock.state = 'receivingAwaitingConfirmation';
@@ -1073,21 +1073,16 @@ test('odhlaska bell handles existing requests, browser autoplay recovery, duplic
     () => null,
     () => createElement(ApproachBell, { station, enabled: true }),
   );
-  assert.equal(plays, 1);
-  assert.match(view.window.document.body.textContent || '', /Odhláška/);
-  assert.match(view.window.document.body.textContent || '', /zablokovaný/);
-  await act(async () => {
-    view.window.dispatchEvent(new view.window.Event('pointerdown'));
-  });
-  assert.equal(plays, 2);
-  assert.doesNotMatch(view.window.document.body.textContent || '', /zablokovaný/);
+  assert.equal(plays, 0, 'pending odhlaska on mount creates no audio');
+  assert.doesNotMatch(view.window.document.body.textContent || '', /Odhláška/);
+  station.runtime.approachBellTokens[block + ':odhlaska'] = 'crossing-2';
   station = structuredClone(station);
   await view.render();
-  assert.equal(plays, 2, 'duplicate snapshot does not replay audio');
+  assert.equal(plays, 0, 'new odhlaska token creates no audio');
   station.layout.pieces[block].state.groups.lineblock.state = 'receivingFree';
   station = structuredClone(station);
   await view.render();
-  assert.ok(pauses > 0);
+  assert.equal(plays, 0);
   assert.doesNotMatch(view.window.document.body.textContent || '', /Odhláška/);
   station.runtime.approachBellTokens = {};
   station = structuredClone(station);
@@ -1095,9 +1090,17 @@ test('odhlaska bell handles existing requests, browser autoplay recovery, duplic
   station.runtime.approachBellTokens = { [block]: 'new-approach' };
   station = structuredClone(station);
   await view.render();
+  assert.equal(plays, 1, 'real predhlaska attempts playback');
+  await act(async () => view.window.dispatchEvent(new view.window.Event('pointerdown')));
+  assert.equal(plays, 2, 'blocked approach retries on a real user gesture');
   assert.doesNotMatch(view.window.document.body.textContent || '', /Predhláška/);
   assert.equal(sounds.at(-1)!.loop, false);
   const approachPlays = plays;
+  station.runtime.approachBellTokens[block + ':odhlaska'] = 'crossing-3';
+  station.layout.pieces[block].state.groups.lineblock.state = 'receivingAwaitingConfirmation';
+  station = structuredClone(station);
+  await view.render();
+  assert.equal(plays, approachPlays, 'odhlaska cannot interrupt or restart a real approach');
   await act(async () => view.window.dispatchEvent(new view.window.Event('pointerdown')));
   station = structuredClone(station);
   await view.render();
