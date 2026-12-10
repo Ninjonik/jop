@@ -3,6 +3,14 @@ import path from 'path';
 
 const BRIDGE_SCRIPTS = [
   {
+    name: 'JopSensorVisibility',
+    className: 'Script',
+    fileName: 'JopSensorVisibility.server.lua',
+    directory: 'ServerScriptService',
+    parentService: 'ServerScriptService',
+    parentPath: [],
+  },
+  {
     name: 'PassengerBoards',
     className: 'ModuleScript',
     fileName: 'PassengerBoards.lua',

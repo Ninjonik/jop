@@ -2,6 +2,7 @@
 -- Keep the bridge and web protocol unchanged when the physical implementation is added.
 
 local HardwareDriver = {}
+local hiddenOccupationParts = setmetatable({}, { __mode = "k" })
 local SignalController = require(script.Parent.SignalController)
 local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -135,6 +136,7 @@ end
 
 local function setPartsActive(parts, active)
 	for _, part in ipairs(parts) do
+		if hiddenOccupationParts[part] then continue end
 		part.Transparency = active and 0 or 1
 		part.CanCollide = active
 	end
@@ -143,6 +145,7 @@ end
 local function setAllBasePartsActive(instance, active)
 	local function visit(candidate)
 		if candidate:IsA("BasePart") then
+			if hiddenOccupationParts[candidate] then return end
 			candidate.Transparency = active and 0 or 1
 			candidate.CanCollide = active
 		end
@@ -796,6 +799,18 @@ local function observeAttribute(instance, attributeName, callback)
 	end
 end
 
+-- Known occupation volumes are hidden without changing collision/query/touch.
+function HardwareDriver.HideOccupationSensors(instance, capabilities)
+	capabilities = capabilities or HardwareDriver.DescribeInstance(instance)
+	for _, section in ipairs(capabilities.occupations or {}) do
+		for _, block in ipairs(section.parts) do
+			hiddenOccupationParts[block] = true
+			block.Transparency = 1
+			block.CastShadow = false
+		end
+	end
+end
+
 -- report({ occupied = boolean, traversalState = string? }) when a sensor changes.
 -- Return a disconnect function so the registry can safely rebuild observers.
 function HardwareDriver.ObserveOccupation(instance, report, capabilities)
@@ -808,6 +823,7 @@ function HardwareDriver.ObserveOccupation(instance, report, capabilities)
 	ensureCountersCollisionGroup()
 	local running = true
 	local disconnectors = {}
+	HardwareDriver.HideOccupationSensors(instance, capabilities)
 
 	for _, section in ipairs(sections) do
 		section.touchCounts = {}
