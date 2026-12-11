@@ -5,9 +5,9 @@ The editor keeps the existing station format: `width`, `height`, `map`, `pieces`
 ## Using the workspace
 
 - Find a piece in the left library by name or category. Click it, then click free cells in the plan. Choose the supported rotation/mirror variant when offered. Escape returns to selection. The original empty-footprint selection and placement workflow also remains available.
-- Click a piece to select its whole footprint. Ctrl/Cmd or Shift + click adds/removes pieces. Drag a rectangle starting on empty space to select a group.
+- Click a piece to select its whole footprint. Ctrl/Cmd + click adds/removes pieces. Drag a rectangle starting on empty space to select a group.
 - Drag the selected group, or use arrow keys; Shift + arrow moves five cells. The destination must be inside the board and free of other pieces. A rejected move changes nothing. Undo/redo treats each move as one action.
-- Space + drag or middle-button drag pans. The zoom slider changes scale; **Celý plán** fits the plan. **Veľké plátno** hides both sidebars; **Náhľad** hides editing overlays.
+- Mouse wheel zooms around the cursor; Shift + left drag, Space + drag or middle-button drag pans without canvas scrollbars. The zoom slider changes scale around the viewport centre; **Celý plán** fits the plan. **Veľké plátno** hides both sidebars; **Náhľad** hides editing overlays.
 - The right inspector edits labels, track assignments, AH options and RPB detection groups. **Prepojené prvky** highlights the linked pieces. Right-click retains the original rotate/mirror, signal/PN/crossing/switch linking, route-button mode and timing actions.
 - **Súbor, rozmery a technické nástroje** retains import/export, board resizing, ID lookup, JOPPieceLinks highlighting and traversable-path overlay.
 - Resize/collapse sidebars by their borders/headers. Narrow windows stack the panels above/below the canvas.

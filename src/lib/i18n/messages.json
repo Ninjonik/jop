@@ -3919,5 +3919,6 @@
   "Obe skupiny sú priradené. Overte fyzické snímače na oboch koncoch trate.": ["Obe skupiny sú priradené. Overte fyzické snímače na oboch koncoch trate.","Both groups are assigned. Verify physical sensors at both ends of the line."],
   "Automatická geometria: úseky pred vchodom a prvý snímaný úsek za vchodom. Pri nejednoznačnosti priraďte obe skupiny.": ["Automatická geometria: úseky pred vchodom a prvý snímaný úsek za vchodom. Pri nejednoznačnosti priraďte obe skupiny.","Automatic geometry: sections before the entry signal and the first detected section beyond it. Assign both groups when ambiguous."],
   "Názov koľaje nemení snímače. Jeden snímač môže zostať prepojený s viacerými tabuľami. Vyberajte cez Ctrl/Cmd + kliknutie.": ["Názov koľaje nemení snímače. Jeden snímač môže zostať prepojený s viacerými tabuľami. Vyberajte cez Ctrl/Cmd + kliknutie.","Track names do not change sensors. One sensor may remain linked to multiple boards. Use Ctrl/Cmd + click to select."],
-  "Neplatné rozmery alebo obsah plánu.": ["Neplatné rozmery alebo obsah plánu.", "Invalid plan dimensions or contents."]
+  "Neplatné rozmery alebo obsah plánu.": ["Neplatné rozmery alebo obsah plánu.", "Invalid plan dimensions or contents."],
+  "Koliesko približuje pri kurzore · Shift + ťahanie posúva pohľad · Ctrl/Cmd pridáva prvky.": ["Koliesko približuje pri kurzore · Shift + ťahanie posúva pohľad · Ctrl/Cmd pridáva prvky.","Wheel zooms at cursor · Shift + drag pans · Ctrl/Cmd adds pieces."]
 }

@@ -53,14 +53,27 @@ function Preview() {
         </button>
         <span>Ukladanie iba ako lokálny návrh alebo export JSON.</span>
       </div>
-      <div style={{ height: 'calc(100vh - 38px)' }}>
-        <StationEditorClient
-          key={station}
-          tiles={tiles}
-          stateGroups={stateGroups}
-          initialLayout={normalizeStationLayout(samples[station].layout)}
-          draftId={'preview-' + samples[station].stationId}
-        />
+      <div
+        style={{
+          height: 'calc(100vh - 38px)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+      >
+        <div className="aero-embedded-tool flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="station-editor-page flex h-dvh min-h-0 flex-col overflow-hidden">
+              <StationEditorClient
+                key={station}
+                tiles={tiles}
+                stateGroups={stateGroups}
+                initialLayout={normalizeStationLayout(samples[station].layout)}
+                draftId={'preview-' + samples[station].stationId}
+              />
+            </div>
+          </div>
+        </div>
       </div>
     </>
   );

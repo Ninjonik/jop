@@ -1284,8 +1284,9 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
           <input
             aria-label={t('Priblíženie')}
             type="range"
-            min={12}
+            min={4}
             max={96}
+            step={0.1}
             value={tileSize}
             onChange={(e) => setTileSize(Number(e.target.value))}
           />
@@ -1645,7 +1646,7 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
                 ? 'Kliknite na miesto vloženia.'
                 : armedTile
                   ? 'Vkladanie prvku · Escape ukončí nástroj.'
-                  : 'Výber · Ctrl/Shift pridáva prvky · medzerník + ťahanie posúva pohľad.',
+                  : 'Koliesko približuje pri kurzore · Shift + ťahanie posúva pohľad · Ctrl/Cmd pridáva prvky.',
           )}
         </span>
       </div>

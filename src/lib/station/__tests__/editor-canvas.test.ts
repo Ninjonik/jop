@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { moveEditorPieces, selectedEditorPieces, type Cell } from '../editor-operations';
 import { createInitialStationLayout, placePieceAt } from '../layout';
-test('canvas drag moves an entire selected group, blocks occupied drops and Escape cancels an active drag', async (t) => {
+test('canvas preserves group moves, rejects invalid drops, cancels drags, zooms at cursor and Shift-pans without editing', async (t) => {
   const window = new Window();
   const previous = new Map<string, PropertyDescriptor | undefined>();
   for (const [key, value] of Object.entries({
@@ -33,12 +33,14 @@ test('canvas drag moves an entire selected group, blocks occupied drops and Esca
         [1, 1],
         [2, 1],
       ]);
+    const [size, setSize] = useState(48);
     result = layout;
     return createElement(StationCanvas, {
       editorState: layout,
       tiles,
       stateGroups,
-      tileSize: 48,
+      tileSize: size,
+      onFit: setSize,
       selectedCells: selection,
       pendingVariants: [],
       pendingPosition: null,
@@ -121,6 +123,88 @@ test('canvas drag moves an entire selected group, blocks occupied drops and Esca
     board().dispatchEvent(event('pointerup', 72, 216));
   });
   assert.equal(moves, 1);
+  const saved = JSON.stringify(result),
+    view = container.querySelector('.editor-canvas')!;
+  await act(async () => {
+    view.dispatchEvent(
+      new window.PointerEvent('pointerdown', {
+        bubbles: true,
+        clientX: 300,
+        clientY: 100,
+        button: 0,
+        pointerId: 2,
+        shiftKey: true,
+      }),
+    );
+    view.dispatchEvent(
+      new window.PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: 350,
+        clientY: 130,
+        button: 0,
+        pointerId: 2,
+        shiftKey: true,
+      }),
+    );
+    view.dispatchEvent(
+      new window.PointerEvent('pointerup', {
+        bubbles: true,
+        clientX: 350,
+        clientY: 130,
+        button: 0,
+        pointerId: 2,
+        shiftKey: true,
+      }),
+    );
+    view.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  });
+  assert.equal(
+    (board() as unknown as HTMLElement).style.getPropertyValue('--editor-pan-x'),
+    '62px',
+  );
+  assert.equal(JSON.stringify(result), saved);
+  assert.equal(moves, 1);
+  const beforeX = 62,
+    beforeY = 42,
+    anchorX = 220,
+    anchorY = 150;
+  const wheel = new window.WheelEvent('wheel', {
+    bubbles: true,
+    cancelable: true,
+    clientX: anchorX,
+    clientY: anchorY,
+    deltaY: -120,
+  });
+  // happy-dom's WheelEvent omits the inherited mouse coordinates.
+  Object.defineProperties(wheel, { clientX: { value: anchorX }, clientY: { value: anchorY } });
+  await act(async () => {
+    view.dispatchEvent(wheel);
+  });
+  assert.equal(wheel.defaultPrevented, true);
+  const nextSize =
+    Number.parseFloat((board() as unknown as HTMLElement).style.width) / initial.width;
+  const afterX = Number.parseFloat(
+    (board() as unknown as HTMLElement).style.getPropertyValue('--editor-pan-x'),
+  );
+  const afterY = Number.parseFloat(
+    (board() as unknown as HTMLElement).style.getPropertyValue('--editor-pan-y'),
+  );
+  assert.ok(nextSize > 48);
+  assert.ok(
+    Math.abs((anchorX - afterX) / nextSize - (anchorX - beforeX) / 48) < 1e-6,
+    JSON.stringify({
+      nextSize,
+      afterX,
+      afterY,
+      beforeX,
+      beforeY,
+      style: board().getAttribute('style'),
+      clientX: wheel.clientX,
+      rect: view.getBoundingClientRect(),
+    }),
+  );
+  assert.ok(Math.abs((anchorY - afterY) / nextSize - (anchorY - beforeY) / 48) < 1e-6);
+  assert.equal(JSON.stringify(result), saved);
 });
 test('piece library renders every non-filler tile and gives controls accessible names', () => {
   const markup = renderToStaticMarkup(
