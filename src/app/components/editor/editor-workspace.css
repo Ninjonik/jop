@@ -1,5 +1,7 @@
 .station-editor-workspace {
   font-size: 12px;
+  flex: 1;
+  min-height: 0;
 }
 .station-editor-workspace .editor-toolbar {
   display: flex;
@@ -159,4 +161,20 @@
   .station-editor-workspace .editor-canvas {
     min-height: 180px;
   }
+}
+
+.aero-embedded-tool .station-editor-page {
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+}
+.station-editor-workspace .editor-canvas {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+.station-editor-workspace .authoring-caption,
+.station-editor-workspace .editor-toolbar,
+.station-editor-workspace .editor-status {
+  flex-shrink: 0;
 }

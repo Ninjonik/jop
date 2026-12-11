@@ -6,7 +6,7 @@ import {
   wholeEditorSelection,
   type Cell,
 } from '@/lib/station/editor-operations';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import TileSvg from '@/app/components/tiles/TileSvg';
 import type {
@@ -15,6 +15,7 @@ import type {
   TileData,
 } from '@/app/components/tiles/tile-catalog';
 
+import { zoomEditorView } from '@/lib/station/editor-view';
 import { FILLER_TILE_KEY } from '../constants';
 import type {
   EditorState,
@@ -189,6 +190,22 @@ export default function StationCanvas({
   );
   const viewport = useRef<HTMLDivElement>(null),
     board = useRef<HTMLDivElement>(null);
+  const position = useRef({ x: 12, y: 12 });
+  const previousSize = useRef(tileSize);
+  const zoomAnchor = useRef<{ x: number; y: number } | null>(null);
+  const applyPosition = (next: { x: number; y: number }) => {
+    position.current = next;
+    board.current?.style.setProperty('--editor-pan-x', next.x + 'px');
+    board.current?.style.setProperty('--editor-pan-y', next.y + 'px');
+  };
+  useLayoutEffect(() => {
+    const view = viewport.current;
+    if (!view || previousSize.current === tileSize) return;
+    const anchor = zoomAnchor.current ?? { x: view.clientWidth / 2, y: view.clientHeight / 2 };
+    applyPosition(zoomEditorView(position.current, previousSize.current, tileSize, anchor));
+    previousSize.current = tileSize;
+    zoomAnchor.current = null;
+  }, [tileSize]);
   const space = useRef(false),
     suppressClick = useRef(false);
   type Gesture = {
@@ -198,8 +215,8 @@ export default function StationCanvas({
     x: number;
     y: number;
     ids: string[];
-    scrollX: number;
-    scrollY: number;
+    panX: number;
+    panY: number;
     moved: boolean;
   };
   const gesture = useRef<Gesture | null>(null);
@@ -213,22 +230,74 @@ export default function StationCanvas({
     null,
   );
   useEffect(() => {
-    if (fitRequest)
-      onFit(
-        Math.max(
-          12,
-          Math.min(
-            96,
-            Math.floor(
-              Math.min(
-                (viewport.current!.clientWidth - 24) / editorState.width,
-                (viewport.current!.clientHeight - 24) / editorState.height,
-              ),
+    const view = viewport.current;
+    if (!view) return;
+    const fit = () => {
+      if (!view.clientWidth || !view.clientHeight) return;
+      const size = Math.max(
+        4,
+        Math.min(
+          96,
+          Math.floor(
+            Math.min(
+              (view.clientWidth - 24) / editorState.width,
+              (view.clientHeight - 24) / editorState.height,
             ),
           ),
         ),
       );
+      zoomAnchor.current = null;
+      previousSize.current = size;
+      applyPosition({
+        x: (view.clientWidth - editorState.width * size) / 2,
+        y: (view.clientHeight - editorState.height * size) / 2,
+      });
+      onFit(size);
+    };
+    const frame = window.requestAnimationFrame(fit);
+    let previousBounds: { width: number; height: number } | null = null;
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            const width = view.clientWidth,
+              height = view.clientHeight;
+            if (!width || !height) return;
+            if (previousBounds) {
+              applyPosition({
+                x: position.current.x + (width - previousBounds.width) / 2,
+                y: position.current.y + (height - previousBounds.height) / 2,
+              });
+            } else fit();
+            previousBounds = { width, height };
+          });
+    observer?.observe(view);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
   }, [fitRequest, editorState.width, editorState.height, onFit]);
+  useEffect(() => {
+    const view = viewport.current;
+    if (!view) return;
+    const wheel = (event: WheelEvent) => {
+      if ((event.target as HTMLElement).closest('.authoring-menu') || !event.deltaY) return;
+      event.preventDefault();
+      if (gesture.current) return;
+      const delta =
+        event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? view.clientHeight : 1);
+      const next = Math.max(
+        4,
+        Math.min(96, tileSize * Math.exp(-Math.max(-120, Math.min(120, delta)) * 0.002)),
+      );
+      if (next === tileSize) return;
+      const rect = view.getBoundingClientRect();
+      zoomAnchor.current = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+      onFit(next);
+    };
+    view.addEventListener('wheel', wheel, { passive: false });
+    return () => view.removeEventListener('wheel', wheel);
+  }, [tileSize, onFit]);
   const point = (clientX: number, clientY: number): Cell => {
     const box = board.current!.getBoundingClientRect();
     return [
@@ -238,12 +307,14 @@ export default function StationCanvas({
   };
   const pointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (
-      preview ||
       (event.button !== 0 && event.button !== 1) ||
       (event.target as HTMLElement).closest('.authoring-menu')
     )
       return;
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const panning = event.button === 1 || space.current || event.shiftKey;
+    if (preview && !panning) return;
+    if (!panning && (event.ctrlKey || event.metaKey)) return;
+    if (!panning && !board.current?.contains(event.target as Node)) return;
     const [x, y] = point(event.clientX, event.clientY),
       id = parseCellRef(editorState.map[y][x]).pieceId;
     const ids = selectedKeys.has(x + ',' + y)
@@ -252,17 +323,17 @@ export default function StationCanvas({
         ? [id]
         : [];
     gesture.current = {
-      kind: event.button === 1 || space.current ? 'pan' : ids.length ? 'move' : 'select',
+      kind: panning ? 'pan' : ids.length ? 'move' : 'select',
       sx: event.clientX,
       sy: event.clientY,
       x,
       y,
       ids,
-      scrollX: viewport.current!.scrollLeft,
-      scrollY: viewport.current!.scrollTop,
+      panX: position.current.x,
+      panY: position.current.y,
       moved: false,
     };
-    if (event.button === 1 || space.current) event.preventDefault();
+    if (panning) event.preventDefault();
   };
   const pointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
@@ -273,8 +344,7 @@ export default function StationCanvas({
     if (!g.moved) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
     if (g.kind === 'pan') {
-      viewport.current!.scrollLeft = g.scrollX - (event.clientX - g.sx);
-      viewport.current!.scrollTop = g.scrollY - (event.clientY - g.sy);
+      applyPosition({ x: g.panX + event.clientX - g.sx, y: g.panY + event.clientY - g.sy });
       return;
     }
     if (g.kind === 'move')
@@ -297,8 +367,8 @@ export default function StationCanvas({
   const pointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
     if (!g) return;
+    if (g.moved || g.kind === 'pan') suppressClick.current = true;
     if (g.moved) {
-      suppressClick.current = true;
       if (g.kind === 'move') {
         const dx = Math.round((event.clientX - g.sx) / tileSize),
           dy = Math.round((event.clientY - g.sy) / tileSize);
@@ -341,29 +411,28 @@ export default function StationCanvas({
       onBlur={() => {
         space.current = false;
       }}
-      className="editor-canvas relative flex min-h-0 min-w-0 flex-1 items-start overflow-auto bg-neutral-400"
+      className="editor-canvas relative min-h-0 min-w-0 flex-1 overflow-hidden bg-neutral-400"
+      onClickCapture={(event) => {
+        if (suppressClick.current) {
+          event.stopPropagation();
+          suppressClick.current = false;
+        }
+      }}
+      onPointerDown={pointerDown}
+      onPointerMove={pointerMove}
+      onPointerUp={pointerUp}
+      onPointerCancel={cancelGesture}
       onContextMenu={(event) => event.preventDefault()}
     >
       <div
         ref={board}
-        onClickCapture={(event) => {
-          if (suppressClick.current) {
-            event.stopPropagation();
-            suppressClick.current = false;
-          }
-        }}
-        onPointerDown={pointerDown}
-        onPointerMove={pointerMove}
-        onPointerUp={pointerUp}
-        onPointerCancel={cancelGesture}
-        className="relative shrink-0 bg-neutral-500"
+        className="absolute bg-neutral-500"
         style={{
           width: editorState.width * tileSize,
           height: editorState.height * tileSize,
-          marginInline: 'auto',
+          left: 'var(--editor-pan-x, 12px)',
+          top: 'var(--editor-pan-y, 12px)',
           touchAction: 'none',
-          marginTop: 'auto',
-          marginBottom: 'auto',
         }}
       >
         <div

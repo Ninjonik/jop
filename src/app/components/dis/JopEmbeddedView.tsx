@@ -43,9 +43,20 @@ export function JopEmbeddedView({
           </button>
         </div>
       </div>
-      <div className="aero-embedded-tool min-h-0 flex-1 overflow-auto">
+      <div
+        className={`aero-embedded-tool min-h-0 flex-1 ${pathname === '/editor' ? 'flex flex-col overflow-hidden' : 'overflow-auto'}`}
+      >
         <ToolNavigationProvider url={url} onNavigate={onNavigate}>
-          <div key={pathname}>{content}</div>
+          <div
+            key={pathname}
+            className={
+              pathname === '/editor'
+                ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
+                : undefined
+            }
+          >
+            {content}
+          </div>
         </ToolNavigationProvider>
       </div>
     </div>
