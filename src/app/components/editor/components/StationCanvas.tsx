@@ -255,15 +255,21 @@ export default function StationCanvas({
       onFit(size);
     };
     const frame = window.requestAnimationFrame(fit);
-    let fitted = false;
+    let previousBounds: { width: number; height: number } | null = null;
     const observer =
       typeof ResizeObserver === 'undefined'
         ? null
         : new ResizeObserver(() => {
-            if (!fitted && view.clientWidth && view.clientHeight) {
-              fitted = true;
-              fit();
-            }
+            const width = view.clientWidth,
+              height = view.clientHeight;
+            if (!width || !height) return;
+            if (previousBounds) {
+              applyPosition({
+                x: position.current.x + (width - previousBounds.width) / 2,
+                y: position.current.y + (height - previousBounds.height) / 2,
+              });
+            } else fit();
+            previousBounds = { width, height };
           });
     observer?.observe(view);
     return () => {
