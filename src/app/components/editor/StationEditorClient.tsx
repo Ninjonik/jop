@@ -3,8 +3,26 @@ import { apiFetch } from '@/lib/api-client';
 import { downloadBlob } from '@/lib/download';
 import { useTranslation } from '@/lib/i18n/client';
 
-import AuthoringTools from '@/app/components/authoring/AuthoringTools';
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
+import { ActionFeedback } from '@/app/components/ui/DispatcherFeedback';
+import { ResizablePanel } from '@/app/components/ui/ResizablePanel';
+import { useDisAuth } from '@/lib/dis/auth-context';
+import {
+  assertEditorGrid,
+  copyEditorPieces,
+  deleteEditorPieces,
+  editorLayoutIssues,
+  moveEditorPieces,
+  pasteEditorPieces,
+  selectedEditorPieces,
+  wholeEditorSelection,
+  type Cell,
+  type EditorClipboard,
+} from '@/lib/station/editor-operations';
+import { placePieceAt, type StationLayout } from '@/lib/station/layout';
+import { EditorTextField } from './components/EditorTextField';
+import './editor-workspace.css';
+import { useEditorHistory } from './hooks/useEditorHistory';
 
 import Link from '@/lib/link';
 import { useSearchParams } from '@/lib/navigation';
@@ -12,7 +30,11 @@ import type { ChangeEvent, MouseEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { StateGroupRegistry, TileCatalog } from '@/app/components/tiles/tile-catalog';
-import { normalizeStationLayout, type StationDocument } from '@/lib/station/domain';
+import {
+  normalizeStationLayout,
+  stationLayoutSchema,
+  type StationDocument,
+} from '@/lib/station/domain';
 
 import { AhConfigurationFields } from './components/AhConfigurationFields';
 import EditorControls from './components/EditorControls';
@@ -20,7 +42,7 @@ import { LineblockDetectionFields } from './components/LineblockDetectionFields'
 import PlacementToolbar from './components/PlacementToolbar';
 import StationCanvas from './components/StationCanvas';
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './constants';
-import { useResponsiveTileSize } from './hooks/useResponsiveTileSize';
+
 import type {
   EditorState,
   PendingPlacementPosition,
@@ -63,9 +85,11 @@ import {
 interface Props {
   tiles: TileCatalog;
   stateGroups: StateGroupRegistry;
+  initialLayout?: StationLayout;
+  draftId?: string;
 }
 
-export default function StationEditorClient({ tiles, stateGroups }: Props) {
+export default function StationEditorClient({ tiles, stateGroups, initialLayout, draftId }: Props) {
   const t = useTranslation();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get('sessionId')?.trim() ?? '';
@@ -78,9 +102,35 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
   const [jopPieceLinksInput, setJopPieceLinksInput] = useState('');
   const [jopPieceLinksError, setJopPieceLinksError] = useState<string | null>(null);
   const [showTraversablePaths, setShowTraversablePaths] = useState(false);
-  const [editorState, setEditorState] = useState<EditorState>(() =>
-    createInitialEditorState(DEFAULT_WIDTH, DEFAULT_HEIGHT, tiles, stateGroups),
+  const history = useEditorHistory(() =>
+    initialLayout
+      ? structuredClone(initialLayout)
+      : createInitialEditorState(DEFAULT_WIDTH, DEFAULT_HEIGHT, tiles, stateGroups),
   );
+  const resetHistory = history.reset;
+  const editorState = history.state,
+    setEditorState = history.setState;
+  const { profile } = useDisAuth();
+  const [savedLayout, setSavedLayout] = useState<EditorState>(editorState);
+  const revision = useRef<number | undefined>(undefined);
+  const saveLock = useRef(false);
+  const latest = useRef({ editorState, stationKey });
+  useEffect(() => {
+    latest.current = { editorState, stationKey };
+  }, [editorState, stationKey]);
+  const [tileSize, setTileSize] = useState(48),
+    [fitRequest, setFitRequest] = useState(0);
+  const [focus, setFocus] = useState(false),
+    [preview, setPreview] = useState(false);
+  const [feedback, setFeedback] = useState(''),
+    [armedTile, setArmedTile] = useState<string | null>(null);
+  const stamp = useRef<{ x: number; y: number } | null>(null);
+  const [clipboard, setClipboard] = useState<EditorClipboard | null>(null),
+    [pasting, setPasting] = useState(false);
+  const [issuesOpen, setIssuesOpen] = useState(false);
+  const [recovery, setRecovery] = useState<{ layout: EditorState; base: string } | null>(null);
+  const draftScope = `station-editor-draft:1:${profile?.userId ?? 'local'}:${draftId ?? stationKey}`;
+  const dirty = editorState !== savedLayout;
   const [stationLoadError, setStationLoadError] = useState<string | null>(null);
   const [loadedStationKey, setLoadedStationKey] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -93,7 +143,7 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
     null,
   );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const tileSize = useResponsiveTileSize(editorState.width);
+
   const isStationLoading = Boolean(sessionId && stationId) && loadedStationKey !== stationKey;
 
   useEffect(() => {
@@ -117,7 +167,13 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
         }
         if (!active) return;
         const layout = body.station.layout as EditorState;
-        setEditorState({ ...layout, connections: layout.connections ?? {} });
+        const next = { ...layout, connections: layout.connections ?? {} };
+        resetHistory(next);
+        setSavedLayout(next);
+        revision.current = body.station.revision;
+        setSelectedCells([]);
+        setArmedTile(null);
+        setRecovery(null);
         setDraftWidth(layout.width);
         setDraftHeight(layout.height);
         setStationLoadError(null);
@@ -132,16 +188,15 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
     return () => {
       active = false;
     };
-  }, [sessionId, stationId, stationKey]);
+  }, [sessionId, stationId, stationKey, resetHistory]);
 
   const allowedPlacements = useMemo(
     () => getAllowedPlacements(editorState, selectedCells, placementVariants),
     [editorState, placementVariants, selectedCells],
   );
 
-  const selectedPieceIds = [
-    ...new Set(selectedCells.map(([x, y]) => parseCellRef(editorState.map[y]?.[x] ?? '').pieceId)),
-  ].filter((id) => editorState.pieces[id]?.type !== 'filler' && editorState.pieces[id]);
+  const selectedPieceIds = selectedEditorPieces(editorState, selectedCells);
+  const issues = useMemo(() => editorLayoutIssues(editorState), [editorState]);
   const selectedTrackLabels = [
     ...new Set(selectedPieceIds.map((id) => editorState.pieces[id].trackLabel || '-')),
   ];
@@ -157,11 +212,6 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
       return { ...current, pieces };
     });
   };
-
-  const toolbarTileKeys = useMemo(
-    () => Array.from(new Set(allowedPlacements.map((variant) => variant.tileKey))),
-    [allowedPlacements],
-  );
 
   const clearPlacementUi = () => {
     setPendingVariants([]);
@@ -222,6 +272,29 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
   };
 
   const applyPlacement = (variant: PlacementVariant) => {
+    if (stamp.current) {
+      const at = stamp.current;
+      stamp.current = null;
+      try {
+        const next = structuredClone(editorState);
+        const id = placePieceAt(
+          next,
+          variant.tileKey,
+          at.x,
+          at.y,
+          tiles,
+          stateGroups,
+          variant.orientation,
+        );
+        if (!id) throw Error('Prvok sa nezmestí.');
+        setEditorState(next);
+        setSelectedCells([]);
+        clearPlacementUi();
+      } catch (e) {
+        setFeedback(String(e));
+      }
+      return;
+    }
     const tile = tiles[variant.tileKey];
     const minX = Math.min(...selectedCells.map(([x]) => x));
     const minY = Math.min(...selectedCells.map(([, y]) => y));
@@ -273,25 +346,74 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
     setSelectedCells([]);
   };
 
+  const handleMove = (ids: string[], dx: number, dy: number) => {
+    try {
+      const next = moveEditorPieces(editorState, ids, dx, dy, tiles, stateGroups);
+      if (next === editorState) return;
+      setEditorState(next);
+      const chosen = new Set(ids);
+      setSelectedCells(
+        next.map.flatMap((row, y) =>
+          row.flatMap((ref, x) => (chosen.has(parseCellRef(ref).pieceId) ? [[x, y] as Cell] : [])),
+        ),
+      );
+      clearContextMenu();
+      clearPlacementUi();
+      setFeedback('Presun dokončený. Prepojenia zostali zachované.');
+    } catch (e) {
+      setFeedback(e instanceof Error ? e.message : String(e));
+    }
+  };
   const handleTileClick = (x: number, y: number, event: MouseEvent<HTMLButtonElement>) => {
     clearPlacementUi();
     clearContextMenu();
-
-    setSelectedCells((current) => {
-      const key = toCellKey(x, y);
-      const alreadySelected = current.some(([cx, cy]) => toCellKey(cx, cy) === key);
-
-      if (event.ctrlKey || event.metaKey) {
-        return alreadySelected
-          ? current.filter(([cx, cy]) => toCellKey(cx, cy) !== key)
-          : [...current, [x, y]];
+    if (pasting && clipboard) {
+      try {
+        const next = pasteEditorPieces(editorState, clipboard, x, y);
+        setEditorState(next.layout);
+        setSelectedCells(next.cells);
+        setPasting(false);
+        setFeedback('Kópia vložená. Vonkajšie prepojenia skontrolujte pred uložením.');
+      } catch (e) {
+        setFeedback(String(e));
       }
-
-      return alreadySelected && current.length === 1 ? current : [[x, y]];
+      return;
+    }
+    if (armedTile) {
+      const variants = placementVariants.filter(
+        (v) =>
+          v.tileKey === armedTile &&
+          v.usedSpace.every(([dx, dy]) => {
+            const ref = editorState.map[y + dy]?.[x + dx];
+            return ref && editorState.pieces[parseCellRef(ref).pieceId]?.type === 'filler';
+          }),
+      );
+      if (!variants.length) {
+        setFeedback('Prvok sa nezmestí.');
+        return;
+      }
+      stamp.current = { x, y };
+      setPendingPosition({ x, y });
+      setPendingVariants(variants);
+      if (variants.length === 1) applyPlacement(variants[0]);
+      return;
+    }
+    const cells = wholeEditorSelection(editorState, [[x, y]]);
+    setSelectedCells((current) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) {
+        const keys = new Set(cells.map(([cx, cy]) => toCellKey(cx, cy)));
+        const has = cells.every(([cx, cy]) => current.some(([sx, sy]) => sx === cx && sy === cy));
+        return has
+          ? current.filter(([cx, cy]) => !keys.has(toCellKey(cx, cy)))
+          : wholeEditorSelection(editorState, [...current, ...cells]);
+      }
+      return cells;
     });
   };
-
   const handleToolbarTileClick = (tileKey: string) => {
+    setPasting(false);
+    stamp.current = null;
+    setArmedTile(tileKey);
     const variants = allowedPlacements.filter((variant) => variant.tileKey === tileKey);
     if (variants.length === 0) {
       return;
@@ -359,7 +481,7 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
       type: 'application/json',
     });
     void downloadBlob(blob, 'station.json').catch((error: unknown) => {
-      setStationLoadError(error instanceof Error ? error.message : 'Could not save station.');
+      setFeedback(error instanceof Error ? error.message : 'Could not save station.');
     });
   };
 
@@ -369,20 +491,28 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
       return;
     }
 
-    const parsed = JSON.parse(await file.text()) as EditorState;
-    setEditorState(
-      normalizeStationLayout({
-        ...parsed,
-        connections: parsed.connections ?? {},
-      }),
-    );
-    setDraftWidth(parsed.width);
-    setDraftHeight(parsed.height);
-    setSelectedCells([]);
-    clearPlacementUi();
-    clearContextMenu();
-    setPendingConnectionEndpointKey(null);
-    setJopPieceLinksError(null);
+    try {
+      if (file.size > 10000000) throw new Error('Neplatné rozmery alebo obsah plánu.');
+      const parsed = stationLayoutSchema.parse(JSON.parse(await file.text())) as EditorState;
+      assertEditorGrid(parsed, tiles);
+      setArmedTile(null);
+      setPasting(false);
+      setEditorState(
+        normalizeStationLayout({
+          ...parsed,
+          connections: parsed.connections ?? {},
+        }),
+      );
+      setDraftWidth(parsed.width);
+      setDraftHeight(parsed.height);
+      setSelectedCells([]);
+      clearPlacementUi();
+      clearContextMenu();
+      setPendingConnectionEndpointKey(null);
+      setJopPieceLinksError(null);
+    } catch (e) {
+      setFeedback(e instanceof Error ? e.message : String(e));
+    }
     event.target.value = '';
   };
 
@@ -474,7 +604,7 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
           !editorState.connections[pendingConnectionEndpointKey])),
     );
 
-    setSelectedCells([]);
+    setSelectedCells(getPieceCells(editorState, pieceId));
     setContextMenu({
       pieceId,
       endpointKey,
@@ -569,15 +699,18 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
   };
 
   const handleSaveStation = async () => {
-    if (!sessionId || !stationId || isSaving || isStationLoading) return;
+    if (!sessionId || !stationId || saveLock.current || isStationLoading || stationLoadError)
+      return;
+    saveLock.current = true;
     setIsSaving(true);
+    const submitted = editorState;
     try {
       const response = await apiFetch(
         `/api/stations/${encodeURIComponent(sessionId)}/${encodeURIComponent(stationId)}`,
         {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ layout: editorState }),
+          body: JSON.stringify({ layout: editorState, expectedRevision: revision.current }),
         },
       );
       const body = (await response.json()) as
@@ -589,11 +722,21 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
             : 'Could not save station.',
         );
       }
+      if (latest.current.stationKey !== stationKey) return;
       setStationLoadError(null);
-      window.alert(t('Saved {0}.', body.station.stationId));
+      setSavedLayout(submitted);
+      revision.current = body.station.revision;
+      setFeedback(t('Saved {0}.', body.station.stationId));
+      try {
+        if (latest.current.editorState === submitted) localStorage.removeItem(draftScope);
+      } catch {
+        /* Storage is optional. */
+      }
     } catch (error) {
-      setStationLoadError(error instanceof Error ? error.message : 'Could not save station.');
+      if (latest.current.stationKey === stationKey)
+        setFeedback(error instanceof Error ? error.message : 'Could not save station.');
     } finally {
+      saveLock.current = false;
       setIsSaving(false);
     }
   };
@@ -674,47 +817,8 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
       return;
     }
 
-    setEditorState((current) => {
-      const nextPieces = { ...current.pieces };
-      const nextMap = current.map.map((row) => [...row]);
-      const nextConnections = { ...current.connections };
-      const fillerTile = tiles.filler;
-      const targetPiece = current.pieces[contextMenu.pieceId];
-
-      if (!targetPiece || !fillerTile || targetPiece.type === 'filler') {
-        return current;
-      }
-
-      getAllConnectionEndpointKeysForPiece(current, contextMenu.pieceId).forEach((endpointKey) => {
-        const linkedEndpointKey = nextConnections[endpointKey];
-        if (linkedEndpointKey) {
-          delete nextConnections[linkedEndpointKey];
-          delete nextConnections[endpointKey];
-        }
-      });
-
-      nextMap.forEach((row, y) => {
-        row.forEach((value, x) => {
-          const { pieceId } = parseCellRef(value);
-          if (pieceId !== contextMenu.pieceId) {
-            return;
-          }
-
-          const fillerPieceId = createId();
-          nextPieces[fillerPieceId] = createPieceRecord('filler', fillerTile, stateGroups);
-          nextMap[y][x] = `${fillerPieceId}.0`;
-        });
-      });
-
-      delete nextPieces[contextMenu.pieceId];
-
-      return {
-        ...current,
-        pieces: nextPieces,
-        map: nextMap,
-        connections: nextConnections,
-      };
-    });
+    setEditorState(deleteEditorPieces(editorState, [contextMenu.pieceId], tiles, stateGroups));
+    setSelectedCells([]);
 
     if (
       pendingConnectionEndpointKey &&
@@ -977,11 +1081,134 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
     clearContextMenu();
   };
 
+  const checkedRecovery = useRef('');
+  useEffect(() => {
+    if (isStationLoading || stationLoadError || checkedRecovery.current === draftScope) return;
+    const timer = setTimeout(() => {
+      checkedRecovery.current = draftScope;
+      try {
+        const raw = localStorage.getItem(draftScope);
+        if (raw && raw.length < 10000000) {
+          const draft = JSON.parse(raw);
+          if (draft.version === 1 && draft.scope === draftScope) {
+            const result = stationLayoutSchema.safeParse(draft.layout);
+            if (result.success && JSON.stringify(result.data) !== JSON.stringify(savedLayout)) {
+              assertEditorGrid(result.data, tiles);
+              setRecovery({ layout: normalizeStationLayout(result.data), base: draft.base });
+            }
+          }
+        }
+      } catch {
+        /* Browser drafts are optional; malformed drafts never replace a station. */
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [draftScope, isStationLoading, stationLoadError, savedLayout, tiles]);
+  useEffect(() => {
+    if (isStationLoading || stationLoadError || recovery) return;
+    if (!dirty) {
+      if (checkedRecovery.current === draftScope)
+        try {
+          localStorage.removeItem(draftScope);
+        } catch {
+          /* Optional storage. */
+        }
+      return;
+    }
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          draftScope,
+          JSON.stringify({
+            version: 1,
+            scope: draftScope,
+            base: JSON.stringify(savedLayout),
+            layout: editorState,
+          }),
+        );
+      } catch {
+        /* Keep editing available if storage is full. */
+      }
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [editorState, savedLayout, dirty, isStationLoading, stationLoadError, recovery, draftScope]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  const copy = () => {
+    const copied = copyEditorPieces(editorState, selectedPieceIds);
+    if (copied) {
+      setClipboard(copied);
+      setFeedback('Výber skopírovaný. Vloženie vytvorí nové identifikátory.');
+    }
+  };
+  const remove = () => {
+    if (!selectedPieceIds.length) return;
+    if (!window.confirm(t('Odstrániť vybrané prvky a ich prepojenia?'))) return;
+    setEditorState(deleteEditorPieces(editorState, selectedPieceIds, tiles, stateGroups));
+    setSelectedCells([]);
+    clearContextMenu();
+  };
+  const keyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (preview || isStationLoading || stationLoadError) return;
+    if ((event.target as HTMLElement).closest('input,textarea,select,[contenteditable=true]'))
+      return;
+    const key = event.key.toLowerCase(),
+      ctrl = event.ctrlKey || event.metaKey;
+    if (ctrl && key === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) history.redo();
+      else history.undo();
+      setSelectedCells([]);
+      clearContextMenu();
+    } else if (ctrl && key === 'y') {
+      event.preventDefault();
+      history.redo();
+      setSelectedCells([]);
+    } else if (ctrl && key === 'c' && selectedPieceIds.length) {
+      event.preventDefault();
+      copy();
+    } else if (ctrl && key === 'v' && clipboard) {
+      event.preventDefault();
+      setPasting(true);
+      setArmedTile(null);
+    } else if (key === 'escape') {
+      setArmedTile(null);
+      setPasting(false);
+      stamp.current = null;
+      clearPlacementUi();
+      clearContextMenu();
+      setPendingConnectionEndpointKey(null);
+    } else if (key === 'delete' && selectedPieceIds.length) {
+      event.preventDefault();
+      remove();
+    } else if (
+      !ctrl &&
+      selectedPieceIds.length &&
+      ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)
+    ) {
+      event.preventDefault();
+      const n = event.shiftKey ? 5 : 1;
+      handleMove(
+        selectedPieceIds,
+        event.key === 'ArrowLeft' ? -n : event.key === 'ArrowRight' ? n : 0,
+        event.key === 'ArrowUp' ? -n : event.key === 'ArrowDown' ? n : 0,
+      );
+    }
+  };
   return (
     <main
-      className="aero-tool railway-authoring flex h-screen flex-col overflow-hidden bg-[var(--aero-panel-bg)] text-[var(--aero-text)]"
+      className="aero-tool railway-authoring station-editor-workspace flex h-full min-h-0 flex-col overflow-hidden bg-[var(--aero-panel-bg)] text-[var(--aero-text)]"
+      data-focus={focus || preview}
+      onKeyDown={keyDown}
       onClick={() => clearContextMenu()}
-      onContextMenu={(event) => event.preventDefault()}
+      onContextMenu={(e) => e.preventDefault()}
     >
       <header className="authoring-caption">
         <AeroIcon name="edit" size={24} />
@@ -997,176 +1224,432 @@ export default function StationEditorClient({ tiles, stateGroups }: Props) {
           {t('Späť na sieť staníc')}{' '}
         </Link>
       </header>
-      {isStationLoading && (
-        <p role="status" className="px-3 py-1 text-xs">
-          {' '}
-          {t('Načítavam koľajisko…')}{' '}
-        </p>
-      )}
-      {t(stationLoadError) && (
-        <p role="alert" className="px-3 py-1 text-xs text-red-700">
-          {t(stationLoadError)}
-        </p>
-      )}
-      <AuthoringTools id="editor-tools" title={t('Nástroje a prvky koľajiska')}>
-        <EditorControls
-          width={draftWidth}
-          height={draftHeight}
-          pieceIdLookup={pieceIdLookup}
-          jopPieceLinksInput={jopPieceLinksInput}
-          jopPieceLinksError={jopPieceLinksError}
-          onWidthChange={setDraftWidth}
-          onHeightChange={setDraftHeight}
-          onPieceIdLookupChange={setPieceIdLookup}
-          onFindPieceId={handleFindPieceId}
-          onJopPieceLinksInputChange={setJopPieceLinksInput}
-          onHighlightJopPieceLinks={handleHighlightJopPieceLinks}
-          showTraversablePaths={showTraversablePaths}
-          onShowTraversablePathsChange={setShowTraversablePaths}
-          onSet={handleResetBoard}
-          onExpand={handleExpandBoard}
-          onShrink={handleShrinkBoard}
-          layoutWidth={editorState.width}
-          layoutHeight={editorState.height}
-          onImport={() => fileInputRef.current?.click()}
-          onExport={handleExport}
-          onSave={sessionId && stationId && !isStationLoading ? handleSaveStation : undefined}
-          saveLabel={isSaving ? t('Ukladám…') : t('Uložiť koľajisko')}
-        />
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
-          <label htmlFor="editor-track-label">{t('Koľaj')}</label>
+
+      <div className="editor-toolbar">
+        <button
+          className="aero-btn"
+          disabled={!history.canUndo}
+          onClick={() => {
+            history.undo();
+            setSelectedCells([]);
+            clearContextMenu();
+          }}
+        >
+          <AeroIcon name="undo" /> {t('Späť')}
+        </button>
+        <button
+          className="aero-btn"
+          disabled={!history.canRedo}
+          onClick={() => {
+            history.redo();
+            setSelectedCells([]);
+            clearContextMenu();
+          }}
+        >
+          <AeroIcon name="redo" /> {t('Znova')}
+        </button>
+        <button
+          className="aero-btn"
+          aria-pressed={!armedTile && !pasting}
+          onClick={() => {
+            setArmedTile(null);
+            setPasting(false);
+            clearPlacementUi();
+          }}
+        >
+          {t('Výber')}
+        </button>
+        <button className="aero-btn" disabled={!selectedPieceIds.length} onClick={copy}>
+          {t('Kopírovať')}
+        </button>
+        <button
+          className="aero-btn"
+          disabled={!clipboard}
+          aria-pressed={pasting}
+          onClick={() => {
+            setPasting(!pasting);
+            setArmedTile(null);
+          }}
+        >
+          {t('Vložiť')}
+        </button>
+        <button className="aero-btn" disabled={!selectedPieceIds.length} onClick={remove}>
+          <AeroIcon name="delete" /> {t('Odstrániť')}
+        </button>
+        <button className="aero-btn" onClick={() => setFitRequest((n) => n + 1)}>
+          <AeroIcon name="zoomReset" /> {t('Celý plán')}
+        </button>
+        <label>
+          {t('Priblíženie')}{' '}
           <input
-            id="editor-track-label"
-            className="aero-input"
-            maxLength={5}
-            value={trackLabelDraft}
-            onChange={(event) => setTrackLabelDraft(event.target.value)}
+            aria-label={t('Priblíženie')}
+            type="range"
+            min={12}
+            max={96}
+            value={tileSize}
+            onChange={(e) => setTileSize(Number(e.target.value))}
           />
+          {Math.round((tileSize / 48) * 100)}%
+        </label>
+        <button className="aero-btn" aria-pressed={focus} onClick={() => setFocus(!focus)}>
+          <AeroIcon name="expand" /> {t('Veľké plátno')}
+        </button>
+        <button
+          className="aero-btn"
+          aria-pressed={preview}
+          onClick={() => {
+            setPreview(!preview);
+            clearContextMenu();
+            clearPlacementUi();
+          }}
+        >
+          {t('Náhľad')}
+        </button>
+        <button className="aero-btn" onClick={handleExport}>
+          <AeroIcon name="download" /> {t('Stiahnuť plán')}
+        </button>
+        {sessionId && stationId && (
           <button
-            type="button"
             className="aero-btn"
-            disabled={!selectedPieceIds.length || !trackLabelDraft.trim()}
-            onClick={() => assignTrackLabel(trackLabelDraft.trim())}
+            disabled={isSaving || isStationLoading || !!stationLoadError}
+            onClick={handleSaveStation}
           >
-            {t('Priradiť koľaj')}
+            <AeroIcon name="save" /> {t(isSaving ? 'Ukladám…' : 'Uložiť koľajisko')}
+          </button>
+        )}
+      </div>
+      {recovery && (
+        <div className="editor-recovery">
+          <span>{t('K dispozícii je neuložený návrh.')}</span>
+          <button
+            className="aero-btn"
+            disabled={recovery.base !== JSON.stringify(savedLayout)}
+            onClick={() => {
+              setEditorState(recovery.layout);
+              setRecovery(null);
+            }}
+          >
+            {t('Obnoviť návrh')}
           </button>
           <button
-            type="button"
             className="aero-btn"
-            disabled={!selectedPieceIds.length}
-            onClick={() => assignTrackLabel('')}
+            onClick={() => {
+              void downloadBlob(
+                new Blob([JSON.stringify(recovery.layout)], { type: 'application/json' }),
+                'station-draft.json',
+              );
+            }}
           >
-            {t('Odstrániť označenie koľaje')}
+            {t('Stiahnuť návrh')}
           </button>
-          <span>
-            {t(
-              'Výber: {0} · koľaj: {1}',
-              String(selectedPieceIds.length),
-              selectedTrackLabels.join(', ') || '-',
-            )}
-          </span>
-          <span>{t('Viac prvkov vyberiete cez Ctrl/Cmd + kliknutie.')}</span>
+          <button
+            className="aero-btn"
+            onClick={() => {
+              setRecovery(null);
+              try {
+                localStorage.removeItem(draftScope);
+              } catch {
+                /* Optional store. */
+              }
+            }}
+          >
+            {t('Zahodiť návrh')}
+          </button>
+          {recovery.base !== JSON.stringify(savedLayout) && (
+            <span>{t('Zdrojový plán sa zmenil. Návrh môžete stiahnuť na porovnanie.')}</span>
+          )}
         </div>
-        <LineblockDetectionFields
-          layout={editorState}
-          selectedPieceIds={selectedPieceIds}
-          onSelect={(ids) =>
-            setSelectedCells(
-              ids
-                .filter((id) => editorState.pieces[id])
-                .flatMap((id) => getPieceCells(editorState, id)),
-            )
-          }
-          onChange={(id, detection) =>
-            setEditorState((current) => {
-              const piece = { ...current.pieces[id] };
-              if (detection) piece.lineblockDetection = detection;
-              else delete piece.lineblockDetection;
-              return { ...current, pieces: { ...current.pieces, [id]: piece } };
-            })
-          }
-        />
-        {selectedPieceIds.length === 1 ? (
-          <AhConfigurationFields
-            piece={editorState.pieces[selectedPieceIds[0]]}
-            pieces={editorState.pieces}
-            onMirroredChange={(mirrored) =>
-              setEditorState((current) => ({
-                ...current,
-                pieces: {
-                  ...current.pieces,
-                  [selectedPieceIds[0]]: { ...current.pieces[selectedPieceIds[0]], mirrored },
-                },
-              }))
-            }
-            onSignalNameChange={(name) =>
-              setEditorState((current) => ({
-                ...current,
-                pieces: {
-                  ...current.pieces,
-                  [selectedPieceIds[0]]: {
-                    ...current.pieces[selectedPieceIds[0]],
-                    state: {
-                      ...current.pieces[selectedPieceIds[0]].state,
-                      texts: {
-                        ...current.pieces[selectedPieceIds[0]].state.texts,
-                        blocksignaltext: name,
-                      },
-                    },
-                  },
-                },
-              }))
-            }
-            onChange={(ah) =>
-              setEditorState((current) => ({
-                ...current,
-                pieces: {
-                  ...current.pieces,
-                  [selectedPieceIds[0]]: { ...current.pieces[selectedPieceIds[0]], ah },
-                },
-              }))
-            }
+      )}
+      <div className="editor-workspace-body">
+        <ResizablePanel
+          id="station-editor-library"
+          title={t('Prvky koľajiska')}
+          edge="left"
+          defaultSize={230}
+          responsive
+        >
+          <PlacementToolbar
+            tileKeys={Object.keys(tiles)}
+            tiles={tiles}
+            stateGroups={stateGroups}
+            activeTile={armedTile}
+            onSelect={handleToolbarTileClick}
           />
-        ) : null}
-        <div className="authoring-section-title">
-          {' '}
-          {t('Prvky koľajiska · vyberte prvok a kliknite do plánu')}{' '}
-        </div>
-        <PlacementToolbar
-          tileKeys={toolbarTileKeys}
+        </ResizablePanel>
+        <StationCanvas
+          editorState={editorState}
+          onSelectionChange={setSelectedCells}
+          onMove={handleMove}
+          onFit={setTileSize}
+          fitRequest={fitRequest}
+          preview={preview}
+          onFeedback={setFeedback}
           tiles={tiles}
           stateGroups={stateGroups}
-          onSelect={handleToolbarTileClick}
+          tileSize={tileSize}
+          selectedCells={selectedCells}
+          pendingVariants={pendingVariants}
+          pendingPosition={pendingPosition}
+          onTileClick={handleTileClick}
+          onTileContextMenu={handleTileContextMenu}
+          onVariantPick={applyPlacement}
+          contextMenu={contextMenu}
+          pendingConnectionPieceId={pendingConnectionEndpointKey}
+          showTraversablePaths={showTraversablePaths}
+          onContextMenuRotate={handleContextMenuRotate}
+          onContextMenuMirror={handleContextMenuMirror}
+          onContextMenuEditText={handleContextMenuEditText}
+          onContextMenuEditLevelCrossingTimings={handleContextMenuEditLevelCrossingTimings}
+          onContextMenuEditSwitchSpeed={handleContextMenuEditSwitchSpeed}
+          onContextMenuStartConnection={handleContextMenuStartConnection}
+          onContextMenuCancelConnection={handleContextMenuCancelConnection}
+          onContextMenuConnect={handleContextMenuConnect}
+          onContextMenuDisconnect={handleContextMenuDisconnect}
+          onContextMenuRemove={handleContextMenuRemove}
+          onSetRouteControlMode={(routeControlMode) =>
+            updateContextPiece((piece) => ({ ...piece, routeControlMode }))
+          }
         />
-      </AuthoringTools>
-      <StationCanvas
-        editorState={editorState}
-        tiles={tiles}
-        stateGroups={stateGroups}
-        tileSize={tileSize}
-        selectedCells={selectedCells}
-        pendingVariants={pendingVariants}
-        pendingPosition={pendingPosition}
-        onTileClick={handleTileClick}
-        onTileContextMenu={handleTileContextMenu}
-        onVariantPick={applyPlacement}
-        contextMenu={contextMenu}
-        pendingConnectionPieceId={pendingConnectionEndpointKey}
-        showTraversablePaths={showTraversablePaths}
-        onContextMenuRotate={handleContextMenuRotate}
-        onContextMenuMirror={handleContextMenuMirror}
-        onContextMenuEditText={handleContextMenuEditText}
-        onContextMenuEditLevelCrossingTimings={handleContextMenuEditLevelCrossingTimings}
-        onContextMenuEditSwitchSpeed={handleContextMenuEditSwitchSpeed}
-        onContextMenuStartConnection={handleContextMenuStartConnection}
-        onContextMenuCancelConnection={handleContextMenuCancelConnection}
-        onContextMenuConnect={handleContextMenuConnect}
-        onContextMenuDisconnect={handleContextMenuDisconnect}
-        onContextMenuRemove={handleContextMenuRemove}
-        onSetRouteControlMode={(routeControlMode) =>
-          updateContextPiece((piece) => ({ ...piece, routeControlMode }))
-        }
-      />
+
+        <ResizablePanel
+          id="station-editor-properties"
+          title={t('Vlastnosti a prepojenia')}
+          edge="right"
+          defaultSize={310}
+          responsive
+        >
+          <div className="editor-inspector">
+            <h2>
+              {t(
+                'Výber: {0} · koľaj: {1}',
+                String(selectedPieceIds.length),
+                selectedTrackLabels.join(', ') || '-',
+              )}
+            </h2>
+            <p>{t('Ťahajte výber alebo použite šípky. Shift posúva o päť buniek.')}</p>
+            {selectedPieceIds.length === 1 && (
+              <div className="editor-linked-list">
+                <strong>{t(editorState.pieces[selectedPieceIds[0]].type)}</strong>
+                {Object.entries(editorState.pieces[selectedPieceIds[0]].state.texts).map(
+                  ([key, value]) => (
+                    <EditorTextField
+                      key={selectedPieceIds[0] + key}
+                      label={t('Upraviť {0}', key)}
+                      value={value}
+                      onCommit={(text) =>
+                        setEditorState((current) => ({
+                          ...current,
+                          pieces: {
+                            ...current.pieces,
+                            [selectedPieceIds[0]]: {
+                              ...current.pieces[selectedPieceIds[0]],
+                              state: {
+                                ...current.pieces[selectedPieceIds[0]].state,
+                                texts: {
+                                  ...current.pieces[selectedPieceIds[0]].state.texts,
+                                  [key]: text,
+                                },
+                              },
+                            },
+                          },
+                        }))
+                      }
+                    />
+                  ),
+                )}
+                <small>{t('Ďalšie akcie: pravé tlačidlo na prvku.')}</small>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
+              <label htmlFor="editor-track-label">{t('Koľaj')}</label>
+              <input
+                id="editor-track-label"
+                className="aero-input"
+                maxLength={5}
+                value={trackLabelDraft}
+                onChange={(event) => setTrackLabelDraft(event.target.value)}
+              />
+              <button
+                type="button"
+                className="aero-btn"
+                disabled={!selectedPieceIds.length || !trackLabelDraft.trim()}
+                onClick={() => assignTrackLabel(trackLabelDraft.trim())}
+              >
+                {t('Priradiť koľaj')}
+              </button>
+              <button
+                type="button"
+                className="aero-btn"
+                disabled={!selectedPieceIds.length}
+                onClick={() => assignTrackLabel('')}
+              >
+                {t('Odstrániť označenie koľaje')}
+              </button>
+              <span>
+                {t(
+                  'Výber: {0} · koľaj: {1}',
+                  String(selectedPieceIds.length),
+                  selectedTrackLabels.join(', ') || '-',
+                )}
+              </span>
+              <span>{t('Viac prvkov vyberiete cez Ctrl/Cmd + kliknutie.')}</span>
+            </div>
+            <LineblockDetectionFields
+              layout={editorState}
+              selectedPieceIds={selectedPieceIds}
+              onSelect={(ids) =>
+                setSelectedCells(
+                  ids
+                    .filter((id) => editorState.pieces[id])
+                    .flatMap((id) => getPieceCells(editorState, id)),
+                )
+              }
+              onChange={(id, detection) =>
+                setEditorState((current) => {
+                  const piece = { ...current.pieces[id] };
+                  if (detection) piece.lineblockDetection = detection;
+                  else delete piece.lineblockDetection;
+                  return { ...current, pieces: { ...current.pieces, [id]: piece } };
+                })
+              }
+            />
+            {selectedPieceIds.length === 1 ? (
+              <AhConfigurationFields
+                piece={editorState.pieces[selectedPieceIds[0]]}
+                pieces={editorState.pieces}
+                onMirroredChange={(mirrored) =>
+                  setEditorState((current) => ({
+                    ...current,
+                    pieces: {
+                      ...current.pieces,
+                      [selectedPieceIds[0]]: { ...current.pieces[selectedPieceIds[0]], mirrored },
+                    },
+                  }))
+                }
+                onSignalNameChange={(name) =>
+                  setEditorState((current) => ({
+                    ...current,
+                    pieces: {
+                      ...current.pieces,
+                      [selectedPieceIds[0]]: {
+                        ...current.pieces[selectedPieceIds[0]],
+                        state: {
+                          ...current.pieces[selectedPieceIds[0]].state,
+                          texts: {
+                            ...current.pieces[selectedPieceIds[0]].state.texts,
+                            blocksignaltext: name,
+                          },
+                        },
+                      },
+                    },
+                  }))
+                }
+                onChange={(ah) =>
+                  setEditorState((current) => ({
+                    ...current,
+                    pieces: {
+                      ...current.pieces,
+                      [selectedPieceIds[0]]: { ...current.pieces[selectedPieceIds[0]], ah },
+                    },
+                  }))
+                }
+              />
+            ) : null}
+
+            <details open>
+              <summary>{t('Prepojené prvky')}</summary>
+              <div className="editor-linked-list">
+                {[
+                  ...new Set(
+                    selectedPieceIds.flatMap((id) =>
+                      getAllConnectionEndpointKeysForPiece(editorState, id).flatMap((key) =>
+                        getConnectedPieceIdsForEndpointKey(editorState, key),
+                      ),
+                    ),
+                  ),
+                ].map((id) => (
+                  <button
+                    key={id}
+                    className="aero-btn"
+                    onClick={() => {
+                      setSelectedCells(getPieceCells(editorState, id));
+                      setFeedback(t('Zvýraznený prepojený prvok.'));
+                    }}
+                  >
+                    {t(editorState.pieces[id]?.type ?? id)} ·{' '}
+                    {Object.values(editorState.pieces[id]?.state.texts ?? {})
+                      .filter(Boolean)
+                      .join(' ')}
+                  </button>
+                ))}
+              </div>
+            </details>
+            <details open={issuesOpen} onToggle={(e) => setIssuesOpen(e.currentTarget.open)}>
+              <summary>
+                {t('Kontrola plánu')} ({issues.length})
+              </summary>
+              <div className="editor-linked-list">
+                {issues.map((issue, index) => (
+                  <button
+                    key={index}
+                    className="aero-btn"
+                    onClick={() => setSelectedCells(getPieceCells(editorState, issue.pieceId))}
+                  >
+                    {t(issue.message)}
+                  </button>
+                ))}
+                {!issues.length && (
+                  <p>
+                    {t('Nenašli sa poškodené odkazy. Fyzické pokrytie snímačov overte v Robloxe.')}
+                  </p>
+                )}
+              </div>
+            </details>
+            <details>
+              <summary>{t('Súbor, rozmery a technické nástroje')}</summary>{' '}
+              <EditorControls
+                width={draftWidth}
+                height={draftHeight}
+                pieceIdLookup={pieceIdLookup}
+                jopPieceLinksInput={jopPieceLinksInput}
+                jopPieceLinksError={jopPieceLinksError}
+                onWidthChange={setDraftWidth}
+                onHeightChange={setDraftHeight}
+                onPieceIdLookupChange={setPieceIdLookup}
+                onFindPieceId={handleFindPieceId}
+                onJopPieceLinksInputChange={setJopPieceLinksInput}
+                onHighlightJopPieceLinks={handleHighlightJopPieceLinks}
+                showTraversablePaths={showTraversablePaths}
+                onShowTraversablePathsChange={setShowTraversablePaths}
+                onSet={handleResetBoard}
+                onExpand={handleExpandBoard}
+                onShrink={handleShrinkBoard}
+                layoutWidth={editorState.width}
+                layoutHeight={editorState.height}
+                onImport={() => fileInputRef.current?.click()}
+                onExport={handleExport}
+                onSave={sessionId && stationId && !isStationLoading ? handleSaveStation : undefined}
+                saveLabel={isSaving ? t('Ukladám…') : t('Uložiť koľajisko')}
+              />
+            </details>
+          </div>
+        </ResizablePanel>
+      </div>
+      <div className="editor-status">
+        <span>{t(dirty ? 'Neuložené zmeny' : 'Bez neuložených zmien')}</span>
+        <span>
+          {t(
+            isStationLoading
+              ? 'Načítavam koľajisko…'
+              : pasting
+                ? 'Kliknite na miesto vloženia.'
+                : armedTile
+                  ? 'Vkladanie prvku · Escape ukončí nástroj.'
+                  : 'Výber · Ctrl/Shift pridáva prvky · medzerník + ťahanie posúva pohľad.',
+          )}
+        </span>
+      </div>
+      <ActionFeedback message={stationLoadError || t(feedback)} error={!!stationLoadError} />
       <input
         ref={fileInputRef}
         type="file"

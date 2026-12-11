@@ -869,6 +869,7 @@ export const renameStationSchema = z.object({
 });
 
 export const updateStationLayoutSchema = z.object({
+  expectedRevision: z.number().int().nonnegative().optional(),
   layout: stationLayoutSchema,
 });
 
