@@ -5699,76 +5699,88 @@ export const stationService = {
     sessionId: string,
     stationId: string,
     layout: StationDocument['layout'],
+    expectedRevision?: number,
   ) {
-    const [rawSession, station] = await Promise.all([
-      sessionRepository.findById(sessionId),
-      stationRepository.findBySessionAndStationId(sessionId, stationId),
-    ]);
-    if (!rawSession) throw new Error('Session not found.');
-    if (!station) throw new Error('Station not found.');
-
-    const session = ensureSessionRuntimeState(rawSession);
-    if (Object.keys(session.runtime.trains).length > 0) {
-      throw new Error('Station layouts can only be edited when the session has no trains.');
-    }
-    if (
-      Object.values(session.runtime.physicalOccupations).some(
-        (occupation) => occupation.stationId === stationId && occupation.occupied,
-      )
-    ) {
-      throw new Error('Station layouts can only be edited when they have no physical occupations.');
-    }
-    if (
-      Object.keys(station.runtime.pendingActions).length > 0 ||
-      Object.keys(station.runtime.activeTrainRoutes).length > 0 ||
-      station.runtime.routeSelection
-    ) {
-      throw new Error(
-        'Cancel or complete active station actions and routes before editing its layout.',
-      );
-    }
-    const nextLayout = serializeStationLayout(deserializeStationLayout(layout));
-    for (const link of Object.values(session.topology.lineblockLinks)) {
-      const endpoint =
-        link.a.stationId === stationId ? link.a : link.b.stationId === stationId ? link.b : null;
-      if (!endpoint) continue;
-      const piece = nextLayout.pieces[endpoint.pieceId];
-      const previousPiece = station.layout.pieces[endpoint.pieceId];
-      if (!piece || !isLineblockPieceType(piece.type) || piece.type !== previousPiece?.type) {
+    return serializeSessionMutation(sessionId, async () => {
+      const [rawSession, station] = await Promise.all([
+        sessionRepository.findById(sessionId),
+        stationRepository.findBySessionAndStationId(sessionId, stationId),
+      ]);
+      if (!rawSession) throw new Error('Session not found.');
+      if (!station) throw new Error('Station not found.');
+      if (expectedRevision !== undefined && station.revision !== expectedRevision) {
         throw new Error(
-          'Disconnect the affected lineblock before removing it or changing its type.',
+          'Station changed since loading. Export your draft and reopen the station before saving.',
         );
       }
-      const previousAh = ahConfiguration(previousPiece);
-      const nextAh = ahConfiguration(piece);
-      if (
-        previousAh?.variant !== nextAh?.variant ||
-        previousAh?.arrangement !== nextAh?.arrangement
-      )
-        throw new Error('Disconnect the AH link before changing its model or section arrangement.');
-      const ah = session.runtime.lineblocks[link.id]?.ah;
-      if (
-        previousAh &&
-        ah &&
-        (!ahAllFree(ah, previousAh) || ah.locked.a || ah.locked.b || ah.callOn.a || ah.callOn.b)
-      )
-        throw new Error(
-          'Clear the AH sections and finish its movements before editing this layout.',
-        );
-      // Layout authoring must not reset consent at just one end of a live link.
-      piece.state.groups.lineblock = { ...previousPiece.state.groups.lineblock };
-    }
 
-    station.layout = nextLayout;
-    ensureStationRuntimeState(station);
-    station.runtime.switchAlignments = {};
-    station.runtime.activePrivolavaciaSignals = {};
-    station.runtime.privolavaciaSelection = null;
-    applyRuntimeState(station);
-    bumpRevision(station);
-    await saveStation(station);
-    globalThis.__jopStationCatalogues?.delete(sessionId);
-    return station;
+      const session = ensureSessionRuntimeState(rawSession);
+      if (Object.keys(session.runtime.trains).length > 0) {
+        throw new Error('Station layouts can only be edited when the session has no trains.');
+      }
+      if (
+        Object.values(session.runtime.physicalOccupations).some(
+          (occupation) => occupation.stationId === stationId && occupation.occupied,
+        )
+      ) {
+        throw new Error(
+          'Station layouts can only be edited when they have no physical occupations.',
+        );
+      }
+      if (
+        Object.keys(station.runtime.pendingActions).length > 0 ||
+        Object.keys(station.runtime.activeTrainRoutes).length > 0 ||
+        station.runtime.routeSelection
+      ) {
+        throw new Error(
+          'Cancel or complete active station actions and routes before editing its layout.',
+        );
+      }
+      const nextLayout = serializeStationLayout(deserializeStationLayout(layout));
+      for (const link of Object.values(session.topology.lineblockLinks)) {
+        const endpoint =
+          link.a.stationId === stationId ? link.a : link.b.stationId === stationId ? link.b : null;
+        if (!endpoint) continue;
+        const piece = nextLayout.pieces[endpoint.pieceId];
+        const previousPiece = station.layout.pieces[endpoint.pieceId];
+        if (!piece || !isLineblockPieceType(piece.type) || piece.type !== previousPiece?.type) {
+          throw new Error(
+            'Disconnect the affected lineblock before removing it or changing its type.',
+          );
+        }
+        const previousAh = ahConfiguration(previousPiece);
+        const nextAh = ahConfiguration(piece);
+        if (
+          previousAh?.variant !== nextAh?.variant ||
+          previousAh?.arrangement !== nextAh?.arrangement
+        )
+          throw new Error(
+            'Disconnect the AH link before changing its model or section arrangement.',
+          );
+        const ah = session.runtime.lineblocks[link.id]?.ah;
+        if (
+          previousAh &&
+          ah &&
+          (!ahAllFree(ah, previousAh) || ah.locked.a || ah.locked.b || ah.callOn.a || ah.callOn.b)
+        )
+          throw new Error(
+            'Clear the AH sections and finish its movements before editing this layout.',
+          );
+        // Layout authoring must not reset consent at just one end of a live link.
+        piece.state.groups.lineblock = { ...previousPiece.state.groups.lineblock };
+      }
+
+      station.layout = nextLayout;
+      ensureStationRuntimeState(station);
+      station.runtime.switchAlignments = {};
+      station.runtime.activePrivolavaciaSignals = {};
+      station.runtime.privolavaciaSelection = null;
+      applyRuntimeState(station);
+      bumpRevision(station);
+      await saveStation(station);
+      globalThis.__jopStationCatalogues?.delete(sessionId);
+      return station;
+    });
   },
 
   async removeStation(sessionId: string, stationId: string) {

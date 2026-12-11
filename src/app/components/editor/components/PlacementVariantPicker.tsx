@@ -18,7 +18,7 @@ export default function PlacementVariantPicker({ variants, position, tileSize, o
 
   return (
     <div
-      className="absolute z-20 flex gap-1 border border-[var(--aero-panel-border)] bg-[var(--aero-panel-bg)] p-1"
+      className="authoring-menu absolute z-20 flex gap-1 border border-[var(--aero-panel-border)] bg-[var(--aero-panel-bg)] p-1"
       style={{
         left: position.x * tileSize,
         top: Math.max(0, position.y * tileSize - 40),

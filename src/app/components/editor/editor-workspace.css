@@ -1,0 +1,162 @@
+.station-editor-workspace {
+  font-size: 12px;
+}
+.station-editor-workspace .editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--aero-panel-border);
+  background: var(--aero-ribbon-bg);
+}
+.station-editor-workspace .editor-toolbar label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.station-editor-workspace .editor-toolbar input[type='range'] {
+  width: 80px;
+}
+.station-editor-workspace .editor-workspace-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.station-editor-workspace .editor-workspace-body > .aero-resizable-panel {
+  min-width: 0;
+  max-width: 40%;
+}
+.station-editor-workspace .editor-library {
+  padding: 8px;
+  display: grid;
+  gap: 8px;
+}
+.station-editor-workspace .editor-library label,
+.station-editor-workspace .editor-inspector label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.station-editor-workspace .editor-library input,
+.station-editor-workspace .editor-library select {
+  width: 100%;
+  min-width: 0;
+}
+.station-editor-workspace .editor-library-items {
+  display: grid;
+  gap: 5px;
+}
+.station-editor-workspace .editor-library-piece {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  padding: 5px;
+  border: 1px solid var(--aero-panel-border);
+  background: var(--aero-input-bg, var(--aero-panel-bg));
+  border-radius: 3px;
+  min-width: 0;
+  color: var(--aero-text);
+}
+.station-editor-workspace .editor-library-piece:hover,
+.station-editor-workspace .editor-library-piece[aria-pressed='true'] {
+  background: var(--aero-selection-bg, var(--aero-ribbon-bg));
+  border-color: var(--aero-link-color, #448bcc);
+}
+.station-editor-workspace .editor-library-symbol {
+  width: 64px;
+  height: 40px;
+  flex-shrink: 0;
+  background: #b4bdc0;
+}
+.station-editor-workspace .editor-library-piece span {
+  overflow-wrap: anywhere;
+}
+.station-editor-workspace .editor-library-piece small {
+  display: block;
+  opacity: 0.75;
+  font-size: 11px;
+}
+.station-editor-workspace .editor-inspector {
+  padding: 10px;
+  display: grid;
+  gap: 12px;
+}
+.station-editor-workspace .editor-inspector h2 {
+  font-size: 12px;
+  font-weight: 600;
+}
+.station-editor-workspace .editor-inspector input,
+.station-editor-workspace .editor-inspector textarea,
+.station-editor-workspace .editor-inspector select {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+.station-editor-workspace .editor-inspector > div {
+  min-width: 0;
+}
+.station-editor-workspace .editor-inspector .flex {
+  flex-wrap: wrap;
+}
+.station-editor-workspace .editor-inspector details {
+  border-top: 1px solid var(--aero-panel-border);
+  padding-top: 7px;
+}
+.station-editor-workspace .editor-inspector summary {
+  cursor: pointer;
+}
+.station-editor-workspace .editor-linked-list {
+  display: grid;
+  gap: 5px;
+}
+.station-editor-workspace .editor-linked-list button {
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.station-editor-workspace .editor-status {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--aero-panel-border);
+  background: var(--aero-ribbon-bg);
+  flex-wrap: wrap;
+}
+.station-editor-workspace .editor-canvas {
+  background: #b4bdc0;
+  padding: 12px;
+}
+.station-editor-workspace .editor-canvas > div {
+  background: #b4bdc0;
+}
+.station-editor-workspace .editor-recovery {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  background: var(--aero-ribbon-bg);
+}
+.station-editor-workspace[data-focus='true'] .editor-workspace-body > .aero-resizable-panel {
+  display: none;
+}
+@media (max-width: 850px) {
+  .station-editor-workspace .editor-workspace-body {
+    flex-direction: column;
+  }
+  .station-editor-workspace .editor-workspace-body > .aero-resizable-panel {
+    max-width: 100%;
+    max-height: 28%;
+  }
+  .station-editor-workspace .editor-library-items {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  }
+  .station-editor-workspace .editor-canvas {
+    min-height: 180px;
+  }
+}

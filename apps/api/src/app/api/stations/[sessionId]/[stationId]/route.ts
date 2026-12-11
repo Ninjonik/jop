@@ -1,3 +1,6 @@
+import { jsonErrorResponse, parseJsonRequest } from '@/lib/server/http';
+import { stationService } from '@/lib/server/services/station-service';
+import type { StationDocument } from '@/lib/station/domain';
 import {
   deserializeStationLayout,
   renameStationSchema,
@@ -5,9 +8,6 @@ import {
   stationIdSchema,
   updateStationLayoutSchema,
 } from '@/lib/station/domain';
-import type { StationDocument } from '@/lib/station/domain';
-import { jsonErrorResponse, parseJsonRequest } from '@/lib/server/http';
-import { stationService } from '@/lib/server/services/station-service';
 
 export const runtime = 'nodejs';
 
@@ -33,7 +33,7 @@ export async function GET(_request: Request, { params }: StationRouteProps) {
             message: 'Station not found.',
           },
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -65,6 +65,7 @@ export async function PUT(request: Request, { params }: StationRouteProps) {
       sessionIdSchema.parse(sessionId),
       stationIdSchema.parse(stationId),
       deserializeStationLayout(body.layout as StationDocument['layout']),
+      body.expectedRevision,
     );
     return Response.json({ station });
   } catch (error) {
@@ -75,7 +76,10 @@ export async function PUT(request: Request, { params }: StationRouteProps) {
 export async function DELETE(_request: Request, { params }: StationRouteProps) {
   try {
     const { sessionId, stationId } = await params;
-    await stationService.removeStation(sessionIdSchema.parse(sessionId), stationIdSchema.parse(stationId));
+    await stationService.removeStation(
+      sessionIdSchema.parse(sessionId),
+      stationIdSchema.parse(stationId),
+    );
     return new Response(null, { status: 204 });
   } catch (error) {
     return jsonErrorResponse(error);
