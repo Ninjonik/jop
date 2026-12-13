@@ -43,6 +43,9 @@ test('editor displays assigned tracks after a saved layout is reloaded without s
         onContextMenuDisconnect={noop}
         onContextMenuRemove={noop}
         onSetRouteControlMode={noop}
+        onSetSignalRole={noop}
+        onSetSignalAnnouncesNext={noop}
+        onSetSignalBrakingDistance={noop}
       />,
     );
   const markup = render();

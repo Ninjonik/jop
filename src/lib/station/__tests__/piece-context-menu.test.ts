@@ -67,6 +67,9 @@ test('opening the route-mode dropdown stays inside the menu; choosing and outsid
             onConnect: close,
             onDisconnect: close,
             onRemove: close,
+            onSetSignalRole: () => {},
+            onSetSignalAnnouncesNext: () => {},
+            onSetSignalBrakingDistance: () => {},
             onSetRouteControlMode: (mode) => {
               selected.push(mode);
               close();

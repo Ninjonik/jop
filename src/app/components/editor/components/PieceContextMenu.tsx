@@ -21,6 +21,9 @@ interface Props {
   onDisconnect: () => void;
   onRemove: () => void;
   onSetRouteControlMode: (mode: 'shunt' | 'train') => void;
+  onSetSignalRole: (role: 'departure' | 'route') => void;
+  onSetSignalAnnouncesNext: (value: boolean) => void;
+  onSetSignalBrakingDistance: (value: 'normal' | 'short' | 'repeated') => void;
 }
 
 const VIEWPORT_MARGIN = 8;
@@ -39,6 +42,9 @@ export default function PieceContextMenu({
   onDisconnect,
   onRemove,
   onSetRouteControlMode,
+  onSetSignalRole,
+  onSetSignalAnnouncesNext,
+  onSetSignalBrakingDistance,
 }: Props) {
   const t = useTranslation();
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -136,6 +142,50 @@ export default function PieceContextMenu({
             <option value="train">{t('Vlakové cesty')}</option>
           </select>
         </label>
+      ) : null}
+      {contextMenu.signalRole !== undefined ? (
+        <>
+          <label className="grid gap-1 border-b border-[var(--aero-panel-border)] px-2 py-2 text-sm">
+            {t('Funkcia návestidla')}
+            <select
+              className="aero-select"
+              value={contextMenu.signalRole}
+              onChange={(e) => onSetSignalRole(e.target.value as 'departure' | 'route')}
+            >
+              <option value="departure">{t('Odchodové návestidlo')}</option>
+              <option value="route">{t('Cestové návestidlo')}</option>
+            </select>
+          </label>
+          {contextMenu.signalRole === 'route' ? (
+            <label className="flex items-center gap-2 border-b border-[var(--aero-panel-border)] px-2 py-2 text-sm">
+              <input
+                type="checkbox"
+                checked={contextMenu.signalAnnouncesNext !== false}
+                onChange={(e) => onSetSignalAnnouncesNext(e.target.checked)}
+              />
+              {t('Predzvestí nasledujúce hlavné návestidlo')}
+            </label>
+          ) : null}
+          <label className="grid gap-1 border-b border-[var(--aero-panel-border)] px-2 py-2 text-sm">
+            {t('Zábrzdná vzdialenosť k ďalšiemu návestidlu')}
+            <select
+              className="aero-select"
+              value={contextMenu.signalBrakingDistance ?? 'normal'}
+              onChange={(e) =>
+                onSetSignalBrakingDistance(e.target.value as 'normal' | 'short' | 'repeated')
+              }
+            >
+              <option value="normal">{t('Štandardná')}</option>
+              <option value="short">{t('Kratšia – dva biele pásy (Z1 čl. 71)')}</option>
+              <option value="repeated">{t('Nedostatočná – opakovanie návesti (Z1 čl. 72)')}</option>
+            </select>
+            <small className="max-w-80 whitespace-normal">
+              {t(
+                'Čl. 71 vyžaduje označenie na fyzickom návestidle. Čl. 72 opakuje ďalšie zníženie rýchlosti bielym svetlom; návesť Stoj zostáva zachovaná.',
+              )}
+            </small>
+          </label>
+        </>
       ) : null}
       {contextMenu.isTrackCrossing ? (
         <button

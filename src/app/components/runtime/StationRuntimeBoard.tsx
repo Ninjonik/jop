@@ -1,6 +1,7 @@
 'use client';
 import { apiFetch } from '@/lib/api-client';
 import { isTrainRouteButton } from '@/lib/station/layout';
+import { isMainRouteSignal } from '@/lib/station/main-signal';
 import { AhTileControls } from './AhTileControls';
 
 import { StationReminders } from '@/app/components/dis/StationReminders';
@@ -320,7 +321,8 @@ export default function StationRuntimeBoard({
     const piece = station.layout.pieces[pieceId];
     const canStart =
       control === 'normal'
-        ? ['premainSignal', 'premainSignalNoOcp', 'departureButton'].includes(piece?.type)
+        ? isMainRouteSignal(piece) ||
+          ['premainSignal', 'premainSignalNoOcp', 'departureButton'].includes(piece?.type)
         : [
             'departureButton',
             'shuntButton',
@@ -1144,6 +1146,32 @@ export default function StationRuntimeBoard({
                 />
               ) : null}
 
+              {isMainRouteSignal(piece) ? (
+                <button
+                  type="button"
+                  aria-label={t(
+                    'Vlaková cesta od / k návestidlu {0}',
+                    piece.state.texts.text || pieceId,
+                  )}
+                  disabled={isPiecePending}
+                  onClick={() => {
+                    if (station.runtime.privolavaciaSelection) {
+                      void submitPrivolavaciaInteract(pieceId, 'left');
+                      return;
+                    }
+                    void submitRouteInteract(pieceId, 'left', 'normal');
+                  }}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    if (hasActivePrivolavaciaSignal(pieceId)) {
+                      void submitPrivolavaciaInteract(pieceId, 'right');
+                      return;
+                    }
+                    handleRouteContextMenu(pieceId, 'normal');
+                  }}
+                  className="pointer-events-auto absolute inset-0 cursor-pointer border border-transparent bg-transparent disabled:cursor-wait"
+                />
+              ) : null}
               {piece.type === 'departureButton' ? (
                 <>
                   <button

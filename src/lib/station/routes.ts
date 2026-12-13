@@ -15,6 +15,7 @@ import {
   parseCellRef,
   transformPoint,
 } from './layout';
+import { isMainRouteSignal } from './main-signal';
 import {
   getPieceAnchor,
   getPieceCells,
@@ -144,7 +145,7 @@ function getTraversalTile(pieceType: string, tiles: TileCatalog) {
   return fallbackType ? tiles[fallbackType] : tile;
 }
 
-function getSignalFacingDirection(
+export function getSignalFacingDirection(
   pieceType: string,
   rotation: 0 | 180,
 ): RuntimeRouteDirection | null {
@@ -806,6 +807,24 @@ function findAdjacentDepartureSignal(station: StationDocument, departureButtonPi
     'findAdjacentDepartureSignal:' + JSON.stringify([departureButtonPieceId]),
     () => calculateFindAdjacentDepartureSignal(station, departureButtonPieceId),
   );
+}
+
+/** The existing green/white departure control also serves a cestové signal. */
+function getFacingMainRouteTarget(
+  station: StationDocument,
+  pieceId: string,
+  direction: RuntimeRouteDirection,
+) {
+  const piece = station.layout.pieces[pieceId];
+  const signalId = isMainRouteSignal(piece)
+    ? pieceId
+    : piece?.type === 'departureButton'
+      ? findAdjacentDepartureSignal(station, pieceId)
+      : null;
+  const signal = signalId ? station.layout.pieces[signalId] : null;
+  return signal && getSignalFacingDirection(signal.type, signal.rotation) === direction
+    ? signalId
+    : null;
 }
 
 function calculateFindAdjacentDepartureSignal(
@@ -1533,7 +1552,7 @@ export function getOutboundRoutePremainPieceId(
     route.signalPieceIds.find(
       (pieceId) =>
         isPremainSignalPieceType(station.layout.pieces[pieceId]?.type) &&
-        (route.routeClass !== 'premain-to-platform' || pieceId !== route.sourcePieceId),
+        pieceId !== route.sourcePieceId,
     ) ?? null
   );
 }
@@ -1541,6 +1560,7 @@ export function getOutboundRoutePremainPieceId(
 export type SignalRoutePlan = {
   nextSignalPieceId: string | null;
   clearsStation: boolean;
+  announcesNext?: boolean;
 };
 
 type NormalSignalAspect = 'danger' | 'caution' | 'departure';
@@ -1629,9 +1649,13 @@ function getOrderedFacingSignals(station: StationDocument, route: ActiveTrainRou
       );
     })
     .sort((leftId, rightId) => {
-      const leftX = getPieceCenter(station.layout, leftId).x;
-      const rightX = getPieceCenter(station.layout, rightId).x;
-      return (leftX - rightX) * directionSign;
+      const leftIndex = route.path.findIndex((step) => step.pieceId === leftId);
+      const rightIndex = route.path.findIndex((step) => step.pieceId === rightId);
+      if (leftIndex >= 0 && rightIndex >= 0) return leftIndex - rightIndex;
+      return (
+        (getPieceCenter(station.layout, leftId).x - getPieceCenter(station.layout, rightId).x) *
+        directionSign
+      );
     });
 }
 
@@ -1772,8 +1796,9 @@ export function buildSignalRoutePlans(
 
       const platformKey = getPlatformRouteKey(station, route, tiles);
       plans.set(pieceId, {
-        nextSignalPieceId:
-          route.routeClass === 'premain-to-platform' && platformKey
+        nextSignalPieceId: getFacingMainRouteTarget(station, route.targetPieceId, route.direction)
+          ? getFacingMainRouteTarget(station, route.targetPieceId, route.direction)
+          : route.routeClass === 'premain-to-platform' && platformKey
             ? (outboundStartByPlatform.get(platformKey) ?? null)
             : null,
         clearsStation:
@@ -1783,6 +1808,10 @@ export function buildSignalRoutePlans(
     });
   });
 
+  for (const [pieceId, plan] of plans) {
+    const piece = station.layout.pieces[pieceId];
+    if (piece?.signalRole === 'route') plan.announcesNext = piece.signalAnnouncesNext !== false;
+  }
   return plans;
 }
 
@@ -1802,7 +1831,7 @@ function resolveSignalAspect(
     return 'danger';
   }
 
-  if (plan.clearsStation) {
+  if (plan.clearsStation || plan.announcesNext === false) {
     resolved.set(pieceId, 'departure');
     return 'departure';
   }
@@ -2050,7 +2079,11 @@ export function applyActiveRouteVisualState(station: StationDocument, tiles: Til
     }
 
     piece.state.groups.signal = {
-      state: resolveSignalAspect(pieceId, signalPlans, resolvedAspects, new Set()),
+      state:
+        isMainRouteSignal(piece) &&
+        resolveSignalAspect(pieceId, signalPlans, resolvedAspects, new Set()) === 'caution'
+          ? 'departure'
+          : resolveSignalAspect(pieceId, signalPlans, resolvedAspects, new Set()),
       variant: 'normal',
     };
   });
@@ -2291,16 +2324,23 @@ function* searchRoute(
   if (!sourcePiece || !targetPiece) {
     throw new Error('Route endpoints were not found.');
   }
+  const sourceIsMain = isMainRouteSignal(sourcePiece);
+  const targetIsMain = isMainRouteSignal(targetPiece);
+  const startsAtPremain = isPremainSignalPieceType(sourcePiece.type);
+  const direction = getRouteDirection(station, sourcePieceId, targetPieceId);
+  const targetEndsAtMain =
+    routeType === 'normal' && getFacingMainRouteTarget(station, targetPieceId, direction) !== null;
 
   if (routeType === 'shunt' && (isTrainRouteButton(sourcePiece) || isTrainRouteButton(targetPiece)))
     throw new Error('Train route buttons cannot be used for shunting routes.');
   const routeClass: RuntimeRouteClass =
     routeType === 'shunt'
       ? 'shunt'
-      : isPremainSignalPieceType(sourcePiece.type)
-        ? 'premain-to-platform'
-        : 'platform-to-premain';
-  const direction = getRouteDirection(station, sourcePieceId, targetPieceId);
+      : targetEndsAtMain || (sourceIsMain && !isPremainSignalPieceType(targetPiece.type))
+        ? 'signal-to-signal'
+        : isPremainSignalPieceType(sourcePiece.type)
+          ? 'premain-to-platform'
+          : 'platform-to-premain';
   const directionSign = normalizeDirection(direction);
   const targetUsesShuntControl =
     routeClass === 'premain-to-platform' &&
@@ -2312,7 +2352,9 @@ function* searchRoute(
   const startTraversal =
     routeType === 'shunt'
       ? shuntSource?.traversal
-      : routeClass === 'premain-to-platform'
+      : sourceIsMain ||
+          routeClass === 'premain-to-platform' ||
+          isPremainSignalPieceType(sourcePiece.type)
         ? {
             pieceId: sourcePieceId,
             entry: direction === 'left-to-right' ? { x: -1, y: 0 } : { x: 1, y: 0 },
@@ -2320,20 +2362,34 @@ function* searchRoute(
         : getDepartureSignalTraversal(station, sourcePieceId);
 
   const targetTraversal =
-    routeType === 'shunt' && targetPiece.type === 'shuntSignalButtonBuffer'
-      ? getTerminalTargetTraversal(station, targetPieceId, directionSign)
-      : routeType === 'shunt' && targetPiece.type !== 'departureButton'
-        ? getInlineTargetTraversal(station, targetPieceId, sourcePieceId)
-        : (routeClass === 'premain-to-platform' &&
-              targetPiece.type === 'departureButton' &&
-              !targetUsesShuntControl) ||
-            routeType === 'shunt'
-          ? getArrivalTargetTraversal(station, targetPieceId)
-          : getInlineTargetTraversal(station, targetPieceId, sourcePieceId);
+    routeType === 'shunt' &&
+    targetPiece.type === 'departureButton' &&
+    getFacingMainRouteTarget(station, targetPieceId, direction)
+      ? getInlineTargetTraversal(station, targetPieceId, sourcePieceId)
+      : routeType === 'shunt' && targetPiece.type === 'shuntSignalButtonBuffer'
+        ? getTerminalTargetTraversal(station, targetPieceId, directionSign)
+        : routeType === 'shunt' && targetPiece.type !== 'departureButton'
+          ? getInlineTargetTraversal(station, targetPieceId, sourcePieceId)
+          : (routeClass === 'premain-to-platform' &&
+                targetPiece.type === 'departureButton' &&
+                !targetUsesShuntControl) ||
+              routeType === 'shunt'
+            ? getArrivalTargetTraversal(station, targetPieceId)
+            : getInlineTargetTraversal(station, targetPieceId, sourcePieceId);
 
   if (!startTraversal || !targetTraversal) {
     throw new Error('Unable to derive route endpoints for the selected pieces.');
   }
+  if (
+    sourceIsMain &&
+    getSignalFacingDirection(sourcePiece.type, sourcePiece.rotation) !== direction
+  )
+    throw new Error('The selected main signal faces the opposite direction.');
+  if (
+    targetIsMain &&
+    getSignalFacingDirection(targetPiece.type, targetPiece.rotation) !== direction
+  )
+    throw new Error('The destination main signal faces the opposite direction.');
 
   const queue = new RouteSearchQueue<RouteSearchState>();
   queue.push({
@@ -2399,15 +2455,22 @@ function* searchRoute(
             variant: step.occupationVariant,
           });
       }
-      pushReservation(
-        station,
-        reservedOccupationsMap,
-        current.pieceId,
-        targetContribution.occupation,
-      );
+      if (!targetIsMain)
+        pushReservation(
+          station,
+          reservedOccupationsMap,
+          current.pieceId,
+          targetContribution.occupation,
+        );
       const includeFinalShuntSignal =
-        !isTargetShuntEndpoint ||
-        shouldIncludeFinalShuntSignal(station, current.pieceId, targetContribution.exit, direction);
+        !targetIsMain &&
+        (!isTargetShuntEndpoint ||
+          shouldIncludeFinalShuntSignal(
+            station,
+            current.pieceId,
+            targetContribution.exit,
+            direction,
+          ));
 
       let signalPieceIds = Array.from(
         new Set(
@@ -2465,7 +2528,7 @@ function* searchRoute(
 
       let movementTargetPieceId = targetPieceId;
 
-      if (routeClass === 'premain-to-platform') {
+      if (routeClass === 'premain-to-platform' || (startsAtPremain && targetEndsAtMain)) {
         const approachStart = getAdjacentTraversal(station, sourcePieceId, startTraversal.entry);
         if (approachStart) {
           const approach = traceBackwardToBoundary(
@@ -2482,10 +2545,12 @@ function* searchRoute(
           extraDebugSteps = [...approach.debugSteps, ...extraDebugSteps];
         }
 
-        const platformStart = getAdjacentTraversal(station, targetPieceId, {
-          x: directionSign,
-          y: 0,
-        });
+        const platformStart = targetEndsAtMain
+          ? null
+          : getAdjacentTraversal(station, targetPieceId, {
+              x: directionSign,
+              y: 0,
+            });
         if (platformStart) {
           const platform = tracePlatformToNextControl(
             station,
@@ -2552,7 +2617,7 @@ function* searchRoute(
         }
       }
 
-      if (routeClass === 'premain-to-platform') {
+      if (routeClass === 'premain-to-platform' || (startsAtPremain && targetEndsAtMain)) {
         const entranceIndex = extraDebugSteps.findIndex((step) => isEntranceSignal(step.pieceId));
         if (entranceIndex < 0) {
           throw new RouteTargetGeometryError(
@@ -2599,10 +2664,12 @@ function* searchRoute(
       }
       const targetPlatformDepartureSignalPieceId =
         routeType === 'normal'
-          ? findAdjacentDepartureSignal(
-              station,
-              routeClass === 'premain-to-platform' ? targetPieceId : sourcePieceId,
-            )
+          ? sourceIsMain
+            ? sourcePieceId
+            : findAdjacentDepartureSignal(
+                station,
+                routeClass === 'premain-to-platform' ? targetPieceId : sourcePieceId,
+              )
           : null;
 
       if (validateRuntimeAvailability && routeType === 'normal') {
@@ -2666,9 +2733,18 @@ function* searchRoute(
     if (!preferredTraversals && searchHasVisitedPiece(current)) {
       continue;
     }
+    // Only a selected main-signal boundary permits a through movement past Sc.
+    if (
+      routeType === 'normal' &&
+      !targetEndsAtMain &&
+      current.pieceId !== startTraversal.pieceId &&
+      currentPiece.signalRole === 'route' &&
+      getSignalFacingDirection(currentPiece.type, currentPiece.rotation) === direction
+    )
+      continue;
 
     const isEntranceApproach =
-      routeClass === 'premain-to-platform' &&
+      (routeClass === 'premain-to-platform' || startsAtPremain) &&
       !isEntranceSignal(current.pieceId) &&
       !current.hasEntranceSignal;
     const options = getSortedMatchingTraversalOptions(

@@ -54,6 +54,10 @@ export interface PieceRecord {
   /** Maximum speed through the diverging route; omitted remains the legacy 40 km/h. */
   switchSpeed?: 40 | 60 | 80 | 100;
   routeControlMode?: 'shunt' | 'train';
+  /** Cestové uses the existing departure-symbol artwork and physical lamp contract. */
+  signalRole?: 'departure' | 'route';
+  signalAnnouncesNext?: boolean;
+  signalBrakingDistance?: 'normal' | 'short' | 'repeated';
   /** Optional authoring metadata; never controls railway movement. */
   trackLabel?: string;
   /** Explicit detector groups for this lineblock; absent preserves legacy geometry. */

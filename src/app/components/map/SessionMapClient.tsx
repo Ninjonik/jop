@@ -22,6 +22,7 @@ import type {
 import { stationIdSchema } from '@/lib/station/domain';
 import { isLineblockPieceType, type StationLayout } from '@/lib/station/layout';
 
+import { formatLineblockEndpoint, getLineblockEndpoints } from '@/lib/station/lineblock-endpoints';
 import { isPublicStation } from '@/lib/station/visibility';
 import StationNetworkCanvas from './StationNetworkCanvas';
 
@@ -719,13 +720,9 @@ export default function SessionMapClient() {
   const endpoints = orderedStations
     .filter((station) => isPublicStation(station.stationId))
     .flatMap((station) =>
-      getLineblockPieceIds(station).map((pieceId) => ({
-        stationId: station.stationId,
-        pieceId,
-        label:
-          station.layout.pieces[pieceId].state.texts.name ||
-          Object.values(station.layout.pieces[pieceId].state.texts).find((text) => text.trim()) ||
-          pieceId,
+      getLineblockEndpoints(station).map((endpoint) => ({
+        ...endpoint,
+        label: formatLineblockEndpoint(endpoint, t),
       })),
     );
   const visibleStations = orderedStations.filter(

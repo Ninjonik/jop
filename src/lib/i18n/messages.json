@@ -1,4 +1,5 @@
 {
+  "Odchodové návestidlo": ["Odchodové návestidlo", "Departure signal"],
   "Zmenšiť:": ["Zmenšiť:", "Shrink:"],
   "Odstrániť horný riadok": ["Odstrániť horný riadok", "Remove top row"],
   "Odstrániť dolný riadok": ["Odstrániť dolný riadok", "Remove bottom row"],
@@ -3920,5 +3921,19 @@
   "Automatická geometria: úseky pred vchodom a prvý snímaný úsek za vchodom. Pri nejednoznačnosti priraďte obe skupiny.": ["Automatická geometria: úseky pred vchodom a prvý snímaný úsek za vchodom. Pri nejednoznačnosti priraďte obe skupiny.","Automatic geometry: sections before the entry signal and the first detected section beyond it. Assign both groups when ambiguous."],
   "Názov koľaje nemení snímače. Jeden snímač môže zostať prepojený s viacerými tabuľami. Vyberajte cez Ctrl/Cmd + kliknutie.": ["Názov koľaje nemení snímače. Jeden snímač môže zostať prepojený s viacerými tabuľami. Vyberajte cez Ctrl/Cmd + kliknutie.","Track names do not change sensors. One sensor may remain linked to multiple boards. Use Ctrl/Cmd + click to select."],
   "Neplatné rozmery alebo obsah plánu.": ["Neplatné rozmery alebo obsah plánu.", "Invalid plan dimensions or contents."],
-  "Koliesko približuje pri kurzore · Shift + ťahanie posúva pohľad · Ctrl/Cmd pridáva prvky.": ["Koliesko približuje pri kurzore · Shift + ťahanie posúva pohľad · Ctrl/Cmd pridáva prvky.","Wheel zooms at cursor · Shift + drag pans · Ctrl/Cmd adds pieces."]
+  "Koliesko približuje pri kurzore · Shift + ťahanie posúva pohľad · Ctrl/Cmd pridáva prvky.": ["Koliesko približuje pri kurzore · Shift + ťahanie posúva pohľad · Ctrl/Cmd pridáva prvky.","Wheel zooms at cursor · Shift + drag pans · Ctrl/Cmd adds pieces."],
+"Funkcia návestidla": ["Funkcia návestidla","Signal function"],
+"Cestové návestidlo": ["Cestové návestidlo","Intermediate main signal"],
+"Predzvestí nasledujúce hlavné návestidlo": ["Predzvestí nasledujúce hlavné návestidlo","Announces the next main signal"],
+"Zábrzdná vzdialenosť k ďalšiemu návestidlu": ["Zábrzdná vzdialenosť k ďalšiemu návestidlu","Braking distance to the next signal"],
+"Štandardná": ["Štandardná","Standard"],
+"Kratšia – dva biele pásy (Z1 čl. 71)": ["Kratšia – dva biele pásy (Z1 čl. 71)","Shorter – two white strips (Z1 art. 71)"],
+"Nedostatočná – opakovanie návesti (Z1 čl. 72)": ["Nedostatočná – opakovanie návesti (Z1 čl. 72)","Insufficient – repeated indication (Z1 art. 72)"],
+"Čl. 71 vyžaduje označenie na fyzickom návestidle. Čl. 72 opakuje ďalšie zníženie rýchlosti bielym svetlom; návesť Stoj zostáva zachovaná.": ["Čl. 71 vyžaduje označenie na fyzickom návestidle. Čl. 72 opakuje ďalšie zníženie rýchlosti bielym svetlom; návesť Stoj zostáva zachovaná.","Article 71 requires markings on the physical signal. Article 72 repeats a further speed reduction with a white light; Stop remains available."],
+"Ľavá strana": ["Ľavá strana","Left side"],
+"Pravá strana": ["Pravá strana","Right side"],
+"Stred": ["Stred","Centre"],
+"TK nepriradená": ["TK nepriradená","Line track unassigned"],
+"Poloha": ["Poloha","Position"],
+"Vlaková cesta od / k návestidlu {0}": ["Vlaková cesta od / k návestidlu {0}","Train route from / to signal {0}"]
 }
