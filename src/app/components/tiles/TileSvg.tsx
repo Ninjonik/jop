@@ -11,6 +11,7 @@ import type {
 import { resolveComponentStyles } from './tile-rendering';
 
 interface TileSvgProps {
+  trainOnly?: boolean;
   occupationLabel?: string;
   title?: string;
   tileKey: string;
@@ -165,6 +166,7 @@ function renderOccupationLabel(container: HTMLElement, label: string | undefined
 }
 
 export default function TileSvg({
+  trainOnly,
   occupationLabel,
   title,
   tileKey,
@@ -229,6 +231,7 @@ export default function TileSvg({
   return (
     <span ref={tileContentRef} className="contents">
       <TileComponent
+        data-train-only={trainOnly || undefined}
         title={title}
         className={[getOrientationClassName(orientation), className, ...stateClasses]
           .filter(Boolean)

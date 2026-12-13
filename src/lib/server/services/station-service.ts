@@ -6301,7 +6301,8 @@ export const stationService = {
         piece.type === 'departureButton' ||
         isMainRouteSignal(piece) ||
         isTrainRouteButton(piece);
-      const canStartShuntRoute = shuntEndpointTypes.has(piece.type) && !isTrainRouteButton(piece);
+      const canStartShuntRoute =
+        shuntEndpointTypes.has(piece.type) && piece.routeControlMode !== 'train';
 
       if (
         !station.runtime.routeSelection &&
@@ -6408,14 +6409,17 @@ export const stationService = {
       const targetIsMain = isMainRouteSignal(piece);
       const validPair =
         selection.routeType === 'shunt'
-          ? shuntEndpointTypes.has(targetPieceType) && !isTrainRouteButton(piece)
+          ? shuntEndpointTypes.has(targetPieceType) && piece.routeControlMode !== 'train'
           : (targetIsMain &&
               (sourceIsMain ||
                 ['premainSignal', 'premainSignalNoOcp', 'departureButton'].includes(
                   selection.sourcePieceType,
                 ) ||
                 isTrainRouteButton(station.layout.pieces[selection.sourcePieceId]))) ||
-            (sourceIsMain && ['premainSignal', 'premainSignalNoOcp'].includes(targetPieceType)) ||
+            (sourceIsMain &&
+              ['premainSignal', 'premainSignalNoOcp', 'departureButton'].includes(
+                targetPieceType,
+              )) ||
             ((selection.sourcePieceType === 'premainSignal' ||
               selection.sourcePieceType === 'premainSignalNoOcp') &&
               (targetPieceType === 'departureButton' ||

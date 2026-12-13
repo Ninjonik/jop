@@ -622,8 +622,11 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
             signalBrakingDistance: piece.signalBrakingDistance ?? 'normal',
           }
         : {}),
-      ...(['shuntButton', 'shuntButtonNoOcp'].includes(piece.type)
-        ? { routeControlMode: piece.routeControlMode ?? 'shunt' }
+      ...(['shuntButton', 'shuntButtonNoOcp', 'departureButton'].includes(piece.type)
+        ? {
+            departureControl: piece.type === 'departureButton',
+            routeControlMode: piece.routeControlMode ?? 'shunt',
+          }
         : {}),
       textKeys,
       canStartConnection,
