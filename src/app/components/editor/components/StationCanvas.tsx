@@ -148,6 +148,9 @@ interface Props {
   onContextMenuDisconnect: () => void;
   onContextMenuRemove: () => void;
   onSetRouteControlMode: (mode: 'shunt' | 'train') => void;
+  onSetSignalRole: (role: 'departure' | 'route') => void;
+  onSetSignalAnnouncesNext: (value: boolean) => void;
+  onSetSignalBrakingDistance: (value: 'normal' | 'short' | 'repeated') => void;
 }
 
 export default function StationCanvas({
@@ -181,6 +184,9 @@ export default function StationCanvas({
   onContextMenuDisconnect,
   onContextMenuRemove,
   onSetRouteControlMode,
+  onSetSignalRole,
+  onSetSignalAnnouncesNext,
+  onSetSignalBrakingDistance,
 }: Props) {
   const t = useTranslation();
   const renderablePieces = useMemo(() => getRenderablePieces(editorState), [editorState]);
@@ -591,6 +597,9 @@ export default function StationCanvas({
           onDisconnect={onContextMenuDisconnect}
           onRemove={onContextMenuRemove}
           onSetRouteControlMode={onSetRouteControlMode}
+          onSetSignalRole={onSetSignalRole}
+          onSetSignalAnnouncesNext={onSetSignalAnnouncesNext}
+          onSetSignalBrakingDistance={onSetSignalBrakingDistance}
         />
       </div>
     </div>

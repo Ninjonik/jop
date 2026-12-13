@@ -3,6 +3,13 @@ import type { RobloxResolvedSignalAspect } from './domain';
 export function getPremainAspect(
   entry: RobloxResolvedSignalAspect | null | undefined,
 ): RobloxResolvedSignalAspect {
+  if (entry?.endsWith('Repeated')) {
+    if (entry.includes('Caution') || entry === 'cautionRepeated') return 'caution';
+    const expected = entry.match(/(?:Expect|expect)(40|60|80|100)/)?.[1];
+    if (expected) return `expect${expected}` as RobloxResolvedSignalAspect;
+  }
+  const speed = entry?.match(/^proceed(40|60|80|100)/)?.[1];
+  if (speed) return `expect${speed}` as RobloxResolvedSignalAspect;
   // An unrestricted entrance at caution warns about the following main signal.
   // Its own distant announces unrestricted passage past the entrance.
   if (entry === 'caution' || entry === 'proceed' || entry?.startsWith('expect')) {

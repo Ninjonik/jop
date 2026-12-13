@@ -7,6 +7,8 @@
     "apps/spa"
   ],
   "scripts": {
+    "preview:cestove": "vite --config scripts/cestove-preview/vite.config.mjs",
+    "test:cestove": "node --import tsx --test src/lib/station/__tests__/cestove.test.ts",
     "dev": "concurrently -k -n api,spa \"npm run dev:api\" \"npm run dev:spa\"",
     "dev:api": "npm run dev --workspace @jop/api",
     "dev:spa": "npm run dev --workspace @jop/spa",

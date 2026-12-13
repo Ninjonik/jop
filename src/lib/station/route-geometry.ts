@@ -33,6 +33,9 @@ export function routeGeometrySignature(layout: StationLayout) {
       piece.rotation,
       piece.mirrored,
       piece.routeControlMode,
+      piece.signalRole,
+      piece.signalAnnouncesNext,
+      piece.signalBrakingDistance,
     ]),
   ]);
 }

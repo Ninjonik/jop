@@ -60,6 +60,27 @@ local function load(source, environment)
   return chunk()
 end
 local controller = load(${quote(server)})
+-- Execute all local-speed/next-speed combinations, including white repetition.
+for _, speed in ipairs({40, 60, 80, 100}) do
+  for _, expectation in ipairs({
+    {"Caution", "z1", "on"}, {"Proceed", "z", "on"},
+    {"Expect40", "z1", "blinkSlow"}, {"Expect60", "z1", "blinkFast"},
+    {"Expect80", "z", "blinkSlow"}, {"Expect100", "z", "blinkFast"},
+  }) do
+    local head = instance("Sc", "Model")
+    local aspect = "proceed" .. speed .. expectation[1]
+    controller.Apply(head, "departure", aspect)
+    local modes = head:GetAttribute("JOPResolvedSignalLampModes") .. ";"
+    assert(string.find(modes, expectation[2] .. "=" .. expectation[3] .. ";", 1, true), aspect)
+    assert(string.find(modes, "z2=on;", 1, true), aspect)
+    assert(string.find(modes, string.format("r%d=on;", speed / 10), 1, true), aspect)
+    if expectation[1] ~= "Proceed" then
+      controller.Apply(head, "departure", aspect .. "Repeated")
+      assert(string.find(head:GetAttribute("JOPResolvedSignalLampModes"), "b=on;", 1, true), aspect)
+    end
+  end
+end
+print("PASS: all main-signal speed combinations and steady-white repeated indications.")
 local function render(signal)
   local services = {
     CollectionService = { GetTagged = function() return {signal} end, GetInstanceAddedSignal = function() return event() end },

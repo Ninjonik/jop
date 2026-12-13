@@ -66,6 +66,9 @@ test('canvas preserves group moves, rejects invalid drops, cancels drags, zooms 
       onContextMenuConnect: noop,
       onContextMenuDisconnect: noop,
       onContextMenuRemove: noop,
+      onSetSignalRole: () => {},
+      onSetSignalAnnouncesNext: () => {},
+      onSetSignalBrakingDistance: () => {},
       onSetRouteControlMode: noop,
     });
   }

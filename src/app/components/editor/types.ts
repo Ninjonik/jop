@@ -24,6 +24,9 @@ export interface PieceContextMenuState {
   isTrackCrossing: boolean;
   isSwitch: boolean;
   routeControlMode?: 'shunt' | 'train';
+  signalRole?: 'departure' | 'route';
+  signalAnnouncesNext?: boolean;
+  signalBrakingDistance?: 'normal' | 'short' | 'repeated';
   textKeys: string[];
   canStartConnection: boolean;
   canConnectToPending: boolean;

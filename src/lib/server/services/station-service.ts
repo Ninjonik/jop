@@ -17,6 +17,7 @@ import {
   detectedLineClearance,
   lineblockDetectionSections,
 } from '@/lib/station/lineblock-detection';
+import { isMainRouteSignal } from '@/lib/station/main-signal';
 import { truncateReservedRoute } from '@/lib/station/partial-route-cancellation';
 import type { PhysicalVehicleContact } from '@/lib/station/physical-trains';
 import { registeredLineblockProgress } from '@/lib/station/registered-lineblock';
@@ -28,6 +29,7 @@ import {
   indexRouteGeometry,
   staticRouteGeometry,
 } from '@/lib/station/route-geometry';
+import { resolveRouteSignalAspects } from '@/lib/station/route-signal-aspects';
 import { getPremainEntrySignal, isInteriorShuntRouteTarget } from '@/lib/station/routes';
 import { getPremainAspect } from '@/lib/station/signal-aspects';
 import { randomUUID } from 'crypto';
@@ -99,7 +101,6 @@ import {
   getRequiredSwitchMotorPositions,
   getTraversableStateForMotorPositions,
   isCrossoverSwitchType,
-  isDivergingSwitchTraversal,
   isOccupationVisibleForSwitchAlignment,
   isPhysicalSwitchType,
   isSwitchTraversalAllowedByButtonLocks,
@@ -904,35 +905,19 @@ function getResolvedSignalFamily(pieceType: string): RobloxResolvedSignalFamily 
   return null;
 }
 
-function getOrderedFacingSignalsForRoute(station: StationDocument, route: ActiveTrainRoute) {
-  const directionSign = route.direction === 'left-to-right' ? 1 : -1;
-  return Array.from(new Set(route.signalPieceIds))
-    .filter((pieceId) => {
-      const piece = station.layout.pieces[pieceId];
+function getRouteStartSignalId(station: StationDocument, route: ActiveTrainRoute) {
+  if (route.routeClass === 'platform-to-premain' && route.targetPlatformDepartureSignalPieceId)
+    return route.targetPlatformDepartureSignalPieceId;
+  return (
+    route.path.find((step) => {
+      const piece = station.layout.pieces[step.pieceId];
       return (
-        piece?.state.groups.signal &&
-        piece.type !== 'shuntSignal' &&
-        piece.type !== 'shuntSignalNoOcp' &&
-        getSignalFacingDirection(piece.type, piece.rotation) === route.direction
+        step.signalPieceId &&
+        route.signalPieceIds.includes(step.pieceId) &&
+        (!piece?.type.startsWith('premain') || route.routeType === 'shunt')
       );
-    })
-    .sort((leftId, rightId) => {
-      const leftX = getPieceCenter(station, leftId).x;
-      const rightX = getPieceCenter(station, rightId).x;
-      return (leftX - rightX) * directionSign;
-    });
-}
-
-function getRouteSpeedRestriction(
-  station: StationDocument,
-  route: ActiveTrainRoute,
-): 40 | 60 | 80 | 100 | null {
-  const speeds = route.path.flatMap((step) => {
-    const piece = station.layout.pieces[step.pieceId];
-    if (!piece || !isDivergingSwitchTraversal(piece.type, step.traversalState)) return [];
-    return [piece.switchSpeed ?? 40];
-  });
-  return speeds.length > 0 ? (Math.min(...speeds) as 40 | 60 | 80 | 100) : null;
+    })?.signalPieceId ?? null
+  );
 }
 
 function getBaseResolvedSignalAspect(
@@ -962,78 +947,6 @@ function getBaseResolvedSignalAspect(
   }
 
   return 'danger';
-}
-
-function getRouteStartSignalId(station: StationDocument, route: ActiveTrainRoute) {
-  if (route.routeType === 'shunt') {
-    return (
-      route.path.find(
-        (step) => step.signalPieceId && route.signalPieceIds.includes(step.signalPieceId),
-      )?.signalPieceId ?? null
-    );
-  }
-  if (route.routeClass === 'platform-to-premain') {
-    return route.targetPlatformDepartureSignalPieceId;
-  }
-
-  const orderedSignals = getOrderedFacingSignalsForRoute(station, route);
-  if (route.routeClass === 'premain-to-platform') {
-    // The entry signal governs the speed through the station switches. The
-    // preceding premain signal announces that restriction after the entry has
-    // been resolved, rather than receiving the entry's 40 km/h aspect itself.
-    return (
-      orderedSignals.find(
-        (pieceId) =>
-          getResolvedSignalFamily(station.layout.pieces[pieceId]?.type ?? '') === 'entry',
-      ) ?? null
-    );
-  }
-
-  return orderedSignals[0] ?? null;
-}
-
-function applySpeedRestrictionToResolvedAspect(
-  family: RobloxResolvedSignalFamily,
-  aspect: RobloxResolvedSignalAspect,
-  speed: 40 | 60 | 80 | 100,
-): RobloxResolvedSignalAspect {
-  if (speed === 60 && aspect === 'proceed') return 'proceed60';
-  if (speed === 80 && aspect === 'proceed') return 'proceed80';
-  if (speed === 100 && aspect === 'proceed') return 'proceed100';
-  if (family === 'departure' || family === 'entry') {
-    if (aspect === 'proceed') {
-      return 'proceed40Proceed';
-    }
-    if (aspect === 'caution') {
-      return 'proceed40Caution';
-    }
-    return aspect;
-  }
-
-  if (family === 'premain') {
-    if (aspect === 'proceed') {
-      return 'proceed40Proceed';
-    }
-    if (aspect === 'caution') {
-      return 'expect40';
-    }
-  }
-
-  return aspect;
-}
-
-function hasLocalSpeedRestriction(aspect: RobloxResolvedSignalAspect | null | undefined) {
-  return (
-    aspect === 'proceed40' ||
-    aspect === 'proceed40Caution' ||
-    aspect === 'proceed40Proceed' ||
-    aspect === 'proceed40Expect40' ||
-    aspect === 'proceed40Expect60' ||
-    aspect === 'proceed40Expect80' ||
-    aspect === 'proceed40Expect100' ||
-    aspect === 'proceed60' ||
-    aspect === 'proceed100'
-  );
 }
 
 function buildResolvedRobloxSignalAspects(station: StationDocument) {
@@ -1075,74 +988,21 @@ function buildResolvedRobloxSignalAspects(station: StationDocument) {
   const normalRoutes = Object.values(station.runtime.activeTrainRoutes).filter(
     (route) => route.routeType === 'normal',
   );
-  const locallyRestrictedSignals = new Map<string, 40 | 60 | 80 | 100>();
-
-  normalRoutes.forEach((route) => {
-    const speed = getRouteSpeedRestriction(station, route);
-    if (!speed) {
-      return;
-    }
-
-    const startSignalId = getRouteStartSignalId(station, route);
-    if (!startSignalId || route.passedSignalPieceIds.includes(startSignalId)) {
-      return;
-    }
-
-    const current = resolved.get(startSignalId);
-    if (!current || (current.aspect !== 'proceed' && current.aspect !== 'caution')) {
-      return;
-    }
-
-    const previousSpeed = locallyRestrictedSignals.get(startSignalId);
-    const effectiveSpeed = previousSpeed
-      ? (Math.min(previousSpeed, speed) as 40 | 60 | 80 | 100)
-      : speed;
-    resolved.set(startSignalId, {
-      ...current,
-      aspect: applySpeedRestrictionToResolvedAspect(current.family, current.aspect, effectiveSpeed),
-    });
-    locallyRestrictedSignals.set(startSignalId, effectiveSpeed);
-  });
-
+  for (const id of Object.keys(station.runtime.activePrivolavaciaSignals)) {
+    const current = resolved.get(id);
+    if (current) resolved.set(id, { ...current, aspect: 'callOn' });
+  }
   const signalPlans = buildSignalRoutePlans(station, normalRoutes, tiles);
-  signalPlans.forEach((plan, pieceId) => {
-    // A retained route can outlive its cleared signal (train passage or
-    // cancellation). Only announce speed when the next main actually permits
-    // movement; a stop signal must continue to be announced as caution.
-    const nextAspect = plan.nextSignalPieceId ? resolved.get(plan.nextSignalPieceId)?.aspect : null;
-    if (!nextAspect || nextAspect === 'danger' || nextAspect === 'callOn') return;
-    const nextSpeed = plan.nextSignalPieceId
-      ? locallyRestrictedSignals.get(plan.nextSignalPieceId)
-      : null;
-    if (!nextSpeed) {
-      return;
-    }
-
-    const current = resolved.get(pieceId);
-    if (!current) {
-      return;
-    }
-
-    const localSpeed = locallyRestrictedSignals.get(pieceId);
-    const combinedSpeed = localSpeed
-      ? (Math.min(localSpeed, nextSpeed) as 40 | 60 | 80 | 100)
-      : nextSpeed;
-    resolved.set(pieceId, {
-      ...current,
-      aspect:
-        localSpeed && hasLocalSpeedRestriction(current.aspect)
-          ? combinedSpeed === 40
-            ? 'proceed40Expect40'
-            : applySpeedRestrictionToResolvedAspect(current.family, current.aspect, combinedSpeed)
-          : combinedSpeed === 40
-            ? 'expect40'
-            : combinedSpeed === 60
-              ? 'expect60'
-              : combinedSpeed === 80
-                ? 'expect80'
-                : 'expect100',
-    });
-  });
+  const aspects = resolveRouteSignalAspects(
+    station,
+    normalRoutes,
+    signalPlans,
+    new Map([...resolved].map(([id, signal]) => [id, signal.aspect])),
+  );
+  for (const [id, aspect] of aspects) {
+    const current = resolved.get(id);
+    if (current) resolved.set(id, { ...current, aspect });
+  }
 
   // PN is a persisted signal override, not a normal route aspect. Apply it
   // last so route and speed resolution cannot replace the legacy `spn`
@@ -6425,6 +6285,7 @@ export const stationService = {
         piece.type === 'premainSignal' ||
         piece.type === 'premainSignalNoOcp' ||
         piece.type === 'departureButton' ||
+        isMainRouteSignal(piece) ||
         isTrainRouteButton(piece);
       const canStartShuntRoute = shuntEndpointTypes.has(piece.type) && !isTrainRouteButton(piece);
 
@@ -6529,10 +6390,19 @@ export const stationService = {
       }
 
       const targetPieceType = piece.type as string;
+      const sourceIsMain = isMainRouteSignal(station.layout.pieces[selection.sourcePieceId]);
+      const targetIsMain = isMainRouteSignal(piece);
       const validPair =
         selection.routeType === 'shunt'
           ? shuntEndpointTypes.has(targetPieceType) && !isTrainRouteButton(piece)
-          : ((selection.sourcePieceType === 'premainSignal' ||
+          : (targetIsMain &&
+              (sourceIsMain ||
+                ['premainSignal', 'premainSignalNoOcp', 'departureButton'].includes(
+                  selection.sourcePieceType,
+                ) ||
+                isTrainRouteButton(station.layout.pieces[selection.sourcePieceId]))) ||
+            (sourceIsMain && ['premainSignal', 'premainSignalNoOcp'].includes(targetPieceType)) ||
+            ((selection.sourcePieceType === 'premainSignal' ||
               selection.sourcePieceType === 'premainSignalNoOcp') &&
               (targetPieceType === 'departureButton' ||
                 targetPieceType === 'shuntButton' ||
@@ -6540,6 +6410,7 @@ export const stationService = {
             ((selection.sourcePieceType === 'departureButton' ||
               isTrainRouteButton(station.layout.pieces[selection.sourcePieceId])) &&
               (targetPieceType === 'shuntButton' ||
+                targetPieceType === 'departureButton' ||
                 targetPieceType === 'shuntButtonNoOcp' ||
                 targetPieceType === 'premainSignal' ||
                 targetPieceType === 'premainSignalNoOcp'));

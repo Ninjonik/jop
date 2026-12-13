@@ -43,6 +43,22 @@ end
 
 function SignalController.Apply(instance, family, aspect)
 	local config = RESOLVED_ASPECTS[aspect] or {}
+	-- Current speed and the next signal's aspect are independent (ZSR Z1).
+	local speed, suffix = string.match(aspect or "", "^proceed(%d+)(%w+)$")
+	if speed and suffix then
+		config = { z2 = "on", [string.format("r%d", tonumber(speed) / 10)] = "on" }
+		local expectation = string.match(suffix, "^Expect(%d+)")
+		if string.match(suffix, "^Caution") then config.z1 = "on"
+		elseif string.match(suffix, "^Proceed") then config.z = "on"
+		elseif expectation == "40" then config.z1 = "blinkSlow"
+		elseif expectation == "60" then config.z1 = "blinkFast"
+		elseif expectation == "80" then config.z = "blinkSlow"
+		elseif expectation == "100" then config.z = "blinkFast" end
+	elseif string.match(aspect or "", "Repeated$") then
+		local ordinary = string.gsub(aspect, "Repeated$", "")
+		config = table.clone(RESOLVED_ASPECTS[ordinary] or {})
+	end
+	if string.match(aspect or "", "Repeated$") then config.b = "on" end
 	local openTransparency = getOpenTransparency(family)
 	local closedTransparency = getClosedTransparency(family)
 

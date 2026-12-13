@@ -615,6 +615,13 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
       canMirror,
       isTrackCrossing: isTrackCrossingPieceType(piece.type),
       isSwitch: isSwitchPieceType(piece.type),
+      ...(['departureSignal', 'departureSignalNoOcp'].includes(piece.type)
+        ? {
+            signalRole: piece.signalRole ?? 'departure',
+            signalAnnouncesNext: piece.signalAnnouncesNext !== false,
+            signalBrakingDistance: piece.signalBrakingDistance ?? 'normal',
+          }
+        : {}),
       ...(['shuntButton', 'shuntButtonNoOcp'].includes(piece.type)
         ? { routeControlMode: piece.routeControlMode ?? 'shunt' }
         : {}),
@@ -630,6 +637,7 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
 
   const updateContextPiece = (
     updater: (piece: EditorState['pieces'][string]) => EditorState['pieces'][string],
+    closeMenu = true,
   ) => {
     if (!contextMenu) {
       return;
@@ -650,7 +658,7 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
       };
     });
 
-    clearContextMenu();
+    if (closeMenu) clearContextMenu();
   };
 
   const handleContextMenuRotate = () => {
@@ -1410,6 +1418,18 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
           onSetRouteControlMode={(routeControlMode) =>
             updateContextPiece((piece) => ({ ...piece, routeControlMode }))
           }
+          onSetSignalRole={(signalRole) => {
+            updateContextPiece((piece) => ({ ...piece, signalRole }), false);
+            setContextMenu((current) => current && { ...current, signalRole });
+          }}
+          onSetSignalAnnouncesNext={(signalAnnouncesNext) => {
+            updateContextPiece((piece) => ({ ...piece, signalAnnouncesNext }), false);
+            setContextMenu((current) => current && { ...current, signalAnnouncesNext });
+          }}
+          onSetSignalBrakingDistance={(signalBrakingDistance) => {
+            updateContextPiece((piece) => ({ ...piece, signalBrakingDistance }), false);
+            setContextMenu((current) => current && { ...current, signalBrakingDistance });
+          }}
         />
 
         <ResizablePanel
@@ -1430,7 +1450,13 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
             <p>{t('Ťahajte výber alebo použite šípky. Shift posúva o päť buniek.')}</p>
             {selectedPieceIds.length === 1 && (
               <div className="editor-linked-list">
-                <strong>{t(editorState.pieces[selectedPieceIds[0]].type)}</strong>
+                <strong>
+                  {t(
+                    editorState.pieces[selectedPieceIds[0]].signalRole === 'route'
+                      ? 'Cestové návestidlo'
+                      : editorState.pieces[selectedPieceIds[0]].type,
+                  )}
+                </strong>
                 {Object.entries(editorState.pieces[selectedPieceIds[0]].state.texts).map(
                   ([key, value]) => (
                     <EditorTextField

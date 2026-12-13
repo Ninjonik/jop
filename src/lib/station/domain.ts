@@ -181,8 +181,11 @@ export type PremainRuntimeState = {
 export type RuntimeRouteDirection = 'left-to-right' | 'right-to-left';
 export type RuntimeRouteMode = 'build' | 'cancel';
 export type RuntimeRouteType = 'normal' | 'shunt';
-export type RuntimeRouteClass = 'premain-to-platform' | 'platform-to-premain' | 'shunt';
+export type RuntimeRouteClass =
+  'premain-to-platform' | 'platform-to-premain' | 'signal-to-signal' | 'shunt';
 export type RuntimeRouteEndpointType =
+  | 'departureSignal'
+  | 'departureSignalNoOcp'
   | 'premainSignal'
   | 'premainSignalNoOcp'
   | 'departureButton'
@@ -255,6 +258,8 @@ export type PhysicalSwitchAlignment = {
 export type RobloxResolvedSignalFamily = 'entry' | 'departure' | 'premain' | 'shunt';
 
 export type RobloxResolvedSignalAspect =
+  | `proceed${40 | 60 | 80 | 100}${'Caution' | 'Proceed' | `Expect${40 | 60 | 80 | 100}`}`
+  | `${'caution' | `expect${40 | 60 | 80 | 100}` | `proceed${40 | 60 | 80 | 100}${'Caution' | `Expect${40 | 60 | 80 | 100}`}`}Repeated`
   | 'danger'
   | 'caution'
   | 'proceed'
@@ -607,6 +612,8 @@ export const stationDocumentSchema = z.object({
         routeType: z.enum(['normal', 'shunt']),
         sourcePieceId: z.string().trim().min(1),
         sourcePieceType: z.enum([
+          'departureSignal',
+          'departureSignalNoOcp',
           'premainSignal',
           'premainSignalNoOcp',
           'departureButton',
@@ -624,7 +631,12 @@ export const stationDocumentSchema = z.object({
       z.object({
         id: z.string().trim().min(1),
         routeType: z.enum(['normal', 'shunt']),
-        routeClass: z.enum(['premain-to-platform', 'platform-to-premain', 'shunt']),
+        routeClass: z.enum([
+          'premain-to-platform',
+          'platform-to-premain',
+          'signal-to-signal',
+          'shunt',
+        ]),
         direction: z.enum(['left-to-right', 'right-to-left']),
         sourcePieceId: z.string().trim().min(1),
         targetPieceId: z.string().trim().min(1),
@@ -1086,6 +1098,19 @@ function normalizePieceRecord(pieceId: string, piece: PieceRecord): PieceRecord 
 
   return {
     ...piece,
+    ...(piece.signalRole !== undefined
+      ? { signalRole: z.enum(['departure', 'route']).parse(piece.signalRole) }
+      : {}),
+    ...(piece.signalAnnouncesNext !== undefined
+      ? { signalAnnouncesNext: z.boolean().parse(piece.signalAnnouncesNext) }
+      : {}),
+    ...(piece.signalBrakingDistance !== undefined
+      ? {
+          signalBrakingDistance: z
+            .enum(['normal', 'short', 'repeated'])
+            .parse(piece.signalBrakingDistance),
+        }
+      : {}),
     ...(piece.routeControlMode !== undefined
       ? { routeControlMode: z.enum(['shunt', 'train']).parse(piece.routeControlMode) }
       : {}),
