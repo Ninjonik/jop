@@ -1527,6 +1527,40 @@ function calculateTraceBackwardToBoundary(
   };
 }
 
+function endsAtOpenLine(
+  station: StationDocument,
+  path: ActiveTrainRoute['path'],
+  direction: RuntimeRouteDirection,
+) {
+  const edge = direction === 'left-to-right' ? station.layout.width - 1 : 0;
+  const last = path.at(-1);
+  if (!last || getPieceAnchor(station.layout, last.pieceId).x !== edge) return false;
+  const boundary = path.findIndex((step) => {
+    const piece = station.layout.pieces[step.pieceId];
+    return (
+      piece.signalRole === 'route' &&
+      getSignalFacingDirection(piece.type, piece.rotation) !== direction
+    );
+  });
+  return (
+    boundary > 0 &&
+    path.slice(boundary + 1).every((step) => {
+      const type = station.layout.pieces[step.pieceId].type;
+      return (
+        type === 'departureButton' ||
+        [
+          'track',
+          'trackNoOcp',
+          'trackSign',
+          'trackSignNoOcp',
+          'trackDiagonalLong',
+          'trackDiagonalLongNoOcp',
+        ].includes(type)
+      );
+    })
+  );
+}
+
 function canDepartThroughLineblock(station: StationDocument, premainSignalPieceId: string) {
   const premainState = station.runtime.premainSignalStates[premainSignalPieceId];
   if (!premainState) {
@@ -2328,10 +2362,58 @@ function* searchRoute(
   const targetIsMain = isMainRouteSignal(targetPiece);
   const startsAtPremain = isPremainSignalPieceType(sourcePiece.type);
   const direction = getRouteDirection(station, sourcePieceId, targetPieceId);
+  // A cestove source can select the near end of a platform like an entry.
+  // Resolve only the straight platform up to its far control. The ordinary
+  // signal-to-signal search then checks and locks the complete path.
+  const sourceSignal = sourceIsMain
+    ? sourcePiece
+    : sourcePiece.type === 'departureButton'
+      ? station.layout.pieces[findAdjacentDepartureSignal(station, sourcePieceId) ?? '']
+      : undefined;
+  if (
+    routeType === 'normal' &&
+    sourceSignal?.signalRole === 'route' &&
+    (targetIsMain || targetPiece.type === 'departureButton') &&
+    !getFacingMainRouteTarget(station, targetPieceId, direction)
+  ) {
+    const sign = normalizeDirection(direction);
+    const buttonId = targetIsMain
+      ? getTrackSideNeighbor(station, targetPieceId, sign)?.pieceId
+      : targetPieceId;
+    if (!buttonId || station.layout.pieces[buttonId]?.type !== 'departureButton')
+      throw new Error('Missing platform control beside the selected signal.');
+    const start = getAdjacentTraversal(station, buttonId, { x: sign, y: 0 });
+    if (!start) throw new Error('Missing platform track.');
+    const platform = tracePlatformToNextControl(
+      station,
+      start.pieceId,
+      start.entryFromSource,
+      sign,
+      tiles,
+      false,
+      true,
+    );
+    const end = platform.terminalPieceId;
+    if (platform.failureReason || !end || !getFacingMainRouteTarget(station, end, direction))
+      throw new Error(platform.failureReason ?? 'Missing departure signal at the platform end.');
+    return yield* searchRoute(
+      station,
+      sourcePieceId,
+      end,
+      tiles,
+      routeType,
+      validateRuntimeAvailability,
+      targetControl,
+      preferredTraversals,
+    );
+  }
   const targetEndsAtMain =
     routeType === 'normal' && getFacingMainRouteTarget(station, targetPieceId, direction) !== null;
 
-  if (routeType === 'shunt' && (isTrainRouteButton(sourcePiece) || isTrainRouteButton(targetPiece)))
+  if (
+    routeType === 'shunt' &&
+    [sourcePiece, targetPiece].some((piece) => piece.routeControlMode === 'train')
+  )
     throw new Error('Train route buttons cannot be used for shunting routes.');
   const routeClass: RuntimeRouteClass =
     routeType === 'shunt'
@@ -2480,6 +2562,7 @@ function* searchRoute(
         ),
       );
       const debugSteps =
+        (routeClass === 'platform-to-premain' && targetPiece.type === 'departureButton') ||
         targetContribution.occupation ||
         (targetContribution.includeSignal && includeFinalShuntSignal)
           ? [
@@ -2673,13 +2756,17 @@ function* searchRoute(
           : null;
 
       if (validateRuntimeAvailability && routeType === 'normal') {
+        // An opposing cestove may mark an open line with no distant signal.
+        // Require continuous plain track to the edge after that boundary.
         const premainSignalPieceId = getOutboundRoutePremainPieceId(station, {
           routeClass,
           sourcePieceId,
           signalPieceIds,
         });
         if (
-          (routeClass === 'platform-to-premain' && !premainSignalPieceId) ||
+          (routeClass === 'platform-to-premain' &&
+            !premainSignalPieceId &&
+            !endsAtOpenLine(station, path, direction)) ||
           (premainSignalPieceId && !canDepartThroughLineblock(station, premainSignalPieceId))
         ) {
           throw new Error(

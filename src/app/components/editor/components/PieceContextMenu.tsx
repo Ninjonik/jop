@@ -138,7 +138,11 @@ export default function PieceContextMenu({
             value={contextMenu.routeControlMode}
             onChange={(e) => onSetRouteControlMode(e.target.value as 'shunt' | 'train')}
           >
-            <option value="shunt">{t('Posunové cesty')}</option>
+            <option value="shunt">
+              {contextMenu.departureControl
+                ? t('Vlakové cesty') + ' + ' + t('Posunové cesty')
+                : t('Posunové cesty')}
+            </option>
             <option value="train">{t('Vlakové cesty')}</option>
           </select>
         </label>

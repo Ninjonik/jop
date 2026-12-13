@@ -54,7 +54,9 @@ for (const reverse of [false, true])
         const onward = f.build(f.scButton, f.departureButton);
         f.station.runtime.activeTrainRoutes[route.id] = route;
         applyActiveRouteVisualState(f.station, tiles);
-        assert.throws(() => assertRouteReservationsAvailable(f.station, onward.reservedOccupations));
+        assert.throws(() =>
+          assertRouteReservationsAvailable(f.station, onward.reservedOccupations),
+        );
         delete f.station.runtime.activeTrainRoutes[route.id];
         applyActiveRouteVisualState(f.station, tiles);
         const blocked = onward.reservedOccupations.find((s) => s.pieceId !== f.sc)!;
@@ -166,3 +168,33 @@ test('lineblock descriptions expose placement and assigned track without renamin
   assert.equal(endpoints.find((e) => e.pieceId === right)?.track, undefined);
   assert.equal(JSON.stringify(f.station.layout), before);
 });
+
+for (const reverse of [false, true]) {
+  test(`Sc to near platform control stops before departure, reversed=${reverse}`, () => {
+    const f = cestoveFixture(reverse);
+    const { layout } = f.station;
+    const at = (x: number) => layout.map[2][reverse ? 17 - x : x].split('.')[0];
+    const replace = (x: number, original: string) => {
+      layout.pieces[at(x)] = structuredClone(layout.pieces[original]);
+    };
+    replace(6, f.departure);
+    layout.pieces[at(6)].rotation = reverse ? 180 : 0;
+    replace(7, f.departureButton);
+    layout.pieces[f.scButton].routeControlMode = 'train';
+    const route = f.build(f.scButton, at(7));
+    assert.equal(route.targetPieceId, f.departureButton);
+    assert.ok(route.signalPieceIds.includes(f.sc));
+    assert.ok(!route.signalPieceIds.includes(f.departure));
+    assert.ok(!route.signalPieceIds.includes(f.outward));
+    assert.throws(() =>
+      buildRouteFromSelection(f.station, f.scButton, f.departureButton, tiles, 'shunt'),
+    );
+    replace(15, f.sc);
+    layout.pieces[at(15)].rotation = reverse ? 180 : 0;
+    replace(16, f.departureButton);
+    const exit = f.build(f.departureButton, at(16));
+    assert.equal(exit.path.at(-1)?.pieceId, at(17));
+    layout.pieces[at(15)].signalRole = 'departure';
+    assert.throws(() => f.build(f.departureButton, at(16)));
+  });
+}

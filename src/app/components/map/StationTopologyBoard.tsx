@@ -71,6 +71,7 @@ export default function StationTopologyBoard({
             >
               <TileSvg
                 tileKey={piece.type}
+                trainOnly={piece.type === 'departureButton' && piece.routeControlMode === 'train'}
                 tile={tile}
                 stateGroups={stateGroups}
                 selections={piece.state.groups}

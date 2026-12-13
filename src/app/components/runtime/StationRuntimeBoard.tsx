@@ -954,6 +954,7 @@ export default function StationRuntimeBoard({
             >
               <TileSvg
                 tileKey={piece.type}
+                trainOnly={piece.type === 'departureButton' && piece.routeControlMode === 'train'}
                 tile={tile}
                 stateGroups={stateGroups}
                 selections={
@@ -1194,20 +1195,25 @@ export default function StationRuntimeBoard({
                       handleRouteContextMenu(pieceId, 'normal');
                     }}
                     className="pointer-events-auto absolute inset-y-0 w-1/2 cursor-pointer rounded-sm border border-transparent bg-transparent disabled:cursor-wait"
-                    style={{ [normalControlSide]: 0 }}
-                  />
-                  <button
-                    type="button"
-                    aria-label={t('Interact with shunting route endpoint {0}', pieceId)}
-                    disabled={isPiecePending}
-                    onClick={() => void submitRouteInteract(pieceId, 'left', 'shunt')}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      handleRouteContextMenu(pieceId, 'shunt');
+                    style={{
+                      [normalControlSide]: 0,
+                      width: piece.routeControlMode === 'train' ? '100%' : '50%',
                     }}
-                    className="pointer-events-auto absolute inset-y-0 w-1/2 cursor-pointer rounded-sm border border-transparent bg-transparent disabled:cursor-wait"
-                    style={{ [shuntControlSide]: 0 }}
                   />
+                  {piece.routeControlMode !== 'train' && (
+                    <button
+                      type="button"
+                      aria-label={t('Interact with shunting route endpoint {0}', pieceId)}
+                      disabled={isPiecePending}
+                      onClick={() => void submitRouteInteract(pieceId, 'left', 'shunt')}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        handleRouteContextMenu(pieceId, 'shunt');
+                      }}
+                      className="pointer-events-auto absolute inset-y-0 w-1/2 cursor-pointer rounded-sm border border-transparent bg-transparent disabled:cursor-wait"
+                      style={{ [shuntControlSide]: 0 }}
+                    />
+                  )}
                 </>
               ) : null}
 
