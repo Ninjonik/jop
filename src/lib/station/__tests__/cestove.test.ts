@@ -170,6 +170,20 @@ test('lineblock descriptions expose placement and assigned track without renamin
 });
 
 for (const reverse of [false, true]) {
+  test(`Sc to Se button reserves only the platform, reversed=${reverse}`, () => {
+    const f = cestoveFixture(reverse);
+    const { layout } = f.station;
+    const at = (x: number) => layout.map[2][reverse ? 17 - x : x].split('.')[0];
+    layout.pieces[at(6)].type = 'shuntSignal';
+    layout.pieces[at(7)].type = 'shuntButton';
+    const route = f.build(f.scButton, at(7));
+    assert.equal(route.routeClass, 'signal-to-signal');
+    assert.equal(route.path.at(-1)?.pieceId, f.departureButton);
+    assert.ok(route.path.some(step => step.pieceId === at(7)));
+    assert.ok(!route.signalPieceIds.includes(f.departure));
+    layout.pieces[at(8)].state.groups.occupation.state = 'occupied';
+    assert.throws(() => f.build(f.scButton, at(7)));
+  });
   test(`Sc to near platform control stops before departure, reversed=${reverse}`, () => {
     const f = cestoveFixture(reverse);
     const { layout } = f.station;
@@ -183,6 +197,9 @@ for (const reverse of [false, true]) {
     layout.pieces[f.scButton].routeControlMode = 'train';
     const route = f.build(f.scButton, at(7));
     assert.equal(route.targetPieceId, f.departureButton);
+    const queued = { ...route, targetPieceId: at(7) };
+    const plans = buildSignalRoutePlans(f.station, [queued], tiles);
+    assert.equal(plans.get(f.sc)?.nextSignalPieceId, f.departure);
     assert.ok(route.signalPieceIds.includes(f.sc));
     assert.ok(!route.signalPieceIds.includes(f.departure));
     assert.ok(!route.signalPieceIds.includes(f.outward));
