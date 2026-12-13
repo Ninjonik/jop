@@ -13,14 +13,14 @@ where the authored installation genuinely has no combined distant function.
 The next signal is the selected route's destination or next facing main signal
 in its ordered path; no manual route table or fixed global successor is needed.
 
-Set routes in sections: approach → Sc, Sc → next main signal, departure → line.
+Select the approach and L3 green button to reserve S → Sc3 → L3 together, or set sections: approach → Sc, Sc → next main signal, departure → line.
 Use the existing separate green/white departure-button piece beside each
 cestové signal: green for train routes and white for shunting. A main signal
 may also be selected directly, but a separate button is not replaced by a
 hidden hotspot. Both mirrored placements and same-facing shunt destinations
 are supported.
 The destination main signal remains at Stop until its own onward route is set.
-A longer route cannot silently pass and clear an intervening cestové signal.
+A through route includes intermediate facing cestové signals and checks reservations along the entire path.
 Internal routes do not need lineblock consent; routes entering the line still do.
 Existing button-based routes retain their controls and reservation rules.
 

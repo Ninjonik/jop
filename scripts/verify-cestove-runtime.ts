@@ -25,19 +25,17 @@ async function main() {
   f.station.updatedAt = f.station.createdAt;
   const stations = db.collection<StationDocument>('stations');
   try {
-    await db
-      .collection('sessions')
-      .insertOne(
-        sessionDocumentSchema.parse({
-          _id: sessionId,
-          status: 'active',
-          mockMode: true,
-          createdAt: f.station.createdAt,
-          updatedAt: f.station.updatedAt,
-          topology: { lineblockLinks: {} },
-          runtime: { trains: {}, lineblocks: {}, physicalOccupations: {} },
-        }) as never,
-      );
+    await db.collection('sessions').insertOne(
+      sessionDocumentSchema.parse({
+        _id: sessionId,
+        status: 'active',
+        mockMode: true,
+        createdAt: f.station.createdAt,
+        updatedAt: f.station.updatedAt,
+        topology: { lineblockLinks: {} },
+        runtime: { trains: {}, lineblocks: {}, physicalOccupations: {} },
+      }) as never,
+    );
     await stations.insertOne(f.station);
     const command = (pieceId: string): RouteInteractCommand => ({
       commandId: randomUUID(),
@@ -48,11 +46,17 @@ async function main() {
       actor: { type: 'user', id: 'isolated-test' },
       payload: { pieceId, button: 'left', control: 'normal' },
     });
-    for (const [from, to] of [
-      [f.approach, f.scButton],
-      [f.scButton, f.departureButton],
-      [f.departureButton, f.outward],
-    ]) {
+    const through = process.argv.includes('--through');
+    for (const [from, to] of through
+      ? [
+          [f.approach, f.departureButton],
+          [f.departureButton, f.outward],
+        ]
+      : [
+          [f.approach, f.scButton],
+          [f.scButton, f.departureButton],
+          [f.departureButton, f.outward],
+        ]) {
       const first = command(from),
         second = command(to);
       await stationService.submitRouteInteract(first);
@@ -71,21 +75,19 @@ async function main() {
       }
     }
     const saved = await stations.findOne({ _id: f.station._id });
-    assert.equal(Object.keys(saved!.runtime.activeTrainRoutes).length, 3);
+    assert.equal(Object.keys(saved!.runtime.activeTrainRoutes).length, through ? 2 : 3);
     assert.equal(saved!.layout.pieces[f.sc].signalRole, 'route');
     assert.deepEqual(saved!.layout.connections, f.station.layout.connections);
-    await db
-      .collection('sessions')
-      .updateOne({ _id: sessionId } as never, {
-        $set: {
-          interpreter: { kind: 'roblox', universeId: '123', placeId: '456', serverId: sessionId },
-        },
-      });
+    await db.collection('sessions').updateOne({ _id: sessionId } as never, {
+      $set: {
+        interpreter: { kind: 'roblox', universeId: '123', placeId: '456', serverId: sessionId },
+      },
+    });
     const snapshot = await stationService.getRobloxPhysicalSnapshot(sessionId);
     assert.equal(snapshot.stations[0].pieces[f.sc].resolvedSignalAspect, 'proceed');
     assert.equal(snapshot.stations[0].pieces[f.entry].resolvedSignalAspect, 'proceed40Proceed');
     console.log(
-      'PASS: Mongo persisted all three endpoint selections, queued route builds, separate ordered paths and final Roblox aspects; existing saved layouts/links untouched.',
+      'PASS: Mongo persisted endpoint selections, queued route builds, separate ordered paths and final Roblox aspects; existing saved layouts/links untouched.',
     );
   } finally {
     await notifyRuntimeInterpreter(sessionId, () =>

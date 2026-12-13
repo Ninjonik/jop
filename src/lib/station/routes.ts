@@ -2733,10 +2733,10 @@ function* searchRoute(
     if (!preferredTraversals && searchHasVisitedPiece(current)) {
       continue;
     }
-    // A cestové signal is a real route boundary, never an incidental signal
-    // that a longer route may silently clear. Set its onward section separately.
+    // Only a selected main-signal boundary permits a through movement past Sc.
     if (
       routeType === 'normal' &&
+      !targetEndsAtMain &&
       current.pieceId !== startTraversal.pieceId &&
       currentPiece.signalRole === 'route' &&
       getSignalFacingDirection(currentPiece.type, currentPiece.rotation) === direction

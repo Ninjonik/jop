@@ -33,6 +33,12 @@ async function main() {
       exit = f.build(f.departure, f.outward);
     const aspects = async () =>
       (await stationService.getRobloxPhysicalSnapshot(session._id)).stations[0].pieces;
+    const through = f.build(f.approach, f.departureButton);
+    f.station.runtime.activeTrainRoutes = { [through.id]: through };
+    const combined = await aspects();
+    assert.equal(combined[f.entry].resolvedSignalAspect, 'proceed40Proceed');
+    assert.equal(combined[f.sc].resolvedSignalAspect, 'caution');
+    assert.equal(combined[f.departure].resolvedSignalAspect, 'danger');
     f.station.runtime.activeTrainRoutes = { [arrival.id]: arrival };
     let state = await aspects();
     assert.equal(state[f.entry].resolvedSignalAspect, 'proceed40Caution');

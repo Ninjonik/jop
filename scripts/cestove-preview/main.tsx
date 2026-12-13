@@ -133,11 +133,15 @@ function Preview() {
       ) : (
         <div style={{ overflow: 'auto', padding: 12, display: 'grid', gap: 12 }}>
           <p>
-            Náhľad neovláda hru ani uložené stanice. Kliknite na PrS a zelené tlačidlo pred Sc3;
-            ďalej zelené tlačidlo Sc3 → zelené tlačidlo L3 a L3 → PrL. Biela polovica rovnakého
-            tlačidlového dielu slúži pre posun. PrL patrí k protiľahlému vchodovému návestidlu L.
+            Náhľad neovláda hru ani uložené stanice. Pre S → L3 vyberte PrS a zelené tlačidlo L3. Po
+            častiach vyberte PrS → Sc3; ďalej zelené tlačidlo Sc3 → zelené tlačidlo L3 a L3 → PrL.
+            Biela polovica rovnakého tlačidlového dielu slúži pre posun. PrL patrí k protiľahlému
+            vchodovému návestidlu L.
           </p>
           <div className="aero-toolbar flex flex-wrap gap-2 p-2">
+            <button className="aero-btn" onClick={() => build(f.approach, f.departureButton)}>
+              S → L3 cez Sc3
+            </button>
             <button className="aero-btn" onClick={() => build(f.approach, f.scButton)}>
               Vchod po Sc3
             </button>

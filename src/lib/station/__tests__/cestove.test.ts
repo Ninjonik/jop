@@ -41,6 +41,30 @@ for (const reverse of [false, true])
 
 for (const reverse of [false, true])
   for (const noOcp of [false, true]) {
+    test(`through route via Sc, mirrored=${reverse}, noOCP=${noOcp}`, () => {
+      const f = cestoveFixture(reverse, noOcp);
+      for (const target of [f.departure, f.departureButton]) {
+        const route = f.build(f.approach, target);
+        assert.ok(route.signalPieceIds.includes(f.entry));
+        assert.ok(route.signalPieceIds.includes(f.sc));
+        assert.ok(!route.signalPieceIds.includes(f.departure));
+        const plans = buildSignalRoutePlans(f.station, [route], tiles);
+        assert.equal(plans.get(f.entry)?.nextSignalPieceId, f.sc);
+        assert.equal(plans.get(f.sc)?.nextSignalPieceId, f.departure);
+        const onward = f.build(f.scButton, f.departureButton);
+        f.station.runtime.activeTrainRoutes[route.id] = route;
+        applyActiveRouteVisualState(f.station, tiles);
+        assert.throws(() => assertRouteReservationsAvailable(f.station, onward.reservedOccupations));
+        delete f.station.runtime.activeTrainRoutes[route.id];
+        applyActiveRouteVisualState(f.station, tiles);
+        const blocked = onward.reservedOccupations.find((s) => s.pieceId !== f.sc)!;
+        const group = f.station.layout.pieces[blocked.pieceId].state.groups.occupation;
+        const before = group.state;
+        group.state = 'occupied';
+        assert.throws(() => f.build(f.approach, target), /No valid route/);
+        group.state = before;
+      }
+    });
     test(`cestove sections remain separate, mirrored=${reverse}, noOCP=${noOcp}`, () => {
       const f = cestoveFixture(reverse, noOcp);
       const arrival = f.build(f.approach, f.sc);
@@ -61,7 +85,7 @@ for (const reverse of [false, true])
       const plans = buildSignalRoutePlans(f.station, [arrival, onward], tiles);
       assert.equal(plans.get(f.entry)?.nextSignalPieceId, f.sc);
       assert.equal(plans.get(f.sc)?.nextSignalPieceId, f.departure);
-      assert.throws(() => f.build(f.approach, f.departure), /No valid route/); // cannot silently cross Sc
+
       const exit = f.build(f.departure, f.outward);
       assert.equal(exit.routeClass, 'platform-to-premain');
       const stopPiece = onward.reservedOccupations.find((s) => s.pieceId !== f.sc)!;
