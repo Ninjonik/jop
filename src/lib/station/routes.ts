@@ -1829,9 +1829,15 @@ export function buildSignalRoutePlans(
       }
 
       const platformKey = getPlatformRouteKey(station, route, tiles);
+      // Queued routes can retain the clicked near-end button. The locked
+      // signal-to-signal path ends at the actual facing control instead.
+      const target = route.routeClass === 'signal-to-signal'
+        ? route.path.at(-1)?.pieceId ?? route.targetPieceId
+        : route.targetPieceId;
+      const facing = getFacingMainRouteTarget(station, target, route.direction);
       plans.set(pieceId, {
-        nextSignalPieceId: getFacingMainRouteTarget(station, route.targetPieceId, route.direction)
-          ? getFacingMainRouteTarget(station, route.targetPieceId, route.direction)
+        nextSignalPieceId: facing
+          ? facing
           : route.routeClass === 'premain-to-platform' && platformKey
             ? (outboundStartByPlatform.get(platformKey) ?? null)
             : null,
@@ -2373,14 +2379,17 @@ function* searchRoute(
   if (
     routeType === 'normal' &&
     sourceSignal?.signalRole === 'route' &&
-    (targetIsMain || targetPiece.type === 'departureButton') &&
+    (targetIsMain || targetPiece.type === 'departureButton' ||
+      (['shuntButton', 'shuntButtonNoOcp'].includes(targetPiece.type) &&
+        targetPiece.routeControlMode !== 'train' &&
+        isShuntSignalPieceType(station.layout.pieces[getTrackSideNeighbor(station, targetPieceId, -normalizeDirection(direction))?.pieceId ?? '']?.type))) &&
     !getFacingMainRouteTarget(station, targetPieceId, direction)
   ) {
     const sign = normalizeDirection(direction);
     const buttonId = targetIsMain
       ? getTrackSideNeighbor(station, targetPieceId, sign)?.pieceId
       : targetPieceId;
-    if (!buttonId || station.layout.pieces[buttonId]?.type !== 'departureButton')
+    if (!buttonId || (targetIsMain && station.layout.pieces[buttonId]?.type !== 'departureButton'))
       throw new Error('Missing platform control beside the selected signal.');
     const start = getAdjacentTraversal(station, buttonId, { x: sign, y: 0 });
     if (!start) throw new Error('Missing platform track.');
@@ -2396,7 +2405,7 @@ function* searchRoute(
     const end = platform.terminalPieceId;
     if (platform.failureReason || !end || !getFacingMainRouteTarget(station, end, direction))
       throw new Error(platform.failureReason ?? 'Missing departure signal at the platform end.');
-    return yield* searchRoute(
+    const selected = yield* searchRoute(
       station,
       sourcePieceId,
       end,
@@ -2406,6 +2415,8 @@ function* searchRoute(
       targetControl,
       preferredTraversals,
     );
+    if (!selected.route.path.some(step => step.pieceId === buttonId)) throw new RouteSearchExhaustedError();
+    return selected;
   }
   const targetEndsAtMain =
     routeType === 'normal' && getFacingMainRouteTarget(station, targetPieceId, direction) !== null;

@@ -44,7 +44,7 @@ end
 function SignalController.Apply(instance, family, aspect)
 	local config = RESOLVED_ASPECTS[aspect] or {}
 	-- Current speed and the next signal's aspect are independent (ZSR Z1).
-	local speed, suffix = string.match(aspect or "", "^proceed(%d+)(%w+)$")
+	local speed, suffix = string.match(aspect or "", "^proceed(%d+)(%a%w*)$")
 	if speed and suffix then
 		config = { z2 = "on", [string.format("r%d", tonumber(speed) / 10)] = "on" }
 		local expectation = string.match(suffix, "^Expect(%d+)")

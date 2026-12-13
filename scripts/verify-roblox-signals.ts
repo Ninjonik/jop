@@ -60,6 +60,13 @@ local function load(source, environment)
   return chunk()
 end
 local controller = load(${quote(server)})
+for _, speed in ipairs({60, 80, 100}) do
+  local head = instance("Sc", "Model")
+  controller.Apply(head, "departure", "proceed" .. speed)
+  local modes = head:GetAttribute("JOPResolvedSignalLampModes") .. ";"
+  assert(string.find(modes, "z=on;", 1, true) and string.find(modes, "z2=off;", 1, true))
+  assert(string.find(modes, string.format("r%d=on;", speed / 10), 1, true))
+end
 -- Execute all local-speed/next-speed combinations, including white repetition.
 for _, speed in ipairs({40, 60, 80, 100}) do
   for _, expectation in ipairs({
