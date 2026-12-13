@@ -131,6 +131,42 @@ async function main() {
           },
         }),
       );
+      // No heartbeat or observations: a live link must still reject both edits.
+      const changeDirection = () =>
+        stationService.updateLineblockLinkDefaultFlow(sessionId, 'link', 'a-receiving');
+      const disconnect = () => stationService.removeLineblockLink(sessionId, 'link');
+      await assert.rejects(changeDirection(), /occupied, unknown or reserved/);
+      await assert.rejects(disconnect(), /occupied, unknown or reserved/);
+      const sessions = db.collection<SessionDocument>('sessions');
+      const original = (await sessions.findOne({ _id: sessionId }))!;
+      await sessions.updateOne(
+        { _id: sessionId },
+        { $set: { mockMode: true, interpreter: { kind: 'mock' } } },
+      );
+      if (variant === 'ah82a')
+        await assert.rejects(
+          stationService.updateLineblockLinkDefaultFlow(sessionId, 'link', 'neutral'),
+          /requires a direction/,
+        );
+      await changeDirection();
+      const draft = (await sessions.findOne({ _id: sessionId }))!;
+      assert.equal(draft.topology.lineblockLinks.link.defaultFlow, 'a-receiving');
+      assert.equal(draft.runtime.lineblocks.link.ah?.sender, 'b');
+      await sessions.updateOne(
+        { _id: sessionId },
+        { $set: { 'runtime.lineblocks.link.ah.locked.a': true } },
+      );
+      await assert.rejects(disconnect(), /occupied, unknown or reserved/);
+      await assert.rejects(changeDirection(), /occupied, unknown or reserved/);
+      await sessions.replaceOne({ _id: sessionId }, draft);
+      await disconnect();
+      const removed = (await sessions.findOne({ _id: sessionId }))!;
+      assert.equal(removed.topology.lineblockLinks.link, undefined);
+      assert.equal(removed.runtime.lineblocks.link, undefined);
+      await sessions.replaceOne({ _id: sessionId }, original);
+      for (const { station } of endpoints)
+        await db.collection<StationDocument>('stations').replaceOne({ _id: station._id }, station);
+      console.log('PASS: offline configuration and live/locked guards', variant);
       let observation = Date.now();
       const occupy = (
         endpoint: typeof a,

@@ -10,6 +10,7 @@ import {
   releaseAhSection,
   reserveAhDeparture,
   type AhCommand,
+  type AhRuntime,
   type AhSection,
 } from '@/lib/station/automatic-block';
 import { getLayoutWiring } from '@/lib/station/layout-wiring';
@@ -1272,6 +1273,19 @@ function applyRuntimeState(station: StationDocument) {
 
   applyPrivolavaciaVisualState(station);
   applyNamedIndicatorVisualState(station);
+}
+
+// Preparation networks have no physical detectors. A missing heartbeat on a
+// Roblox session must never count as preparation, nor imply a clear section.
+function isUninstrumentedAhDraft(session: SessionDocument, state: AhRuntime) {
+  return (
+    session.mockMode &&
+    session.interpreter.kind === 'mock' &&
+    Object.keys(state.sources).length === 0 &&
+    Object.keys(session.runtime.trains).length === 0 &&
+    !state.occupiedCycle.a &&
+    !state.occupiedCycle.b
+  );
 }
 
 function ensureSessionRuntimeState(session: SessionDocument) {
@@ -5441,7 +5455,7 @@ export const stationService = {
     if (config) {
       const state = ahState(session, link);
       if (
-        !ahAllFree(state, config) ||
+        (!isUninstrumentedAhDraft(session, state) && !ahAllFree(state, config)) ||
         state.locked.a ||
         state.locked.b ||
         state.callOn.a ||
@@ -5495,7 +5509,7 @@ export const stationService = {
     if (config) {
       const state = ahState(session, link);
       if (
-        !ahAllFree(state, config) ||
+        (!isUninstrumentedAhDraft(session, state) && !ahAllFree(state, config)) ||
         state.locked.a ||
         state.locked.b ||
         state.callOn.a ||
