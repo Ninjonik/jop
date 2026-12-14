@@ -629,7 +629,7 @@ export function TimetableGraph({
             value={snapMinutes}
             onChange={(e) => setSnapMinutes(Number(e.target.value))}
           >
-            {[1, 5, 10, 15].map((n) => (
+            {[0.5, 1, 5, 10, 15].map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
