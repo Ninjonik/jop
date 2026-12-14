@@ -251,3 +251,47 @@ export function changeStopTime(
     ),
   };
 }
+
+/** Preview and commit use the same event bounds, including overnight services. */
+export function dragTimetablePoint(
+  train: TimetableInput,
+  index: number,
+  field: 'arrival' | 'departure',
+  requested: number,
+  onward: boolean,
+) {
+  const stops = unfoldStops(train.stops);
+  const stop = stops[index];
+  const paired = index === 0 || index === stops.length - 1 || stop.kind === 'pass';
+  const arrival = paired || field === 'arrival';
+  const departure = paired || field === 'departure' || onward;
+  const minute = field === 'arrival' ? stop.arrivalMinute : stop.departureMinute;
+  const lower = arrival ? stops[index - 1]?.departureMinute : stop.arrivalMinute;
+  const upper = onward
+    ? undefined
+    : departure
+      ? stops[index + 1]?.arrivalMinute
+      : stop.departureMinute;
+  const delta = Math.max(
+    lower === undefined ? -720 : lower - minute,
+    Math.min(upper === undefined ? 720 : upper - minute, requested),
+  );
+  const offset = (i: number, event: 'arrival' | 'departure') =>
+    (i > index && onward) || (i === index && (event === 'arrival' ? arrival : departure))
+      ? delta
+      : 0;
+  const updated = {
+    ...train,
+    stops: train.stops.map((item, i) => {
+      if (i < index || (i > index && !onward)) return item;
+      return {
+        ...item,
+        ...(offset(i, 'arrival') ? { arrival: formatMinute(stops[i].arrivalMinute + delta) } : {}),
+        ...(offset(i, 'departure')
+          ? { departure: formatMinute(stops[i].departureMinute + delta) }
+          : {}),
+      };
+    }),
+  };
+  return { updated, delta, offset, time: formatMinute(minute + delta) };
+}

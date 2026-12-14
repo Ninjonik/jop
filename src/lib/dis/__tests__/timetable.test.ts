@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   alignClockMinute,
   checkTimetableConflicts,
+  dragTimetablePoint,
   normalizeTimetable,
   unfoldStops,
   type TimetableInput,
@@ -126,4 +127,24 @@ test('graph shifts preserve midnight and manual booklet metadata', async () => {
     unfoldStops(shifted.stops)[1].arrivalMinute - unfoldStops(shifted.stops)[0].departureMinute,
     13,
   );
+});
+
+test('TPV point preview respects previous event and preserves onward gaps over midnight', () => {
+  const t = timetable([
+    stop('A', '23:45', '23:45'),
+    stop('B', '23:50', '23:52'),
+    stop('C', '00:01', '00:01'),
+  ]);
+  const a = dragTimetablePoint(t, 1, 'arrival', -20, true);
+  assert.equal(a.time, '23:45');
+  assert.equal(a.updated.stops[1].departure, '23:47');
+  assert.equal(a.updated.stops[2].arrival, '23:56');
+  const d = dragTimetablePoint(t, 1, 'departure', 10.5, true);
+  assert.equal(d.time, '00:02:30');
+  assert.equal(d.updated.stops[1].arrival, '23:50');
+  assert.equal(d.updated.stops[2].departure, '00:11:30');
+  assert.equal(dragTimetablePoint(t, 1, 'arrival', 20, false).time, '23:52');
+  t.stops[1].kind = 'pass';
+  t.stops[1].departure = '23:50';
+  assert.equal(dragTimetablePoint(t, 1, 'departure', 20, false).updated.stops[1].arrival, '00:01');
 });

@@ -179,6 +179,7 @@
   "Oba smery": ["Oba smery","Both directions"],
   "Tam": ["Tam","Outbound"],
   "Iba vybraný vlak": ["Iba vybraný vlak","Selected train only"],
+  "Posúvať aj ďalšie časy": ["Posúvať aj ďalšie časy","Shift following times too"],
   "Upravovať ťahaním": ["Upravovať ťahaním","Edit by dragging"],
   "Farba vlaku": ["Farba vlaku","Train colour"],
   "Prejsť na čas": ["Prejsť na čas","Go to time"],
