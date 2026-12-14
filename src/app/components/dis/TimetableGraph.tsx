@@ -12,6 +12,7 @@ import {
   clockMinutes,
   clockSchema,
   completeEndpointTimes,
+  dragTimetablePoint,
   formatMinute,
   shiftTimetable,
   stationKey,
@@ -135,6 +136,8 @@ export function TimetableGraph({
   const [referenceMinute, setReferenceMinute] = useState<number>();
   const [hover, setHover] = useState('');
   const [overlap, setOverlap] = useState<{ x: number; y: number; ids: string[] } | null>(null);
+  const [onward, setOnward] = useState(false);
+  const moved = useRef(false);
   const [dragDelta, setDragDelta] = useState(0);
   const dragEnabled = preferences.dragEnabled;
   const setDragEnabled = (dragEnabled: boolean) => setPreferences({ dragEnabled });
@@ -197,11 +200,17 @@ export function TimetableGraph({
   }, []);
   const [drag, setDrag] = useState<{
     x: number;
+    y: number;
     scrollLeft: number;
     trainId: string;
     stop?: number;
     field?: 'arrival' | 'departure';
   } | null>(null);
+  const draggingTrain = drag && trains.find((t) => t.$id === drag.trainId);
+  const preview =
+    drag?.stop !== undefined && draggingTrain
+      ? dragTimetablePoint(draggingTrain, drag.stop, drag.field!, dragDelta, onward)
+      : null;
   const validSchedules = useMemo(
     () =>
       trains
@@ -409,13 +418,13 @@ export function TimetableGraph({
     return () => container.removeEventListener('wheel', wheel);
   });
   function chooseTrain(train: Timetable) {
-    if (train.$id === activeId) {
+    if (train.$id === activeId && !onEdit) {
       if (onOpenTrain) onOpenTrain(train.trainNumber);
       else workspace.openTrain(train.trainNumber, train);
     }
     setSelectedTrainId(train.$id);
     onSelect?.(train);
-    setInspectorOpen(!!onEdit);
+    if (!dragEnabled) setInspectorOpen(!!onEdit);
   }
   function showHover(
     train: Timetable,
@@ -454,7 +463,9 @@ export function TimetableGraph({
     if (!onEdit || !dragEnabled || train.$id !== editableId || event.button !== 0) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
+    moved.current = false;
     setDrag({
+      y: event.clientY,
       x: event.clientX,
       scrollLeft:
         (event.currentTarget.closest('.timetable-graph-scroll') as HTMLDivElement | null)
@@ -475,6 +486,8 @@ export function TimetableGraph({
     setDragDelta(0);
     const train = trains.find((train) => train.$id === start?.trainId);
     if (!start || !train || !onEdit) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 4) moved.current = true;
+    if (!moved.current) return;
     const delta =
       Math.round(
         (event.clientX - start.x + (scroll.current?.scrollLeft || 0) - start.scrollLeft) /
@@ -484,26 +497,8 @@ export function TimetableGraph({
     if (!delta) return;
     if (start.stop === undefined) onEdit(shiftTimetable(train, delta));
     else {
-      const stops = unfoldStops(train.stops);
-      const stop = stops[start.stop];
-      const field = start.field!;
-      const minute = (field === 'arrival' ? stop.arrivalMinute : stop.departureMinute) + delta;
-      // Keep individual event dragging inside its neighboring events. Whole-train
-      // dragging handles crossing midnight without introducing a spurious new day.
-      const lower =
-        field === 'arrival'
-          ? (stops[start.stop - 1]?.departureMinute ?? stop.arrivalMinute - 720)
-          : start.stop === 0
-            ? stop.arrivalMinute - 720
-            : stop.arrivalMinute;
-      const upper =
-        field === 'arrival'
-          ? start.stop === stops.length - 1
-            ? stop.departureMinute + 720
-            : stop.departureMinute
-          : (stops[start.stop + 1]?.arrivalMinute ?? stop.departureMinute + 720);
-      const time = formatMinute(Math.max(lower, Math.min(upper, minute)));
-      onEdit(changeStopTime(train, start.stop, field, time));
+      const result = dragTimetablePoint(train, start.stop, start.field!, delta, onward);
+      if (result.delta) onEdit(result.updated);
     }
   }
   return (
@@ -705,6 +700,12 @@ export function TimetableGraph({
           />
           {t('Iba vybraný vlak')}
         </label>
+        {onEdit && dragEnabled && (
+          <label>
+            <input type="checkbox" checked={onward} onChange={(e) => setOnward(e.target.checked)} />
+            {t('Posúvať aj ďalšie časy')}
+          </label>
+        )}
         {live && (
           <>
             <label>
@@ -992,7 +993,11 @@ export function TimetableGraph({
                   e.currentTarget.setPointerCapture(e.pointerId);
                 }}
                 onPointerMove={(e) => {
-                  if (drag)
+                  if (
+                    drag &&
+                    (moved.current || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= 4)
+                  ) {
+                    moved.current = true;
                     setDragDelta(
                       Math.round(
                         (e.clientX - drag.x + (scroll.current?.scrollLeft || 0) - drag.scrollLeft) /
@@ -1000,6 +1005,7 @@ export function TimetableGraph({
                           snapMinutes,
                       ) * snapMinutes,
                     );
+                  }
                   if (!pan.current || !scroll.current) return;
                   scroll.current.scrollLeft = pan.current.left - (e.clientX - pan.current.x);
                   scroll.current.scrollTop = pan.current.top - (e.clientY - pan.current.y);
@@ -1246,7 +1252,22 @@ export function TimetableGraph({
                     <g key={train.$id}>
                       {drag?.trainId === train.$id && dragDelta !== 0 && (
                         <path
-                          d={chronologicalPath(points)}
+                          d={chronologicalPath(
+                            preview
+                              ? stops.flatMap((stop, i) =>
+                                  visible(stop.station)
+                                    ? [
+                                        x(stop.arrivalMinute + preview.offset(i, 'arrival')) +
+                                          ',' +
+                                          y(stop.station),
+                                        x(stop.departureMinute + preview.offset(i, 'departure')) +
+                                          ',' +
+                                          y(stop.station),
+                                      ]
+                                    : [],
+                                )
+                              : points,
+                          )}
                           transform={
                             drag.stop === undefined
                               ? `translate(${dragDelta * timeScale} 0)`
@@ -1268,7 +1289,7 @@ export function TimetableGraph({
                         tabIndex={0}
                         aria-label={`${train.trainType} ${train.trainNumber}`}
                         onClick={(event) => {
-                          if (dragDelta) return;
+                          if (event.detail && moved.current) return;
                           const ids = [
                             ...new Set(
                               document
@@ -1290,6 +1311,7 @@ export function TimetableGraph({
                           }
                         }}
                         onPointerDown={(e) => {
+                          moved.current = false;
                           if (!onEdit) e.preventDefault();
                           beginDrag(e, train);
                         }}
@@ -1448,6 +1470,17 @@ export function TimetableGraph({
                         .map((e, i) => (
                           <circle key={i} cx={x(e.minute)} cy={y(e.station)} r={3} fill="#31bc36" />
                         ))}
+                      {drag?.trainId === train.$id && preview && drag.stop !== undefined && (
+                        <g
+                          pointerEvents="none"
+                          transform={`translate(${x((drag.field === 'arrival' ? stops[drag.stop].arrivalMinute : stops[drag.stop].departureMinute) + preview.delta)} ${y(stops[drag.stop].station) + (y(stops[drag.stop].station) < 45 ? 26 : -24)})`}
+                        >
+                          <rect x={-38} y={-13} width={76} height={25} rx={4} fill="#153858" />
+                          <text y={4} textAnchor="middle" fill="white" fontSize={14}>
+                            {preview.time}
+                          </text>
+                        </g>
+                      )}
                       {onEdit &&
                         train.$id === activeId &&
                         stops.map(
@@ -1463,7 +1496,12 @@ export function TimetableGraph({
                                     : undefined
                                 }
                                 cx={x(
-                                  field === 'arrival' ? stop.arrivalMinute : stop.departureMinute,
+                                  (field === 'arrival'
+                                    ? stop.arrivalMinute
+                                    : stop.departureMinute) +
+                                    (drag?.trainId === train.$id
+                                      ? (preview?.offset(index, field) ?? 0)
+                                      : 0),
                                 )}
                                 cy={
                                   y(stop.station) +
@@ -1477,6 +1515,7 @@ export function TimetableGraph({
                                 fill={color}
                                 stroke="var(--aero-panel-bg)"
                                 style={{ cursor: 'ew-resize' }}
+                                onClick={(e) => e.stopPropagation()}
                                 onPointerDown={(e) => beginDrag(e, train, index, field)}
                               >
                                 <title>
@@ -1574,7 +1613,7 @@ export function TimetableGraph({
       <div className="gvd-graph-status" role="status">
         <span>
           {drag
-            ? `${t('Posun časov')}: ${dragDelta > 0 ? '+' : ''}${dragDelta} min`
+            ? `${t('Posun časov')}: ${preview ? preview.time + ' · ' : ''}${(preview?.delta ?? dragDelta) > 0 ? '+' : ''}${preview?.delta ?? dragDelta} min`
             : hover ||
               t('Kliknutím vyberte vlak. Kolieskom posúvate čas, Ctrl + koliesko mení mierku.')}
         </span>
