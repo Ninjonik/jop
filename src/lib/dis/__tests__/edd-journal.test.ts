@@ -183,6 +183,23 @@ test('inline entry retains a failed draft and safely updates its revision throug
       else Reflect.deleteProperty(globalThis, key);
     }
   });
+  await act(async () =>
+    root.render(
+      createElement(EddJournalGrid, {
+        ...props,
+        combined: true,
+        workplace: ['vesele', 'kolarovo'],
+      }),
+    ),
+  );
+  const journal = container.querySelector('.edd-journal-table')!;
+  assert.equal(journal.querySelectorAll('thead th').length, 14);
+  assert.equal(journal.querySelector('thead th')?.textContent, 'P/O');
+  assert.equal(
+    journal.querySelector('tbody[data-workplace="1"]')?.getAttribute('aria-label'),
+    'Kolárovo',
+  );
+  assert.match(container.querySelector('.edd-journal-tools')?.textContent || '', /Archivácia/);
   await render();
   assert.ok(container.querySelector('tbody tr:first-child .edd-offer-mark.pending'));
   assert.equal(container.querySelector('tbody tr:nth-child(2) .edd-offer-mark'), null);

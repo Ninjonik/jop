@@ -114,6 +114,11 @@
   min-height: 32px;
 }
 .edd-journal-tools .edd-muted {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 11px;
 }
 .edd-journal-tools button[aria-pressed='true'] {
