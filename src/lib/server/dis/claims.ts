@@ -6,7 +6,7 @@ import { canAssignShiftRole } from '@/lib/dis/shift-plan';
 import { sessionIdSchema } from '@/lib/station/domain';
 import { isPublicStation } from '@/lib/station/visibility';
 import { MongoServerError } from 'mongodb';
-import { getMongoDb } from '../mongo';
+import { getMongoClient, getMongoDb } from '../mongo';
 import { sessionRepository } from '../repositories/session-repository';
 import { stationRepository } from '../repositories/station-repository';
 import { isRobloxSessionLive } from '../services/station-service';
@@ -34,30 +34,39 @@ export async function claimStation(body: unknown, profile: UserProfile) {
   const scope = stationClaimSchema.parse(body);
   if (!canAssignShiftRole(profile, 'dispatcher'))
     throw new DisError(403, 'Stanicu môže prevziať iba výpravca.');
-  await requireLiveSession(scope.sessionId);
-  if (
-    !isPublicStation(scope.stationId) ||
-    !(await stationRepository.findIdentity(scope.sessionId, scope.stationId))
-  )
-    throw new DisError(404, 'Stanica neexistuje.');
+  const session = await requireLiveSession(scope.sessionId);
+  const ids = session.topology.workplaces?.find((g) => g.includes(scope.stationId)) || [
+    scope.stationId,
+  ];
+  for (const id of ids)
+    if (!isPublicStation(id) || !(await stationRepository.findIdentity(scope.sessionId, id)))
+      throw new DisError(404, 'Stanica neexistuje.');
   const now = Date.now();
   const claim: StationClaim = {
     ...scope,
+    workplaceIds: ids,
     _id: JSON.stringify([scope.sessionId, scope.stationId]),
     userId: profile.userId,
     userName: profile.name,
     expiresAt: now + CLAIM_LEASE_MS,
   };
   try {
-    await (
-      await claims()
-    ).findOneAndUpdate(
-      isDisAdministrator(profile.role)
-        ? { _id: claim._id }
-        : { _id: claim._id, $or: [{ userId: profile.userId }, { expiresAt: { $lte: now } }] },
-      { $set: claim },
-      { upsert: true },
-    );
+    const store = await claims();
+    const write = async (transaction?: import('mongodb').ClientSession) => {
+      for (const stationId of ids) {
+        const _id = JSON.stringify([scope.sessionId, stationId]);
+        await store.updateOne(
+          isDisAdministrator(profile.role)
+            ? { _id }
+            : { _id, $or: [{ userId: profile.userId }, { expiresAt: { $lte: now } }] },
+          { $set: { ...claim, stationId, _id } },
+          { upsert: true, session: transaction },
+        );
+      }
+    };
+    if (ids.length > 1)
+      await (await getMongoClient()).withSession((s) => s.withTransaction(() => write(s)));
+    else await write();
   } catch (error) {
     if (error instanceof MongoServerError && error.code === 11000)
       throw new DisError(409, 'Stanicu už ovláda iný výpravca.');
@@ -67,8 +76,15 @@ export async function claimStation(body: unknown, profile: UserProfile) {
 }
 export async function releaseStation(body: unknown, profile: UserProfile) {
   const scope = stationClaimSchema.parse(body);
-  await (await claims()).deleteOne({ ...scope, userId: profile.userId });
-  return { released: true };
+  const store = await claims();
+  const own = await store.findOne({ ...scope, userId: profile.userId });
+  const releasedIds = own?.workplaceIds || [scope.stationId];
+  await store.deleteMany({
+    sessionId: scope.sessionId,
+    stationId: { $in: releasedIds },
+    userId: profile.userId,
+  });
+  return { released: true, releasedIds };
 }
 export async function requireStationClaim(
   sessionId: string,

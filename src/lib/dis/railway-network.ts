@@ -24,6 +24,7 @@ export const railwayNetworkSchema = z
           id: z.string().trim().min(1).max(128),
           name: z.string().trim().min(1).max(128),
           kind: z.enum(pointKinds),
+          workplaceId: z.string().min(1).max(128).optional(),
           x: z.number().int().min(0).max(4000),
           y: z.number().int().min(0).max(4000),
           symbols: z.array(symbolSchema).max(13),
@@ -37,6 +38,7 @@ export const railwayNetworkSchema = z
           from: z.string().min(1).max(128),
           to: z.string().min(1).max(128),
           tracks: z.union([z.literal(1), z.literal(2)]),
+          connecting: z.boolean().optional(),
           singleTrackNumber: z.number().int().min(1).max(999).optional(),
           oddTrackNumber: z.number().int().min(1).max(999).optional(),
           evenTrackNumber: z.number().int().min(1).max(999).optional(),
@@ -55,8 +57,42 @@ export const railwayNetworkSchema = z
       ctx.addIssue({ code: 'custom', message: 'Dopravné body musia mať jedinečné označenia.' });
     if (new Set(network.sections.map((s) => s.id)).size !== network.sections.length)
       ctx.addIssue({ code: 'custom', message: 'Úseky musia mať jedinečné označenia.' });
+    const parent = (id: string) => network.points.find((p) => p.id === id)?.workplaceId || id;
+    for (const p of network.points)
+      if (
+        p.workplaceId &&
+        (!ids.has(p.workplaceId) ||
+          p.id === p.workplaceId ||
+          parent(p.workplaceId) !== p.workplaceId)
+      )
+        ctx.addIssue({ code: 'custom', message: 'Vyberte samostatné nadradené pracovisko.' });
+    const used = new Set<string>();
     const pairs = new Set<string>();
     for (const section of network.sections) {
+      if (section.connecting) {
+        const numbers =
+          section.tracks === 1
+            ? [section.singleTrackNumber]
+            : [section.oddTrackNumber, section.evenTrackNumber];
+        if (
+          section.block !== 'unknown' ||
+          parent(section.from) !== parent(section.to) ||
+          numbers.some((n) => !n) ||
+          new Set(numbers).size !== numbers.length
+        )
+          ctx.addIssue({
+            code: 'custom',
+            message:
+              'Spojovacie koľaje vyžadujú spoločné pracovisko, rôzne čísla koľají a úsek bez TZZ.',
+          });
+        for (const id of [section.from, section.to])
+          for (const n of numbers) {
+            const k = JSON.stringify([id, n]);
+            if (used.has(k))
+              ctx.addIssue({ code: 'custom', message: 'Spojovacia koľaj už má prepojenie.' });
+            used.add(k);
+          }
+      }
       const key = JSON.stringify([section.from, section.to].sort());
       if (
         !ids.has(section.from) ||

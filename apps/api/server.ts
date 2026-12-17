@@ -15,6 +15,7 @@ import type { ChangeStream, Collection } from 'mongodb';
 import next from 'next';
 import { Server } from 'socket.io';
 
+import { connectedView } from '@/lib/station/connecting-tracks';
 import { stationDocumentSchema, type StationDocument } from '@/lib/station/domain';
 import {
   getStationSubscriptionKey,
@@ -50,6 +51,8 @@ const serveSpa = sirv(resolve('apps/spa/dist'), {
 let stations: Collection<StationDocument>;
 let stationChanges: ChangeStream<StationDocument> | null = null;
 let shuttingDown = false;
+const peerPanel = async (sessionId: string, stationId: string) =>
+  stations.findOne({ sessionId, stationId });
 
 function parseStation(value: unknown) {
   const parsed = stationDocumentSchema.safeParse(value);
@@ -222,7 +225,7 @@ async function start() {
           return;
         }
 
-        socket.emit('station:snapshot', station);
+        socket.emit('station:snapshot', await connectedView(station, peerPanel));
       })().catch((error) => {
         console.error('[realtime] Failed to subscribe client:', error);
         socket.emit('station:error', 'Realtime subscription failed.');
@@ -244,7 +247,7 @@ async function start() {
     for (const [room, subscription] of subscriptions) {
       const station = parseStation(await stations.findOne(subscription));
       if (station) {
-        io.to(room).emit('station:snapshot', station);
+        io.to(room).emit('station:snapshot', await connectedView(station, peerPanel));
       }
     }
   }
@@ -280,7 +283,13 @@ async function start() {
           }
 
           const room = getStationSubscriptionKey(station.sessionId, station.stationId);
-          io.to(room).emit('station:snapshot', station);
+          io.to(room).emit('station:snapshot', await connectedView(station, peerPanel));
+          for (const { peer } of station.connectingTracks || []) {
+            const key = getStationSubscriptionKey(station.sessionId, peer);
+            if (!io.sockets.adapter.rooms.has(key)) continue;
+            const other = await peerPanel(station.sessionId, peer);
+            if (other) io.to(key).emit('station:snapshot', await connectedView(other, peerPanel));
+          }
           recordSessionActivity({
             sessionId: station.sessionId,
             stationId: station.stationId,

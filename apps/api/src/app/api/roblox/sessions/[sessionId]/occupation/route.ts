@@ -1,8 +1,9 @@
-import { withSessionActivity } from '@/lib/server/session-activity-http';
 import { jsonErrorResponse } from '@/lib/server/http';
+import { refreshPhysicalTrainLabels } from '@/lib/server/roblox/physical-trains';
 import { assertRobloxRequestAuthorized } from '@/lib/server/roblox/roblox-auth';
 import { queueRobloxSessionMutation } from '@/lib/server/roblox/session-mutation-queue';
 import { stationService } from '@/lib/server/services/station-service';
+import { withSessionActivity } from '@/lib/server/session-activity-http';
 import {
   robloxOccupationBatchSchema,
   robloxOccupationEventSchema,
@@ -28,11 +29,17 @@ async function handlePOST(request: Request, { params }: OccupationRouteProps) {
         // Serialize both events within a batch and overlapping HTTP batches.
         // Each read-modify-write must observe all earlier sensor transitions or
         // a later crossover event can restore already-released reservations.
-        const results = [];
-        for (const event of batchParse.data.events) {
-          results.push(await stationService.applyRobloxOccupation(parsedSessionId, event));
+        let applied = false;
+        try {
+          for (const event of batchParse.data.events) {
+            const result = await stationService.applyRobloxOccupation(parsedSessionId, event, true);
+            if (result.applied) applied = true;
+          }
+        } finally {
+          // Identity labels read the entire session. Rebuild once after the ordered detector edges.
+          if (applied) await refreshPhysicalTrainLabels(parsedSessionId);
         }
-        return Response.json({ applied: results.some((result) => result.applied) });
+        return Response.json({ applied });
       }
 
       const body = robloxOccupationEventSchema.parse(rawBody);

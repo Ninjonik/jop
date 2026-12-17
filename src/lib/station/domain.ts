@@ -31,6 +31,7 @@ export type SessionDocument = {
   mockMode: boolean;
   interpreter: RuntimeInterpreter;
   topology: {
+    workplaces?: string[][];
     lineblockLinks: Record<string, SessionLineblockLink>;
   };
   runtime: {
@@ -285,6 +286,7 @@ export type RobloxResolvedSignalAspect =
   | 'expect100';
 
 export type StationDocument = {
+  connectingTracks?: { peer: string; tracks: string[] }[];
   _id: string;
   sessionId: string;
   stationId: string;
@@ -564,6 +566,9 @@ const physicalVehicleContactsSchema = z
   .optional();
 
 export const stationDocumentSchema = z.object({
+  connectingTracks: z
+    .array(z.object({ peer: stationIdSchema, tracks: z.array(z.string()) }))
+    .optional(),
   _id: z.string(),
   sessionId: sessionIdSchema,
   stationId: stationIdSchema,
@@ -708,6 +713,7 @@ export const sessionDocumentSchema = z.object({
     ])
     .default({ kind: 'mock' }),
   topology: z.object({
+    workplaces: z.array(z.array(stationIdSchema)).optional(),
     lineblockLinks: z.record(
       z.string(),
       z.object({

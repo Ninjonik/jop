@@ -174,8 +174,6 @@ test('canvas preserves group moves, rejects invalid drops, cancels drags, zooms 
   const wheel = new window.WheelEvent('wheel', {
     bubbles: true,
     cancelable: true,
-    clientX: anchorX,
-    clientY: anchorY,
     deltaY: -120,
   });
   // happy-dom's WheelEvent omits the inherited mouse coordinates.
@@ -202,7 +200,7 @@ test('canvas preserves group moves, rejects invalid drops, cancels drags, zooms 
       beforeX,
       beforeY,
       style: board().getAttribute('style'),
-      clientX: wheel.clientX,
+      clientX: Reflect.get(wheel, 'clientX'),
       rect: view.getBoundingClientRect(),
     }),
   );

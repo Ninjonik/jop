@@ -65,7 +65,19 @@ local REPORT_FLUSH_DELAY_SECONDS = 0.25
 -- The backend's liveness timeout is 60 seconds. Leave room for request retries.
 local HEARTBEAT_INTERVAL_SECONDS = 20
 local UPDATE_POLL_INTERVAL_SECONDS = 10
-local pendingOccupationReports = {}
+-- Keep edge order even when a previous HTTP request is still in flight.
+local latestIndex = {}
+local lastSampleTime = {}
+local function enqueueObservation(queue, key, payload)
+ local index = latestIndex[key]
+ local previous = index and queue[index]
+ if previous and previous.occupied == payload.occupied and previous.unknown == payload.unknown then
+  queue[index] = payload
+ else
+  table.insert(queue, payload)
+  latestIndex[key] = #queue
+ end
+end
 local pendingOccupationOrder = {}
 local pendingSwitchFeedbackReports = {}
 local pendingSwitchFeedbackOrder = {}
@@ -129,11 +141,9 @@ local function flushOccupationReports()
 		return
 	end
 
-	local batch
-	batch, pendingOccupationOrder = popAllReports(
-		pendingOccupationReports,
-		pendingOccupationOrder
-	)
+ local batch = pendingOccupationOrder
+ pendingOccupationOrder = {}
+ latestIndex = {}
 
 	if #batch == 0 then
 		return
@@ -152,13 +162,15 @@ local function flushOccupationReports()
 			)
 		)
 
-		for _, payload in ipairs(batch) do
-			local key = occupationReportKey(payload, payload)
-			-- A newer sensor transition may have arrived while HTTP was in flight.
-			if pendingOccupationReports[key] == nil then
-				queueUniqueReport(pendingOccupationReports, pendingOccupationOrder, key, payload)
-			end
-		end
+  -- Replay in original order. Events are idempotent by observation time.
+  local newer = pendingOccupationOrder
+  pendingOccupationOrder = {}
+  latestIndex = {}
+  for _, items in ipairs({batch, newer}) do
+   for _, payload in ipairs(items) do
+    enqueueObservation(pendingOccupationOrder, occupationReportKey(payload, payload), payload)
+   end
+  end
 
 		if not occupationFlushScheduled then
 			occupationFlushScheduled = true
@@ -261,14 +273,12 @@ registry = InstanceRegistry.new(
 			occupied = report.occupied,
             ahSection = report.ahSection, sourceId = report.sourceId, unknown = report.unknown,
 			vehicles = report.vehicles,
-			observedAt = DateTime.now():ToIsoDate(),
-		}
-		queueUniqueReport(
-			pendingOccupationReports,
-			pendingOccupationOrder,
-			occupationReportKey(link, report),
-			payload
-		)
+  }
+  local key = occupationReportKey(link, report)
+  local stamp = math.max(DateTime.now().UnixTimestampMillis, (lastSampleTime[key] or 0) + 1)
+  lastSampleTime[key] = stamp
+  payload.observedAt = DateTime.fromUnixTimestampMillis(stamp):ToIsoDate()
+  enqueueObservation(pendingOccupationOrder, key, payload)
 		scheduleOccupationFlush()
 	end,
 	function(link, report)
