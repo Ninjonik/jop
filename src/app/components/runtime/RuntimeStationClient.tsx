@@ -1,7 +1,6 @@
 'use client';
 import { apiFetch, apiOrigin } from '@/lib/api-client';
 import { keepSocketConnected, socketReconnectOptions } from '@/lib/reconnect';
-import { ApproachBell } from '../dis/ApproachBell';
 import { LineblockBuzzer } from '../dis/LineblockBuzzer';
 
 import { useTranslation } from '@/lib/i18n/client';
@@ -20,7 +19,7 @@ import StationRuntimeBoard from './StationRuntimeBoard';
 
 interface RuntimeStationClientProps {
   active?: boolean;
-  approachEnabled?: boolean;
+  buzzerEnabled?: boolean;
   embedded?: boolean;
   readOnly?: boolean;
   sessionId: string;
@@ -54,7 +53,7 @@ export default function RuntimeStationClient({
   stationId,
   embedded = false,
   active = true,
-  approachEnabled = true,
+  buzzerEnabled = true,
   readOnly = false,
 }: RuntimeStationClientProps) {
   const t = useTranslation();
@@ -215,7 +214,6 @@ export default function RuntimeStationClient({
     }
   }, [station, loading]);
 
-  const approachBell = <ApproachBell station={station} enabled={approachEnabled && !readOnly} />;
   const routeStatus = station ? getRouteStatus(station, t) : null;
   const routeBuildError = station?.runtime.lastRouteBuildFailure?.message;
   const currentError = error ?? routeBuildError;
@@ -255,8 +253,7 @@ export default function RuntimeStationClient({
           <div
             className={`flex flex-1 flex-col min-h-0 overflow-hidden ${readOnly ? 'pointer-events-none select-none' : ''}`}
           >
-            {approachBell}
-            <LineblockBuzzer station={station} enabled={approachEnabled && !readOnly} />
+            <LineblockBuzzer station={station} enabled={buzzerEnabled && !readOnly} />
             <StationRuntimeBoard
               station={station}
               onErrorChange={(message) => {

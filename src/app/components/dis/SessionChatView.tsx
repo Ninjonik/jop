@@ -38,7 +38,8 @@ import {
   contactTitle,
   reorderConversationTabs,
 } from './CommunicationsLayout';
-import { isMuted, setMute, useMute } from './chat-mute';
+import { isMuted } from './chat-mute';
+import { ChatMuteButton } from './ChatMuteButton';
 import { playDepartureOfferSound, playMessageSound, playOnce } from './message-sounds';
 
 export function SessionChatView({
@@ -105,8 +106,6 @@ export function SessionChatView({
   );
   const [target, setTarget] = useState(restored.target || chatEndpointKey(globalChatContact));
   const muteOwner = profile?.userId || '';
-  const allMuted = useMute(muteOwner, sessionId, '*');
-  const muted = useMute(muteOwner, sessionId, target);
   const [tabs, setTabs] = useState<ChatContact[]>(() => [
     globalChatContact,
     ...(restored.tabs || []).filter((contact) => contact.kind !== 'session'),
@@ -541,14 +540,7 @@ export function SessionChatView({
               : t('Vyberte stanicu')
             : t('Rušňovodič: {0}', profile?.name)}
         </span>
-        <button
-          className="aero-btn"
-          title={t('Stlmiť komunikáciu')}
-          aria-pressed={!!allMuted}
-          onClick={() => setMute(muteOwner, sessionId, '*', allMuted ? '' : 'session')}
-        >
-          {allMuted ? '🔇' : '🔊'}
-        </button>
+        <ChatMuteButton owner={muteOwner} sessionId={sessionId} target="*" />
         <RadioTerminalControls terminal={terminal} connected={connected} />
       </div>
       {activeCall && (!expanded || chatEndpointKey(activeCall) !== target) && (
@@ -624,18 +616,7 @@ export function SessionChatView({
             className="session-chat-voice"
             hidden={!!activeCall && chatEndpointKey(activeCall) !== target}
           >
-            <select
-              className="aero-select"
-              aria-label={t('Zvuk konverzácie')}
-              value={muted}
-              onChange={(e) => setMute(muteOwner, sessionId, target, e.target.value)}
-            >
-              <option value="">{t('Zvuk')}</option>
-              <option value="15">🔇 15 min</option>
-              <option value="60">🔇 1 h</option>
-              <option value="session">🔇 {t('Do konca relácie')}</option>
-              <option value="always">🔇 {t('Natrvalo')}</option>
-            </select>
+            <ChatMuteButton owner={muteOwner} sessionId={sessionId} target={target} />
             <VoiceCall
               ownerId={muteOwner}
               sessionId={sessionId}

@@ -2,11 +2,7 @@
 
 ## Confirmed causes
 
-The website's ApproachBell treated `:odhlaska` notification tokens as a separate
-looping use of the predhláška recording. This is removed entirely: those tokens
-and acknowledgement lamp changes no longer start audio or show an overlay.
-Only genuine approach tokens play the recording, once, with browser gesture
-retry if autoplay is blocked. Existing RPB acknowledgement state is unchanged.
+Approach detection and the RPB acknowledgement lamp are silent. Both continue to use normal occupation and lineblock state.
 
 The saved Studio line detector includes two curved UnionOperations with bounding
 boxes around 987×564 and 1438×562 studs. A nine-position geometry probe found four

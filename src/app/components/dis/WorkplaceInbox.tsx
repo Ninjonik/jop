@@ -11,11 +11,71 @@ import { playDepartureOfferSound, playOnce } from './message-sounds';
 type Inbox = EddSnapshot & {
   inbox?: Pick<ChatMessage, 'recipient' | 'sender' | '_id' | 'createdAt'>[];
 };
+
+export function useWorkplaceInbox(
+  sessionId: string,
+  stationId: string,
+  userId: string,
+  ids: string[],
+  journalOpen: boolean,
+) {
+  const multi = ids.length > 1;
+  const [read] = useState(() => new Set<string>());
+  const { value } = useDisResource<Inbox>(
+    sessionId
+      ? '/api/dis/edd?' +
+          new URLSearchParams({ sessionId, stationId, ...(multi ? { workplace: '1' } : {}) })
+      : null,
+    { records: [], messages: [], contacts: [] },
+    6000,
+  );
+  const replies = new Set(
+    value.messages.filter((m) => m.expectedDepartureReply).map((m) => m.replyToId),
+  );
+  const offers = value.messages.filter(
+    (m) => sessionId && m.kind === 'expected' && ids.includes(m.toStation) && !replies.has(m.id),
+  );
+  const actual = value.records.flatMap((r) => {
+    const d = r.incomingDeparture;
+    if (
+      !sessionId ||
+      !d?.at ||
+      d.userId === userId ||
+      !ids.includes(r.stationId) ||
+      r.actualArrival ||
+      r.actualDeparture
+    )
+      return [];
+    const key = JSON.stringify(['edd-actual', userId, sessionId, r.stationId, d.id]);
+    if (read.has(key)) return [];
+    try {
+      if (localStorage.getItem(key)) return [];
+    } catch {}
+    return [key];
+  });
+
+  useEffect(() => {
+    for (const m of offers) playDepartureOfferSound(m.id);
+    if (journalOpen)
+      for (const key of actual) {
+        read.add(key);
+        try {
+          localStorage.setItem(key, '1');
+        } catch {
+          /* Remember in this tab. */
+        }
+      }
+  }, [offers, actual, read, journalOpen]);
+  return { value, count: offers.length + (journalOpen ? 0 : actual.length) };
+}
+
 export function WorkplaceInbox({
   sessionId,
   stationId,
   userId,
   ids,
+  value,
+  count,
   sender,
   manual,
   select,
@@ -26,6 +86,8 @@ export function WorkplaceInbox({
   stationId: string;
   userId: string;
   ids: string[];
+  value: Inbox;
+  count: number;
   sender: string;
   manual: boolean;
   select: (id: string) => void;
@@ -34,12 +96,6 @@ export function WorkplaceInbox({
 }) {
   const t = useTranslation();
   const multi = ids.length > 1;
-  const { value } = useDisResource<Inbox>(
-    '/api/dis/edd?' +
-      new URLSearchParams({ sessionId, stationId, ...(multi ? { workplace: '1' } : {}) }),
-    { records: [], messages: [], contacts: [] },
-    6000,
-  );
   const [since] = useState(() => new Date().toISOString());
   const [seen, mark] = useState<Record<string, string>>({});
   const waiting = (value.inbox || []).filter(
@@ -56,41 +112,10 @@ export function WorkplaceInbox({
     );
     return () => cancelAnimationFrame(frame);
   }, [sender, latest, since]);
-  const replies = new Set(
-    value.messages.filter((m) => m.expectedDepartureReply).map((m) => m.replyToId),
-  );
-  const offers = value.messages.filter(
-    (m) => m.kind === 'expected' && ids.includes(m.toStation) && !replies.has(m.id),
-  );
-  const actual = value.records.flatMap((r) => {
-    const d = r.incomingDeparture;
-    if (
-      !d?.at ||
-      d.userId === userId ||
-      !ids.includes(r.stationId) ||
-      r.actualArrival ||
-      r.actualDeparture
-    )
-      return [];
-    const key = JSON.stringify(['edd-actual', userId, sessionId, r.stationId, d.id]);
-    try {
-      if (localStorage.getItem(key)) return [];
-    } catch {}
-    return [key];
-  });
-  const first = offers.at(-1)?.id,
-    departure = actual[0];
-  useEffect(() => {
-    if (!journalOpen) {
-      if (first) playDepartureOfferSound(first);
-      else if (departure) playDepartureOfferSound(departure, 'actualDeparture');
-    }
-  }, [first, departure, journalOpen]);
   useEffect(() => {
     for (const m of waiting)
       if (!isMuted(userId, sessionId, chatEndpointKey(m.sender))) playOnce(m._id, 'incoming');
   }, [waiting, userId, sessionId]);
-  const count = offers.length + actual.length;
   if (!multi && (!count || journalOpen)) return null;
   return (
     <div className="ribbon-bar flex-wrap">

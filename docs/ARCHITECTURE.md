@@ -610,8 +610,7 @@ radio never clears its crossing. Unidentified/disappeared trains require recover
 there is no timeout that assumes arrival. Double right-click on an ordinary block
 opens a confirmation for the explicit, logged emergency reset of both endpoints,
 consent and pending crossings; physical occupation and routes are preserved.
-Odhlaska availability publishes a token through the existing approach bell, using
-the existing sound and autoplay recovery. Otherwise the endpoints return to
+Odhláška availability lights the acknowledgement control silently. Otherwise the endpoints return to
 receivingFree/sendingFree. The interstation section extends from
 each entrance outward toward its linked premain and onward to the layout edge.
 Entrance routes do not require lineblock consent; departure routes still do.
@@ -627,7 +626,7 @@ signal families retain their existing inactive representations.
 
 Occupancy reports do not run interrupted-route/intrusion detection or cancel routes on that basis. Normal signal passage, occupied-track interlocking, reservation release and explicit route cancellation remain in place. The regression surface is `node --env-file=.env.local --import tsx scripts/verify-route-occupation.ts`.
 
-Predhláška plays its recording once for each new notification, without a floating notice or mute toolbar. Duplicate snapshots and later clicks do not replay it; blocked playback retries on a user gesture. The separate RPB arrival/odhláška prompt retains its existing acknowledgement behaviour. AH button hit areas have no mouse-hover border; keyboard focus remains visible.
+Track occupation does not play audio. AH button hit areas have no mouse-hover border. Keyboard focus remains visible.
 
 An entered route may retain reservations under a train while a newer route uses
 the same source control. Source cancellation prefers the route whose starting

@@ -12,7 +12,7 @@ export function AccountSettingsSync() {
       incomingMessageSounds: c.incomingMessageSounds,
       outgoingMessageSounds: c.outgoingMessageSounds,
       messageVolume: c.messageVolume,
-      approachVolume: c.approachVolume,
+      predictionVolume: c.predictionVolume,
       echoCancellation: c.echoCancellation,
       noiseSuppression: c.noiseSuppression,
     };
@@ -34,7 +34,7 @@ export function AccountSettingsSync() {
         incomingMessageSounds,
         outgoingMessageSounds,
         messageVolume,
-        approachVolume,
+        predictionVolume,
         echoCancellation,
         noiseSuppression,
       } = getBrowserSettings();
@@ -45,7 +45,7 @@ export function AccountSettingsSync() {
         incomingMessageSounds,
         outgoingMessageSounds,
         messageVolume,
-        approachVolume,
+        predictionVolume,
         echoCancellation,
         noiseSuppression,
       });

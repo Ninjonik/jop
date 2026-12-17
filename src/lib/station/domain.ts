@@ -300,7 +300,6 @@ export type StationDocument = {
   };
   runtime: {
     lastRouteBuildFailure?: { actionId: string; message: string };
-    approachBellTokens?: Record<string, string>;
     physicalTrainLabels?: PhysicalTrainLabels;
     pendingActions: Record<string, PendingAction>;
     lineblockPremainLinks: Record<string, LineblockPremainLink>;
@@ -448,7 +447,6 @@ export type LineblockActionType =
   | 'lineblock:emergency-reset'
   | 'ah:backup-on'
   | 'ah:backup-off'
-  | 'ah:acknowledge-bell'
   | 'ah:request-consent'
   | 'ah:grant-consent'
   | 'ah:cancel-request'
@@ -576,7 +574,6 @@ export const stationDocumentSchema = z.object({
   layout: stationLayoutSchema,
   runtime: z.object({
     lastRouteBuildFailure: z.object({ actionId: z.string(), message: z.string() }).optional(),
-    approachBellTokens: z.record(z.string(), z.string()).default({}),
     physicalTrainLabels: z.record(z.string(), z.object({ text: z.string() })).default({}),
     pendingActions: z.record(z.string(), pendingActionSchema),
     lineblockPremainLinks: z.record(
@@ -998,7 +995,6 @@ export const lineblockActionCommandSchema = z.object({
     'lineblock:emergency-reset',
     'ah:backup-on',
     'ah:backup-off',
-    'ah:acknowledge-bell',
     'ah:request-consent',
     'ah:grant-consent',
     'ah:cancel-request',

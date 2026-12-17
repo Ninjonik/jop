@@ -148,12 +148,6 @@ async function main() {
       }),
     );
     await db.collection<StationDocument>('stations').insertMany(endpoints.map((e) => e.station));
-    await db
-      .collection<StationDocument>('stations')
-      .updateOne(
-        { sessionId, stationId: a.stationId },
-        { $set: { 'runtime.approachBellTokens': { test: 'persisted-alert' } } },
-      );
     const button = Object.keys(b.station.layout.pieces).find(
       (id) => b.station.layout.pieces[id].type === 'departureButton',
     )!;
@@ -214,8 +208,6 @@ async function main() {
         { $set: { 'runtime.activeTrainRoutes': { 'qa-departure': departure } } },
       );
     await occupy(b, b.approach, true, [sensors[0]]);
-    const token = (await read(a))?.runtime.approachBellTokens?.[a.lineblock];
-    assert.ok(token, 'departure rings the existing approach bell');
     const first = (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0];
     assert.ok(first.lineblockTransits?.[0]);
     if (unregistered) {
@@ -228,7 +220,6 @@ async function main() {
       first.lineblockTransits![0].id,
       'duplicate report preserves crossing',
     );
-    assert.equal((await read(a))?.runtime.approachBellTokens?.[a.lineblock], token);
     // Another train enters the same occupied section: no axle-counter transition.
     await occupy(b, b.approach, true, [sensors[0], sensors[1]]);
     assert.equal((await gsmRRepository.listLineblockTransits(sessionId, 'link')).length, 2);
@@ -246,8 +237,6 @@ async function main() {
     await assert.rejects(acknowledge(), /Arrival acknowledgement/);
     await occupy(a, a.approach, false);
     await assertPair('receivingAwaitingConfirmation', 'sending');
-    const bell = (await read(a))?.runtime.approachBellTokens?.[a.lineblock + ':odhlaska'];
-    assert.equal(bell, first.lineblockTransits![0].id);
     // Deregistering the radio must preserve the journey.
     const registered = (await gsmRRepository.listBySensors(sessionId, [sensors[0]]))[0];
     await gsmRRepository.setBinding(registered, null);
@@ -323,7 +312,6 @@ async function main() {
         .countDocuments({ sessionId, type: 'lineblock:emergency-reset' }),
       1,
     );
-    assert.equal((await read(a))?.runtime.approachBellTokens?.test, 'persisted-alert');
 
     // Drive one actual mock movement tick: front reaches the entrance while
     // the rear still occupies its approach circuit.

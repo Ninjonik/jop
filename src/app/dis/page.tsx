@@ -42,7 +42,7 @@ import { ShiftManagementView } from '@/app/components/dis/ShiftManagementView';
 import { StaffManagementView } from '@/app/components/dis/StaffManagementView';
 import { TpvFullView } from '@/app/components/dis/TpvFullView';
 import { TrainWorkspace } from '@/app/components/dis/TrainWorkspace';
-import { WorkplaceInbox } from '@/app/components/dis/WorkplaceInbox';
+import { useWorkplaceInbox, WorkplaceInbox } from '@/app/components/dis/WorkplaceInbox';
 import MockControlClient from '@/app/components/mock/MockControlClient';
 import RuntimeStationClient from '@/app/components/runtime/RuntimeStationClient';
 import { AeroIcon, type AeroIconName } from '@/app/components/ui/AeroIcon';
@@ -283,6 +283,13 @@ function DisPortalShell() {
     ownClaims.find((c) => c.sessionId + '/' + c.stationId === sender)?.stationId ||
     current.stationId;
   const ownsStation = ownClaims.some((claim) => claim.stationId === current.stationId);
+  const inbox = useWorkplaceInbox(
+    ownsStation && workingMode === 'dispatcher' ? current.sessionId : '',
+    current.stationId,
+    profile?.userId || '',
+    ownClaims.map((c) => c.stationId),
+    tab === 'edd' && !tool,
+  );
   const { value: passengerBoardInventory } = useDisResource<BoardControlView>(
     ownsStation && workingMode === 'dispatcher'
       ? `/api/dis/passenger-boards?${new URLSearchParams({ ...current, inventory: '1' })}`
@@ -524,6 +531,7 @@ function DisPortalShell() {
           <DisModuleButtons
             tabs={tabs.map((item) => ({ ...item, icon: tabIcons[item.id] }))}
             general={false}
+            journalAlerts={inbox.count}
             activeTab={activeTab}
             hasPlace={!!selectedPlace}
             toolOpen={!!tool}
@@ -895,7 +903,7 @@ function DisPortalShell() {
                                         </button>
                                       )}
                                       <RuntimeStationClient
-                                        approachEnabled={ownClaims.some(
+                                        buzzerEnabled={ownClaims.some(
                                           (claim) => claim.stationId === stationId,
                                         )}
                                         sessionId={current.sessionId}
@@ -1048,6 +1056,7 @@ function DisPortalShell() {
             >
               {workingMode === 'dispatcher' && ownsStation && (
                 <WorkplaceInbox
+                  {...inbox}
                   key={current.sessionId}
                   {...current}
                   userId={profile.userId}

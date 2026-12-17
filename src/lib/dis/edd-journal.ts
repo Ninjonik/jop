@@ -47,6 +47,14 @@ export function journalRows(entry: EddEntry): JournalSide[] {
       ? ['arrival']
       : ['arrival', 'departure'];
 }
+// ŽSR Z 1, column 13. Keep P editable for a late arrival correction.
+export function isJournalPassage(entry: EddEntry) {
+  return (
+    (entry.movement === 'pass' || entry.movement === 'stop') &&
+    !!entry.actualDeparture &&
+    !entry.actualArrival
+  );
+}
 export function journalDeviation(actual: string, planned: string) {
   return actual && planned
     ? Math.round((((timeSeconds(actual) - timeSeconds(planned) + 129600) % 86400) - 43200) / 60)

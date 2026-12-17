@@ -152,7 +152,25 @@
   display: none;
 }
 .comms-redesign .session-chat-voice {
-  padding: 0 8px;
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.comms-redesign .session-chat-voice[hidden] {
+  display: none;
+}
+.comms-redesign .session-chat-voice > div {
+  padding: 0;
+  min-width: 0;
+}
+.comms-redesign .chat-mute-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
 }
 .comms-redesign .session-chat-log {
   min-height: 48px;

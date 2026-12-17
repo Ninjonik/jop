@@ -30,7 +30,6 @@ async function main() {
     sessionId: `chym-qa-${randomUUID()}`,
   });
   station.runtime = {
-    approachBellTokens: {},
     physicalTrainLabels: {},
     privolavaciaSelection: null,
     activePrivolavaciaSignals: {},

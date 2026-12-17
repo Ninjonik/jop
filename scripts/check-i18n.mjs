@@ -4,6 +4,9 @@ import path from 'node:path';
 import ts from 'typescript';
 import messages from '../src/lib/i18n/messages.json' with { type: 'json' };
 const exemptText = new Set([
+  'Z',
+  'EDD ·',
+  'RADIOSTOP',
   'ŽSR',
   'Železničná spoločnosť Slovensko',
   'v1.0.4',
@@ -17,7 +20,14 @@ const exemptText = new Set([
   '&rarr;',
   'tiles.ts',
 ]);
-const technicalExamples = new Set(['mock-session-001', 'station-a', 'mock-ab12cd34']);
+const technicalExamples = new Set([
+  'HH:mm',
+  'RADIOSTOP',
+  '0⁵ = 30 s · 1⁵ = 1 min 30 s',
+  'mock-session-001',
+  'station-a',
+  'mock-ab12cd34',
+]);
 const failures = [];
 function files(directory) {
   return fs

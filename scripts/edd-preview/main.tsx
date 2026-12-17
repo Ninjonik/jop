@@ -1,6 +1,6 @@
-import { ApproachBell } from '@/app/components/dis/ApproachBell';
 import type { DisplayMessage } from '@/app/components/dis/ChatMessageView';
 import { ChatMessageView } from '@/app/components/dis/ChatMessageView';
+import { ChatMuteButton } from '@/app/components/dis/ChatMuteButton';
 import {
   CommunicationsComposer,
   ContactDirectory,
@@ -11,6 +11,7 @@ import {
   reorderConversationTabs,
 } from '@/app/components/dis/CommunicationsLayout';
 import { DisClockOffsetButton } from '@/app/components/dis/DisClock';
+import { DisModuleButtons } from '@/app/components/dis/DisModuleButtons';
 import { EddMessageComposer } from '@/app/components/dis/EddMessageComposer';
 import { EddTableView } from '@/app/components/dis/EddTableView';
 import { EmergencyAudio } from '@/app/components/dis/EmergencyAudio';
@@ -19,6 +20,7 @@ import { ModuleArrowNavigation } from '@/app/components/dis/ModuleArrowNavigatio
 import { SettingsView } from '@/app/components/dis/SettingsView';
 import { TpvFullView } from '@/app/components/dis/TpvFullView';
 import { TrainWorkspace } from '@/app/components/dis/TrainWorkspace';
+import { useWorkplaceInbox } from '@/app/components/dis/WorkplaceInbox';
 import { ResizablePanel } from '@/app/components/ui/ResizablePanel';
 import '@/app/globals.css';
 import { useDisAuth } from '@/lib/dis/auth-context';
@@ -33,7 +35,6 @@ import type { EddEntry, EddReply } from '@/lib/dis/edd';
 import { emptyRadioTerminal } from '@/lib/dis/radio';
 import { useEddOutbox } from '@/lib/dis/use-edd-outbox';
 import { I18nProvider, setLocale, useTranslation } from '@/lib/i18n/client';
-import type { StationDocument } from '@/lib/station/domain';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
@@ -55,13 +56,21 @@ function Preview() {
   const { profile } = useDisAuth();
   const outbox = useEddOutbox(profile);
   const [selectedEntry, setSelectedEntry] = useState<EddEntry>();
-  const [bellToken, setBellToken] = useState('');
   const [demo, setDemo] = useState(new URLSearchParams(location.search).has('tracks'));
   const [soundSettings, setSoundSettings] = useState(false);
   const [admin, setAdmin] = useState(true);
-  const [view, setView] = useState<'edd' | 'tpv'>('edd');
+  const [view, setView] = useState<'edd' | 'tpv'>(
+    new URLSearchParams(location.search).has('alerts') ? 'tpv' : 'edd',
+  );
   const [stationId, select] = useState('kolarovo');
   const [multiple, setMultiple] = useState(true);
+  const inbox = useWorkplaceInbox(
+    'edd-preview',
+    stationId,
+    'preview',
+    multiple ? ['kolarovo', 'vesele'] : [stationId],
+    view === 'edd',
+  );
   const [target, setTarget] = useState('vesele');
   const [reply, setReply] = useState<EddReply>();
   return (
@@ -74,16 +83,6 @@ function Preview() {
             style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}
           >
             <div className="edd-toolbar">
-              <ApproachBell
-                enabled
-                station={
-                  {
-                    sessionId: 'edd-preview',
-                    stationId,
-                    runtime: { approachBellTokens: bellToken ? { link: bellToken } : {} },
-                  } as unknown as StationDocument
-                }
-              />
               <button className="aero-btn" onClick={() => setDemo(true)}>
                 Nadeždovo ↔ Solinky · 91 / 92
               </button>
@@ -97,9 +96,6 @@ function Preview() {
                   <SettingsView />
                 </GvdDialog>
               )}
-              <button className="aero-btn" onClick={() => setBellToken(crypto.randomUUID())}>
-                Test: predhláška
-              </button>
               <button className="aero-btn" onClick={() => setSoundSettings(true)}>
                 Nastavenia zvuku
               </button>
@@ -124,9 +120,17 @@ function Preview() {
                 Administrator
               </label>
               <DisClockOffsetButton sessionId="edd-preview" canManage={admin} />
-              <button className="aero-btn" onClick={() => setView('edd')}>
-                EDD
-              </button>
+              <nav className="menubar">
+                <DisModuleButtons<'edd' | 'tpv'>
+                  tabs={[{ id: 'edd', title: 'Dopravný denník', icon: 'table' }]}
+                  general={false}
+                  activeTab={view}
+                  hasPlace
+                  toolOpen={false}
+                  onSelect={setView}
+                  journalAlerts={inbox.count}
+                />
+              </nav>
               <button className="aero-btn" onClick={previewOverlap}>
                 Test: prekrytie vlakov
               </button>
@@ -354,6 +358,13 @@ function PreviewChat({
         name={activeContact.kind === 'session' ? t('Celá relácia') : contactTitle(activeContact)}
         detail={contactEmployee(activeContact)}
       />
+      <div className="session-chat-voice">
+        <ChatMuteButton
+          owner="preview"
+          sessionId="edd-preview"
+          target={chatEndpointKey(activeContact)}
+        />
+      </div>
       <div className="session-chat-log" role="log" aria-label={t('Správy vo vybranom rozhovore')}>
         {!messages.length && <p className="comms-empty">{t('Zatiaľ žiadne správy.')}</p>}
         {messages.map((message) => (
