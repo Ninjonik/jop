@@ -42,6 +42,7 @@ import { ShiftManagementView } from '@/app/components/dis/ShiftManagementView';
 import { StaffManagementView } from '@/app/components/dis/StaffManagementView';
 import { TpvFullView } from '@/app/components/dis/TpvFullView';
 import { TrainWorkspace } from '@/app/components/dis/TrainWorkspace';
+import { WorkplaceInbox } from '@/app/components/dis/WorkplaceInbox';
 import MockControlClient from '@/app/components/mock/MockControlClient';
 import RuntimeStationClient from '@/app/components/runtime/RuntimeStationClient';
 import { AeroIcon, type AeroIconName } from '@/app/components/ui/AeroIcon';
@@ -179,34 +180,37 @@ function DisPortalShell() {
   const [restoredWorkspace, setRestoredWorkspace] = useState('');
   useEffect(() => {
     if (!profile || !workspaceKey || restoredWorkspace === workspaceKey) return;
-    if (restoredWorkspace) {
-      setWorkingMode(null);
-      setPlaceChoice(null);
-      setScope(null);
-      setTab('sessions');
-      setVisitedViews({ sessions: true });
-    }
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(workspaceKey) || 'null');
-      if (
-        saved &&
-        ['admin', 'dispatcher', 'driver'].includes(saved.mode) &&
-        canUseWorkingMode(profile.role, saved.mode)
-      ) {
-        setWorkingMode(saved.mode);
-        if (typeof saved.place === 'string') setPlaceChoice(saved.place);
-        if (
-          typeof saved.scope?.sessionId === 'string' &&
-          typeof saved.scope?.stationId === 'string'
-        )
-          setScope(saved.scope);
-        if (['sessions', 'runtime', 'edd', 'tpv', 'driver', 'settings'].includes(saved.tab)) {
-          setTab(saved.tab);
-          setVisitedViews({ sessions: true, [saved.tab]: true });
-        }
+    const frame = requestAnimationFrame(() => {
+      if (restoredWorkspace) {
+        setWorkingMode(null);
+        setPlaceChoice(null);
+        setScope(null);
+        setTab('sessions');
+        setVisitedViews({ sessions: true });
       }
-    } catch {}
-    setRestoredWorkspace(workspaceKey);
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(workspaceKey) || 'null');
+        if (
+          saved &&
+          ['admin', 'dispatcher', 'driver'].includes(saved.mode) &&
+          canUseWorkingMode(profile.role, saved.mode)
+        ) {
+          setWorkingMode(saved.mode);
+          if (typeof saved.place === 'string') setPlaceChoice(saved.place);
+          if (
+            typeof saved.scope?.sessionId === 'string' &&
+            typeof saved.scope?.stationId === 'string'
+          )
+            setScope(saved.scope);
+          if (['sessions', 'runtime', 'edd', 'tpv', 'driver', 'settings'].includes(saved.tab)) {
+            setTab(saved.tab);
+            setVisitedViews({ sessions: true, [saved.tab]: true });
+          }
+        }
+      } catch {}
+      setRestoredWorkspace(workspaceKey);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [profile, restoredWorkspace, workspaceKey]);
   useEffect(() => {
     if (!workspaceKey || restoredWorkspace !== workspaceKey) return;
@@ -223,6 +227,7 @@ function DisPortalShell() {
     } catch {}
   }, [workspaceKey, restoredWorkspace, workingMode, placeChoice, scope, tab]);
   const [tool, setTool] = useState<{ url: string; title: string } | null>(null);
+  const [{ boardMode }, setBoardMode] = useUserPreference('board-layout', { boardMode: 'single' });
   const [appearance, setAppearance] = useUserPreference<{ dark: boolean }>('appearance', {
     dark: false,
   });
@@ -230,6 +235,7 @@ function DisPortalShell() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
   }, [dark]);
+  const [sender, setSender] = useState('');
   const [chatToOpen, setChatToOpen] = useState<{ stationId: string; request: number }>();
   const [eddReply, setEddReply] = useState<EddReply>();
   const [composerEntry, setComposerEntry] = useState<import('@/lib/dis/edd').EddEntry>();
@@ -273,6 +279,9 @@ function DisPortalShell() {
       claim.userId === profile?.userId &&
       claim.expiresAt > leaseNow,
   );
+  const chatStation =
+    ownClaims.find((c) => c.sessionId + '/' + c.stationId === sender)?.stationId ||
+    current.stationId;
   const ownsStation = ownClaims.some((claim) => claim.stationId === current.stationId);
   const { value: passengerBoardInventory } = useDisResource<BoardControlView>(
     ownsStation && workingMode === 'dispatcher'
@@ -288,8 +297,9 @@ function DisPortalShell() {
         body: JSON.stringify({ sessionId: current.sessionId, stationId }),
       });
       await refreshClaims();
-      if (stationId === current.stationId) {
-        const next = ownClaims.find((claim) => claim.stationId !== stationId);
+      const group = ownClaims.find((c) => c.stationId === stationId)?.workplaceIds || [stationId];
+      if (group.includes(current.stationId)) {
+        const next = ownClaims.find((c) => !group.includes(c.stationId));
         if (next) setScope({ sessionId: next.sessionId, stationId: next.stationId });
         else openTab('sessions');
       }
@@ -810,6 +820,18 @@ function DisPortalShell() {
                                   role="group"
                                   aria-label={t('Ovládané stanice')}
                                 >
+                                  {ownClaims.length > 1 && (
+                                    <select
+                                      aria-label={t('Rozloženie pultov')}
+                                      className="aero-select"
+                                      value={boardMode}
+                                      onChange={(e) => setBoardMode({ boardMode: e.target.value })}
+                                    >
+                                      <option value="single">{t('Samostatne')}</option>
+                                      <option value="rows">{t('Pod sebou')}</option>
+                                      <option value="columns">{t('Vedľa seba')}</option>
+                                    </select>
+                                  )}
                                   {ownClaims.map((claim) => (
                                     <span key={claim.stationId} className="station-control-tab">
                                       <button
@@ -840,34 +862,59 @@ function DisPortalShell() {
                                     {t('Ďalšia stanica')}
                                   </button>
                                 </div>
-                                {Array.from(
-                                  new Set([
-                                    ...ownClaims.map((claim) => claim.stationId),
-                                    current.stationId,
-                                  ]),
-                                ).map((stationId) => (
-                                  <WorkspaceView
-                                    key={`${current.sessionId}/${stationId}`}
-                                    active={stationId === current.stationId}
-                                  >
-                                    <RuntimeStationClient
-                                      approachEnabled={ownClaims.some(
-                                        (claim) => claim.stationId === stationId,
-                                      )}
-                                      sessionId={current.sessionId}
-                                      stationId={stationId}
+                                <div
+                                  className="flex min-h-0 min-w-0 flex-1 overflow-hidden"
+                                  style={{
+                                    flexDirection: boardMode === 'columns' ? 'row' : 'column',
+                                  }}
+                                >
+                                  {Array.from(
+                                    new Set([
+                                      ...ownClaims.map((claim) => claim.stationId),
+                                      current.stationId,
+                                    ]),
+                                  ).map((stationId) => (
+                                    <WorkspaceView
+                                      key={`${current.sessionId}/${stationId}`}
                                       active={
-                                        activeTab === 'runtime' &&
-                                        !tool &&
-                                        stationId === current.stationId
+                                        boardMode !== 'single' || stationId === current.stationId
                                       }
-                                      embedded
-                                      readOnly={
-                                        workingMode === 'admin' && isDisAdministrator(profile.role)
-                                      }
-                                    />
-                                  </WorkspaceView>
-                                ))}
+                                    >
+                                      {boardMode !== 'single' && ownClaims.length > 1 && (
+                                        <button
+                                          className="ribbon-bar"
+                                          title={t('Zväčšiť')}
+                                          onClick={() => {
+                                            setBoardMode({ boardMode: 'single' });
+                                            setScope({ sessionId: current.sessionId, stationId });
+                                          }}
+                                        >
+                                          {sessionStations.find((s) => s.stationId === stationId)
+                                            ?.name || stationId}{' '}
+                                          ⛶
+                                        </button>
+                                      )}
+                                      <RuntimeStationClient
+                                        approachEnabled={ownClaims.some(
+                                          (claim) => claim.stationId === stationId,
+                                        )}
+                                        sessionId={current.sessionId}
+                                        stationId={stationId}
+                                        active={
+                                          activeTab === 'runtime' &&
+                                          !tool &&
+                                          (boardMode !== 'single' ||
+                                            stationId === current.stationId)
+                                        }
+                                        embedded
+                                        readOnly={
+                                          workingMode === 'admin' &&
+                                          isDisAdministrator(profile.role)
+                                        }
+                                      />
+                                    </WorkspaceView>
+                                  ))}
+                                </div>
                               </>
                             ) : (
                               <StationSelectionView
@@ -894,6 +941,7 @@ function DisPortalShell() {
                           {ownsStation ? (
                             <EddTableView
                               key={scopeKey}
+                              workplace={ownClaims.map((c) => c.stationId)}
                               {...current}
                               placeId={placeId}
                               active={activeTab === 'edd'}
@@ -921,7 +969,7 @@ function DisPortalShell() {
                           style={activeTab !== 'tpv' ? { display: 'none' } : undefined}
                         >
                           <TpvFullView
-                            key={scopeKey}
+                            key={current.sessionId + ':' + placeId}
                             {...current}
                             placeId={placeId}
                             active={activeTab === 'tpv'}
@@ -998,21 +1046,35 @@ function DisPortalShell() {
               defaultSize={350}
               responsive
             >
+              {workingMode === 'dispatcher' && ownsStation && (
+                <WorkplaceInbox
+                  key={current.sessionId}
+                  {...current}
+                  userId={profile.userId}
+                  ids={ownClaims.map((c) => c.stationId)}
+                  sender={chatStation}
+                  manual={sender === current.sessionId + '/' + chatStation}
+                  select={(id) => setSender(id ? current.sessionId + '/' + id : '')}
+                  journalOpen={activeTab === 'edd'}
+                  open={() => openTab('edd')}
+                />
+              )}
               <SessionChatView
-                key={`${profile.userId}/${current.sessionId}/${workingMode}/${workingMode === 'dispatcher' && ownsStation ? current.stationId : 'self'}`}
+                key={`${profile.userId}/${current.sessionId}/${workingMode}/${workingMode === 'dispatcher' && ownsStation ? chatStation : 'self'}`}
                 sessionId={current.sessionId}
-                stationId={workingMode === 'dispatcher' && ownsStation ? current.stationId : ''}
+                stationId={workingMode === 'dispatcher' && ownsStation ? chatStation : ''}
                 contactToOpen={chatToOpen}
                 operatingMessages={
                   workingMode === 'dispatcher' && ownsStation ? (
                     <EddMessageComposer
-                      key={scopeKey}
+                      key={chatStation}
                       {...current}
+                      stationId={chatStation}
                       onSend={presetOutbox.send}
-                      reply={eddReply?.stationId === current.stationId ? eddReply : undefined}
+                      reply={eddReply?.stationId === chatStation ? eddReply : undefined}
                       selected={
                         composerEntry?.sessionId === current.sessionId &&
-                        composerEntry.stationId === current.stationId
+                        composerEntry.stationId === chatStation
                           ? composerEntry
                           : undefined
                       }

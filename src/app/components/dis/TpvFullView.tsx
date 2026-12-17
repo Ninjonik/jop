@@ -35,22 +35,35 @@ export function TpvFullView({
     null,
     60000,
   );
-  const [via, setVia] = useState('');
+  const initial = {
+    via: '',
+    order: [] as string[],
+    layoutId: '',
+    name: '',
+    lineId: '',
+    first: '',
+    last: '',
+    hidden: [] as string[],
+  };
+  const [layout, setLayout] = useUserPreference('tpv-active:' + placeId, initial);
+  const { via, order, layoutId, name, lineId, first, last, hidden } = layout;
+  const setHidden = (next: string[] | ((ids: string[]) => string[])) =>
+    setLayout({ hidden: typeof next === 'function' ? next(hidden) : next });
+  const setOrder = (order: string[]) => setLayout({ order });
+  const setVia = (via: string) => setLayout({ via });
+  const setFirst = (first: string) => setLayout({ first });
+  const setLast = (last: string) => setLayout({ last });
+  const setName = (name: string) => setLayout({ name });
+  const setLayoutId = (layoutId: string) => setLayout({ layoutId });
   const [preferences, setPreferences, prefError] = useUserPreference<{ layouts: string }>(
     'tpv-layouts:' + placeId,
     { layouts: '[]' },
   );
   const layouts = useMemo(() => readTpvLayouts(preferences.layouts), [preferences.layouts]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [order, setOrder] = useState<string[]>([]);
+
   const [dragged, setDragged] = useState('');
-  const [layoutId, setLayoutId] = useState(''),
-    [name, setName] = useState(''),
-    [lineId, setLineId] = useState(''),
-    [first, setFirst] = useState(''),
-    [last, setLast] = useState(''),
-    [hidden, setHidden] = useState<string[]>([]),
-    [error, setError] = useState('');
+  const [error, setError] = useState('');
   const line = network.lines.find((line) => line.id === lineId);
   const allStations = line?.stations || [
     ...new Set(
@@ -143,7 +156,7 @@ export function TpvFullView({
                     const layout = layouts.find((item) => item.id === e.target.value);
                     if (layout) {
                       setName(layout.name);
-                      setLineId(layout.lineId);
+                      setLayout({ lineId: layout.lineId });
                       setFirst(layout.first);
                       setLast(layout.last);
                       setVia(layout.via);
@@ -193,12 +206,14 @@ export function TpvFullView({
                   className="aero-select"
                   value={lineId}
                   onChange={(e) => {
-                    setLineId(e.target.value);
-                    setFirst('');
-                    setVia('');
-                    setLast('');
-                    setHidden([]);
-                    setOrder([]);
+                    setLayout({
+                      lineId: e.target.value,
+                      first: '',
+                      via: '',
+                      last: '',
+                      hidden: [],
+                      order: [],
+                    });
                   }}
                 >
                   <option value="">{t('Celá sieť')}</option>
@@ -324,6 +339,9 @@ export function TpvFullView({
               ))}
             </ol>
             <div className="tpv-layout-footer">
+              <button className="aero-btn" onClick={() => setLayout(initial)}>
+                {t('Obnoviť rozloženie')}
+              </button>
               <button className="aero-btn" onClick={() => setSettingsOpen(false)}>
                 {t('Hotovo')}
               </button>

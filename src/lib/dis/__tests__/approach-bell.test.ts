@@ -20,6 +20,8 @@ test('approach notification selects first monitored section after departure, not
   } as unknown as StationDocument;
   const route = {
     routeClass: 'platform-to-premain',
+    sourcePieceId: 'signal',
+    signalPieceIds: ['signal'],
     path: ['platform', 'signal', 'line1', 'line2'].map((pieceId) => ({ pieceId })),
   } as ActiveTrainRoute;
   assert.equal(firstDepartureSection(station, route), 'line1');

@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,11 @@ const config = {
       })),
     ],
   },
-  server: { host: '127.0.0.1', port: 1423, strictPort: true, fs: { allow: [repo] } },
+  server: {
+    host: '127.0.0.1',
+    port: 1423,
+    strictPort: true,
+    fs: { allow: [repo, realpathSync(resolve(repo, 'node_modules'))] },
+  },
 };
 export default config;

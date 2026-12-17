@@ -1,4 +1,5 @@
 import { dispatchers, requireDisProfile } from '@/lib/server/dis/appwrite';
+import { chatMessagesCollection } from '@/lib/server/dis/chat';
 import { listStationClaims, requireStationClaim } from '@/lib/server/dis/claims';
 import {
   createEdd,
@@ -31,14 +32,56 @@ export async function GET(request: Request) {
       listHandovers(scope.sessionId, scope.stationId),
     ]);
     const owner = claims.find((claim) => claim.stationId === scope.stationId);
+    const combined = new URL(request.url).searchParams.get('workplace') === '1';
+    const extra = combined
+      ? await Promise.all(
+          claims
+            .filter((c) => c.userId === profile.userId && c.stationId !== scope.stationId)
+            .map(async ({ stationId }) => {
+              const [rows, history] = await Promise.all([
+                listEdd({ ...scope, stationId }),
+                listDiaryMessages(scope.sessionId, stationId),
+              ]);
+              return {
+                records: await projectJournalAnnouncements(
+                  rows,
+                  history,
+                  scope.sessionId,
+                  stationId,
+                ),
+                messages: history,
+              };
+            }),
+        )
+      : [];
+    const allMessages = [
+      ...new Map([...messages, ...extra.flatMap((s) => s.messages)].map((m) => [m.id, m])).values(),
+    ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return {
-      records: await projectJournalAnnouncements(
-        records,
-        messages,
-        scope.sessionId,
-        scope.stationId,
-      ),
-      messages,
+      records: [
+        ...(await projectJournalAnnouncements(records, messages, scope.sessionId, scope.stationId)),
+        ...extra.flatMap((s) => s.records),
+      ],
+      messages: allMessages,
+      inbox: combined
+        ? await (
+            await chatMessagesCollection()
+          )
+            .find({
+              sessionId: scope.sessionId,
+              'recipient.kind': 'station',
+              'recipient.id': {
+                $in: claims.filter((c) => c.userId === profile.userId).map((c) => c.stationId),
+              },
+              senderUserId: { $ne: profile.userId },
+              edd: { $exists: false },
+              system: { $exists: false },
+            })
+            .sort({ createdAt: -1 })
+            .limit(60)
+            .project({ _id: 1, sender: 1, recipient: 1, createdAt: 1 })
+            .toArray()
+        : [],
       contacts,
       handovers,
       operator: owner?.userName || null,

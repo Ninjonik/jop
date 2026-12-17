@@ -38,7 +38,8 @@ import {
   contactTitle,
   reorderConversationTabs,
 } from './CommunicationsLayout';
-import { playDepartureOfferSound, playMessageSound } from './message-sounds';
+import { isMuted, setMute, useMute } from './chat-mute';
+import { playDepartureOfferSound, playMessageSound, playOnce } from './message-sounds';
 
 export function SessionChatView({
   sessionId,
@@ -103,6 +104,9 @@ export function SessionChatView({
       .map((message) => ({ ...message, delivery: 'failed' })),
   );
   const [target, setTarget] = useState(restored.target || chatEndpointKey(globalChatContact));
+  const muteOwner = profile?.userId || '';
+  const allMuted = useMute(muteOwner, sessionId, '*');
+  const muted = useMute(muteOwner, sessionId, target);
   const [tabs, setTabs] = useState<ChatContact[]>(() => [
     globalChatContact,
     ...(restored.tabs || []).filter((contact) => contact.kind !== 'session'),
@@ -205,7 +209,17 @@ export function SessionChatView({
       if (alreadySeen) return;
       if (message.senderUserId !== profile.userId && !message.system) {
         if (message.edd?.kind === 'expected') playDepartureOfferSound(message.edd.id);
-        else playMessageSound('incoming');
+        else if (
+          !isMuted(
+            profile.userId,
+            sessionId,
+            chatEndpointKey(
+              message.recipient.kind === 'session' ? globalChatContact : message.sender,
+            ),
+          ) ||
+          message.edd
+        )
+          playOnce(message._id, 'incoming');
       }
       if (
         message.senderUserId !== profile.userId &&
@@ -288,12 +302,15 @@ export function SessionChatView({
   }, []);
   useEffect(() => {
     if (!expanded) return;
-    setUnread((previous) => {
-      if (!previous[target]) return previous;
-      const next = { ...previous };
-      delete next[target];
-      return next;
-    });
+    const frame = requestAnimationFrame(() =>
+      setUnread((previous) => {
+        if (!previous[target]) return previous;
+        const next = { ...previous };
+        delete next[target];
+        return next;
+      }),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [expanded, target]);
   const openConversation = useCallback(
     (contact: ChatContact) => {
@@ -524,6 +541,14 @@ export function SessionChatView({
               : t('Vyberte stanicu')
             : t('Rušňovodič: {0}', profile?.name)}
         </span>
+        <button
+          className="aero-btn"
+          title={t('Stlmiť komunikáciu')}
+          aria-pressed={!!allMuted}
+          onClick={() => setMute(muteOwner, sessionId, '*', allMuted ? '' : 'session')}
+        >
+          {allMuted ? '🔇' : '🔊'}
+        </button>
         <RadioTerminalControls terminal={terminal} connected={connected} />
       </div>
       {activeCall && (!expanded || chatEndpointKey(activeCall) !== target) && (
@@ -599,7 +624,21 @@ export function SessionChatView({
             className="session-chat-voice"
             hidden={!!activeCall && chatEndpointKey(activeCall) !== target}
           >
+            <select
+              className="aero-select"
+              aria-label={t('Zvuk konverzácie')}
+              value={muted}
+              onChange={(e) => setMute(muteOwner, sessionId, target, e.target.value)}
+            >
+              <option value="">{t('Zvuk')}</option>
+              <option value="15">🔇 15 min</option>
+              <option value="60">🔇 1 h</option>
+              <option value="session">🔇 {t('Do konca relácie')}</option>
+              <option value="always">🔇 {t('Natrvalo')}</option>
+            </select>
             <VoiceCall
+              ownerId={muteOwner}
+              sessionId={sessionId}
               socket={voiceSocket}
               recipient={recipient}
               connected={connected}

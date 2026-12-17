@@ -49,12 +49,14 @@ import {
   simulateFailure,
 } from './api';
 import { setStation } from './auth';
+import { ConnectingDemo } from './connecting-demo';
 import './preview.css';
 function Preview() {
   const { profile } = useDisAuth();
   const outbox = useEddOutbox(profile);
   const [selectedEntry, setSelectedEntry] = useState<EddEntry>();
   const [bellToken, setBellToken] = useState('');
+  const [demo, setDemo] = useState(new URLSearchParams(location.search).has('tracks'));
   const [soundSettings, setSoundSettings] = useState(false);
   const [admin, setAdmin] = useState(true);
   const [view, setView] = useState<'edd' | 'tpv'>('edd');
@@ -82,6 +84,14 @@ function Preview() {
                   } as unknown as StationDocument
                 }
               />
+              <button className="aero-btn" onClick={() => setDemo(true)}>
+                Nadeždovo ↔ Solinky · 91 / 92
+              </button>
+              {demo && (
+                <GvdDialog title="Spojovacie koľaje bez TZZ" onClose={() => setDemo(false)}>
+                  <ConnectingDemo />
+                </GvdDialog>
+              )}
               {soundSettings && (
                 <GvdDialog title="Nastavenia zvuku" onClose={() => setSoundSettings(false)}>
                   <SettingsView />
@@ -187,6 +197,7 @@ function Preview() {
                   <EddTableView
                     sessionId="edd-preview"
                     stationId={stationId}
+                    workplace={multiple ? ['kolarovo', 'vesele'] : [stationId]}
                     placeId="113144512557419"
                     active={view === 'edd'}
                     onSelectEntry={setSelectedEntry}
@@ -320,7 +331,7 @@ function PreviewChat({
           <EmergencyAudio
             socket={null}
             enabled={false}
-            terminal={terminal.current}
+            terminal={emptyRadioTerminal}
             terminalRef={terminal}
           />
         }

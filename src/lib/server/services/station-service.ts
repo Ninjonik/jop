@@ -1,3 +1,4 @@
+import type { RailwayNetwork } from '@/lib/dis/railway-network';
 import {
   ahAllFree,
   ahConfiguration,
@@ -13,6 +14,11 @@ import {
   type AhRuntime,
   type AhSection,
 } from '@/lib/station/automatic-block';
+import {
+  assertConnectingTracks,
+  connectedView,
+  workplacePlan,
+} from '@/lib/station/connecting-tracks';
 import { getLayoutWiring } from '@/lib/station/layout-wiring';
 import {
   detectedLineClearance,
@@ -36,6 +42,7 @@ import { getPremainAspect } from '@/lib/station/signal-aspects';
 import { randomUUID } from 'crypto';
 import { sessionClockSnapshot } from '../dis/session-clock';
 import { loadSessionStationIds } from '../dis/session-stations';
+import { getMongoDb } from '../mongo';
 import { gsmRRepository } from '../repositories/gsm-r-repository';
 import { refreshPhysicalTrainLabels } from '../roblox/physical-trains';
 import { routePreparation, routePreparationFingerprint } from './route-preparation';
@@ -286,6 +293,27 @@ export async function serializeSessionMutation<T>(sessionId: string, mutation: (
       sessionMutationTails.delete(sessionId);
     }
   }
+}
+async function recheckAhAfterSignalChange(
+  station: StationDocument,
+  session: SessionDocument,
+  alreadyUpdating?: StationDocument | null,
+) {
+  const peers = releaseAhSections(station, session);
+  if (!peers.size) return false;
+  projectAh(station, session);
+  syncPremainAvailability(station);
+  for (const id of peers) {
+    if (id === alreadyUpdating?.stationId) continue;
+    const peer = await stationRepository.findBySessionAndStationId(session._id, id);
+    if (!peer) continue;
+    ensureStationRuntimeState(peer);
+    projectAh(peer, session);
+    syncPremainAvailability(peer);
+    bumpRevision(peer);
+    await saveStation(peer, { skipRuntimeNotify: true });
+  }
+  return true;
 }
 
 async function buildRobloxPhysicalSnapshot(sessionId: string): Promise<RobloxPhysicalSnapshot> {
@@ -1565,6 +1593,7 @@ function syncDistantSignalsForBlockSignals(station: StationDocument) {
 }
 
 function releaseAhSections(station: StationDocument, session: SessionDocument) {
+  const peers = new Set<string>();
   for (const link of Object.values(session.topology.lineblockLinks)) {
     const side =
       link.a.stationId === station.stationId
@@ -1583,6 +1612,7 @@ function releaseAhSections(station: StationDocument, session: SessionDocument) {
       );
     const entry = entryId ? station.layout.pieces[entryId] : undefined;
     const state = ahState(session, link);
+    const before = state.occupiedCycle[side];
     // Departure-side release is sectional. Receiver release additionally requires a known entry on Stop.
     releaseAhSection(
       state,
@@ -1592,7 +1622,9 @@ function releaseAhSections(station: StationDocument, session: SessionDocument) {
         !station.runtime.activePrivolavaciaSignals[entryId!] &&
         ['default', 'danger'].includes(entry.state.groups.signal?.state),
     );
+    if (before && !state.occupiedCycle[side]) peers.add(link[side === 'a' ? 'b' : 'a'].stationId);
   }
+  return peers;
 }
 
 function applyRuntimeStateWithTrainOccupations(station: StationDocument, session: SessionDocument) {
@@ -3036,6 +3068,11 @@ async function completeRouteAction(
         };
 
         assertRouteReservationsAvailable(station, route.reservedOccupations);
+        await assertConnectingTracks(
+          station,
+          route.reservedOccupations,
+          stationRepository.findBySessionAndStationId,
+        );
 
         // Validate every motor before committing any alignment. A later occupied
         // switch must not leave the earlier switches changed on a failed build.
@@ -3138,6 +3175,9 @@ async function completeRouteAction(
     const finalAction = { ...action };
     delete station.runtime.pendingActions[action.id];
     applyRuntimeState(station);
+    sessionRuntimeChanged =
+      (await recheckAhAfterSignalChange(station, session, linkedLineblockStation)) ||
+      sessionRuntimeChanged;
     applySessionTrainOccupations(station, session);
     projectAh(station, session);
     syncPremainAvailability(station);
@@ -3667,6 +3707,8 @@ function recordPhysicalLineblockArrivalRoute(
     return false;
   }
 
+  // Modern AH has its own sectional release. Never reset its state via legacy arrival bookkeeping.
+  if (session.runtime.lineblocks[linked.link.id]?.ah) return false;
   const entrySignalIndex = route.path.findIndex((step) => {
     const type = receivingStation.layout.pieces[step.pieceId]?.type;
     return type === 'entrySignal' || type === 'entrySignalNoOcp';
@@ -4235,7 +4277,7 @@ export const stationService = {
           lastHeartbeatAt: heartbeatAt,
         },
       },
-      topology: { lineblockLinks: {} },
+      topology: { lineblockLinks: {}, workplaces: [] },
       runtime: {
         trains: {},
         lineblocks: {},
@@ -4243,9 +4285,26 @@ export const stationService = {
       },
     };
 
+    // Freeze operator groups and connecting tracks for this session. Missing future boards stay dormant.
+    const savedNetwork = await (
+      await getMongoDb()
+    )
+      .collection<{ _id: string; network: RailwayNetwork }>('railway_networks')
+      .findOne({ _id: JSON.stringify([universeId, placeId]) });
+    const plan = workplacePlan(
+      savedNetwork?.network || { points: [], sections: [] },
+      template.schema.stations.map((s) => s.stationId),
+    );
+    session.topology.workplaces = plan.workplaces;
     await sessionRepository.create(session);
     for (const stationEntry of template.schema.stations) {
-      await this.ensureStation(sessionId, stationEntry.stationId, stationEntry.layout, true);
+      await this.ensureStation(
+        sessionId,
+        stationEntry.stationId,
+        stationEntry.layout,
+        true,
+        plan.links.get(stationEntry.stationId),
+      );
     }
     for (const link of template.schema.lineblockLinks) {
       await this.createLineblockLink(sessionId, link, true);
@@ -4344,6 +4403,7 @@ export const stationService = {
       vehicles?: PhysicalVehicleContact[];
       observedAt: string;
     },
+    deferLabels = false,
   ) {
     return serializeSessionMutation(sessionId, async () => {
       const reportedStationId = normalizeRobloxStationId(input.stationId);
@@ -4593,7 +4653,7 @@ export const stationService = {
         }
       }
       applyRuntimeState(station);
-      releaseAhSections(station, session);
+      const ahChanged = await recheckAhAfterSignalChange(station, session);
       const arrivalChanged = await updateRegisteredLineblockArrivals(session, station);
       for (const link of Object.values(session.topology.lineblockLinks)) {
         const remoteEndpoint =
@@ -4622,12 +4682,12 @@ export const stationService = {
         // but do not replay axle-counter transitions or route release.
         session.updatedAt = nowIso();
         await sessionRepository.save(session);
-        if (departureChanged || arrivalChanged || clearanceChanged) {
+        if (ahChanged || departureChanged || arrivalChanged || clearanceChanged) {
           applyRuntimeStateWithTrainOccupations(station, session);
           bumpRevision(station);
           await saveStation(station);
         }
-        await refreshPhysicalTrainLabels(sessionId);
+        if (!deferLabels) await refreshPhysicalTrainLabels(sessionId);
         return {
           applied: true,
           station:
@@ -4692,10 +4752,11 @@ export const stationService = {
         }
       }
       applyRuntimeStateWithTrainOccupations(station, session);
+      await recheckAhAfterSignalChange(station, session);
       bumpRevision(station);
       await sessionRepository.save(session);
       await saveStation(station);
-      await refreshPhysicalTrainLabels(sessionId);
+      if (!deferLabels) await refreshPhysicalTrainLabels(sessionId);
       return { applied: true, station };
     });
   },
@@ -4762,6 +4823,7 @@ export const stationService = {
     stationId: string,
     layoutOverride?: StationDocument['layout'],
     suppressRuntimeNotify = false,
+    connectingTracks?: StationDocument['connectingTracks'],
   ) {
     const existing = await stationRepository.findBySessionAndStationId(sessionId, stationId);
     if (existing) {
@@ -4769,6 +4831,7 @@ export const stationService = {
     }
 
     const station = createStationDocument(sessionId, stationId, layoutOverride);
+    if (connectingTracks?.length) station.connectingTracks = connectingTracks;
     await stationRepository.create(station);
     if (!suppressRuntimeNotify) {
       void notifyRuntimeInterpreter(sessionId, () => buildRobloxPhysicalSnapshot(sessionId));
@@ -4789,7 +4852,7 @@ export const stationService = {
     applySessionTrainOccupations(station, session);
     scheduleSessionTrainMovements(session);
     scheduleStationSwitchActions(station);
-    return station;
+    return connectedView(station, stationRepository.findBySessionAndStationId);
   },
 
   async listStations(sessionId: string) {

@@ -11,6 +11,8 @@ export const defaultBrowserSettings = {
   incomingMessageSounds: true,
   outgoingMessageSounds: true,
   messageVolume: 0.7,
+  actualVolume: 0.7,
+  predictionVolume: 0.7,
   approachVolume: 0.85,
   lineblockVolume: 0.55,
   echoCancellation: true,

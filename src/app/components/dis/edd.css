@@ -1521,5 +1521,53 @@
 }
 
 .gvd-tool-dialog:has(.edd-offer-dialog) {
-  width: min(475px, 94vw);
+  width: min(750px, 94vw);
+}
+.edd-offer-dialog {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.edd-offer-dialog p {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.edd-offer-actions {
+  grid-column: 2;
+  grid-row: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 110px;
+}
+.edd-offer-list {
+  min-height: 110px;
+}
+.edd-offer-list table {
+  table-layout: auto;
+  white-space: nowrap;
+}
+.edd-journal-table tbody[data-workplace='1'] {
+  --station-tone: #27afa1;
+}
+.edd-journal-table tbody[data-workplace='2'] {
+  --station-tone: #558ae4;
+}
+.edd-journal-table tbody[data-workplace='3'] {
+  --station-tone: #d9a647;
+}
+.edd-journal-table tbody[data-workplace]:not(.edd-journal-selected) td:not(.edd-cell-editing) {
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--station-tone, transparent) 13%, transparent),
+    color-mix(in srgb, var(--station-tone, transparent) 13%, transparent)
+  );
+}
+@media (max-width: 540px) {
+  .edd-offer-dialog {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .edd-offer-actions {
+    min-height: 0;
+    flex-direction: row-reverse;
+  }
 }

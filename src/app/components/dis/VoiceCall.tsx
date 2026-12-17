@@ -7,11 +7,17 @@ import { ChannelVolume } from './ChannelVolume';
 
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 import { reportAudioPermissionError } from '@/lib/dis/audio-permissions';
-import { type ChatClientEvents, type ChatContact, type ChatServerEvents } from '@/lib/dis/chat';
+import {
+  chatEndpointKey,
+  type ChatClientEvents,
+  type ChatContact,
+  type ChatServerEvents,
+} from '@/lib/dis/chat';
 import { useTranslation } from '@/lib/i18n/client';
 import { Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Socket } from 'socket.io-client';
+import { isMuted, useMute } from './chat-mute';
 import { attachRadioAudio } from './radio-audio';
 import { playCallCue, startCallRing } from './voice-sounds';
 import { VoiceLevelMeter } from './VoiceLevelMeter';
@@ -19,6 +25,8 @@ import { VoiceLevelMeter } from './VoiceLevelMeter';
 type ChatSocket = Socket<ChatServerEvents, ChatClientEvents>;
 
 export function VoiceCall({
+  ownerId,
+  sessionId,
   socket,
   recipient,
   connected,
@@ -27,6 +35,8 @@ export function VoiceCall({
   mode,
   onCallChange,
 }: {
+  ownerId: string;
+  sessionId: string;
   socket: ChatSocket | null;
   recipient?: ChatContact;
   connected: boolean;
@@ -54,6 +64,11 @@ export function VoiceCall({
     stopRinging.current?.();
     stopRinging.current = null;
   }, []);
+  const contactMuted = useMute(ownerId, sessionId, call ? chatEndpointKey(call.contact) : '');
+  const allMuted = useMute(ownerId, sessionId, '*');
+  useEffect(() => {
+    if ((contactMuted || allMuted) && call?.phase === 'ringing' && call.incoming) stopSound();
+  }, [call, contactMuted, allMuted, stopSound]);
   const stop = useCallback(() => {
     stopSound();
     const previousRoom = room.current;
@@ -80,6 +95,7 @@ export function VoiceCall({
       setNotice('');
       soundKind.current =
         next.contact.kind === 'driver' || mode === 'driver' ? 'radio' : 'telephone';
+      if (next.incoming && isMuted(ownerId, sessionId, chatEndpointKey(next.contact))) return;
       stopRinging.current = startCallRing(soundKind.current, next.incoming, () =>
         setNotice('Pre zvonenie povoľte prehrávanie zvuku v prehliadači.'),
       );
@@ -187,7 +203,7 @@ export function VoiceCall({
       socket.off('disconnect', onDisconnect);
       stop();
     };
-  }, [socket, terminalRef, mode, stop, stopSound, onCallChange]);
+  }, [socket, terminalRef, mode, stop, stopSound, onCallChange, ownerId, sessionId]);
   useEffect(() => {
     // Revoking the lease must stop the external microphone immediately.
     // eslint-disable-next-line react-hooks/set-state-in-effect

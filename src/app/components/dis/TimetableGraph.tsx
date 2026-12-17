@@ -124,11 +124,19 @@ export function TimetableGraph({
   const timeScale = Math.max(0.2, Math.min(20, preferences.timeScale));
   const setTimeScale = (timeScale: number) => setPreferences({ timeScale });
   const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [fullDay, setFullDay] = useState(false);
+  const [{ fullDay }, changeDay] = useUserPreference<{ fullDay: boolean }>(
+    'graph-day:' + preferenceScope,
+    { fullDay: false },
+  );
+  const setFullDay = (fullDay: boolean) => changeDay({ fullDay });
   const [followPaused, setFollowPaused] = useState(false);
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('');
-  const [direction, setDirection] = useState('');
+  const [{ search, category, direction }, setFilters] = useUserPreference(
+    'graph-filter:' + preferenceScope,
+    { search: '', category: '', direction: '' },
+  );
+  const setSearch = (search: string) => setFilters({ search });
+  const setCategory = (category: string) => setFilters({ category });
+  const setDirection = (direction: string) => setFilters({ direction });
   const onlySelected = preferences.onlySelected;
   const setOnlySelected = (onlySelected: boolean) => setPreferences({ onlySelected });
   const [selectedTrainId, setSelectedTrainId] = useState(editableId || '');
@@ -137,7 +145,18 @@ export function TimetableGraph({
   const [hover, setHover] = useState('');
   const [overlap, setOverlap] = useState<{ x: number; y: number; ids: string[] } | null>(null);
   const [onward, setOnward] = useState(false);
-  const moved = useRef(false);
+  const [gesture] = useState(() => {
+    let dragged = false;
+    return {
+      moved: () => dragged,
+      mark: () => {
+        dragged = true;
+      },
+      reset: () => {
+        dragged = false;
+      },
+    };
+  });
   const [dragDelta, setDragDelta] = useState(0);
   const dragEnabled = preferences.dragEnabled;
   const setDragEnabled = (dragEnabled: boolean) => setPreferences({ dragEnabled });
@@ -398,25 +417,29 @@ export function TimetableGraph({
       if (container) container.scrollLeft = 180 + minuteOffset * scale - anchor;
     });
   }
-  useEffect(() => {
-    const container = scroll.current;
-    if (!container) return;
-    const wheel = (event: WheelEvent) => {
-      if (live && preferences.followTime) setFollowPaused(true);
-      if (event.ctrlKey) {
-        event.preventDefault();
-        zoom(
-          timeScale * (event.deltaY < 0 ? 1.2 : 1 / 1.2),
-          event.clientX - container.getBoundingClientRect().left,
-        );
-      } else if (!event.shiftKey) {
-        event.preventDefault();
-        container.scrollLeft += event.deltaY;
-      }
-    };
-    container.addEventListener('wheel', wheel, { passive: false });
-    return () => container.removeEventListener('wheel', wheel);
+  // Restore after the graph has dimensions. One wheel listener owns all gestures.
+  const viewKey = live ? preferenceScope + ':' + orderedIds.join('|') : '';
+  const [offset, saveOffset] = useUserPreference('tpv-offset:' + preferenceHash(viewKey), {
+    left: 0,
+    top: 0,
   });
+  const ready = live && schedules.length > 0;
+  useEffect(() => {
+    const node = scroll.current;
+    if (!node || !ready || !node.clientWidth) return;
+    if (!preferences.followTime) node.scrollLeft = offset.left;
+    node.scrollTop = offset.top;
+  }, [
+    viewKey,
+    ready,
+    offset.left,
+    offset.top,
+    preferences.followTime,
+    viewportWidth,
+    viewportHeight,
+    timeScale,
+    stationScale,
+  ]);
   function chooseTrain(train: Timetable) {
     if (train.$id === activeId && !onEdit) {
       if (onOpenTrain) onOpenTrain(train.trainNumber);
@@ -463,7 +486,7 @@ export function TimetableGraph({
     if (!onEdit || !dragEnabled || train.$id !== editableId || event.button !== 0) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    moved.current = false;
+    gesture.reset();
     setDrag({
       y: event.clientY,
       x: event.clientX,
@@ -478,6 +501,8 @@ export function TimetableGraph({
   }
   function finishDrag(event: React.PointerEvent<SVGSVGElement>) {
     if (pan.current) {
+      if (live && scroll.current)
+        saveOffset({ left: scroll.current.scrollLeft, top: scroll.current.scrollTop });
       pan.current = null;
       return;
     }
@@ -486,8 +511,8 @@ export function TimetableGraph({
     setDragDelta(0);
     const train = trains.find((train) => train.$id === start?.trainId);
     if (!start || !train || !onEdit) return;
-    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 4) moved.current = true;
-    if (!moved.current) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 4) gesture.mark();
+    if (!gesture.moved()) return;
     const delta =
       Math.round(
         (event.clientX - start.x + (scroll.current?.scrollLeft || 0) - start.scrollLeft) /
@@ -570,6 +595,26 @@ export function TimetableGraph({
         >
           {t('Obrátiť poradie dopravní')}
         </button>
+        {live && (
+          <button
+            className="aero-btn"
+            onClick={() => {
+              setFilters({ search: '', category: '', direction: '' });
+              setFullDay(false);
+              saveOffset({ top: 0, left: 0 });
+              setPreferences({
+                reverse: false,
+                timeScale: 12,
+                stationScale: 120,
+                followTime: false,
+                freightFilter: 'all',
+                onlySelected: false,
+              });
+            }}
+          >
+            {t('Obnoviť pohľad')}
+          </button>
+        )}
         {preferenceError && <span role="status">{t(preferenceError)}</span>}
         <button
           className="aero-btn"
@@ -898,6 +943,13 @@ export function TimetableGraph({
               (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 30 : 5) * timeScale;
           }}
           ref={scroll}
+          onScroll={(e) => {
+            if (live && e.currentTarget.clientWidth && !pan.current) {
+              const { scrollLeft: left, scrollTop: top } = e.currentTarget;
+              if (top !== offset.top || (!preferences.followTime && left !== offset.left))
+                saveOffset(preferences.followTime ? { top } : { left, top });
+            }
+          }}
           onPointerDown={(event) => {
             if (event.target === event.currentTarget && live && preferences.followTime)
               setFollowPaused(true);
@@ -978,11 +1030,12 @@ export function TimetableGraph({
                 onPointerUp={finishDrag}
                 onPointerDown={(e) => {
                   if (
-                    e.button !== 0 ||
                     !scroll.current ||
-                    (e.target as Element).closest('[role="button"]')
+                    (e.button !== 1 &&
+                      (e.button !== 0 || (e.target as Element).closest('[role="button"]')))
                   )
                     return;
+                  e.preventDefault();
                   if (live && preferences.followTime) setFollowPaused(true);
                   pan.current = {
                     x: e.clientX,
@@ -995,9 +1048,9 @@ export function TimetableGraph({
                 onPointerMove={(e) => {
                   if (
                     drag &&
-                    (moved.current || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= 4)
+                    (gesture.moved() || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= 4)
                   ) {
-                    moved.current = true;
+                    gesture.mark();
                     setDragDelta(
                       Math.round(
                         (e.clientX - drag.x + (scroll.current?.scrollLeft || 0) - drag.scrollLeft) /
@@ -1289,7 +1342,7 @@ export function TimetableGraph({
                         tabIndex={0}
                         aria-label={`${train.trainType} ${train.trainNumber}`}
                         onClick={(event) => {
-                          if (event.detail && moved.current) return;
+                          if (event.detail && gesture.moved()) return;
                           const ids = [
                             ...new Set(
                               document
@@ -1311,7 +1364,7 @@ export function TimetableGraph({
                           }
                         }}
                         onPointerDown={(e) => {
-                          moved.current = false;
+                          gesture.reset();
                           if (!onEdit) e.preventDefault();
                           beginDrag(e, train);
                         }}

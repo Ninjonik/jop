@@ -23,6 +23,7 @@ import {
   isLineblockPieceType,
   parseCellRef,
 } from '@/lib/station/layout';
+import { relayMainIndications } from '@/lib/station/relay-indications';
 import {
   getButtonVisualState,
   hasRouteCommandConfirmation,
@@ -104,6 +105,7 @@ export default function StationRuntimeBoard({
     [sourceStation],
   );
   const t = useTranslation();
+  const indications = useMemo(() => relayMainIndications(station, tiles), [station]);
   const renderablePieces = getRenderablePieces(station.layout);
   const layout = station.layout;
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -898,6 +900,10 @@ export default function StationRuntimeBoard({
         {renderablePieces.map(({ pieceId, anchorX, anchorY }) => {
           const piece = layout.pieces[pieceId];
           const tile = tiles[piece.type];
+          const indication = indications.get(pieceId);
+          const groups = indication
+            ? { ...piece.state.groups, signal: { state: indication, variant: 'normal' } }
+            : piece.state.groups;
           const leftLineblockActionOffset = getLineblockActionOffset(
             tile.space.x,
             piece.mirrored,
@@ -977,7 +983,7 @@ export default function StationRuntimeBoard({
                             variant: 'normal',
                           },
                         }
-                      : piece.state.groups)
+                      : groups)
                 }
                 textValues={piece.state.texts}
                 orientation={{

@@ -242,6 +242,23 @@ export function RailwayNetworkEditor({
           {point && (
             <>
               <label>
+                {t('Spoločné pracovisko')}
+                <select
+                  className="aero-select"
+                  value={point.workplaceId || ''}
+                  onChange={(e) => patchPoint({ workplaceId: e.target.value || undefined })}
+                >
+                  <option value="">{t('Samostatné')}</option>
+                  {network.points
+                    .filter((p) => p.id !== point.id && !p.workplaceId)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
                 {t('Názov')}
                 <input
                   className="aero-input"
@@ -392,6 +409,7 @@ export function RailwayNetworkEditor({
                 {t('Zabezpečenie úseku')}
                 <select
                   className="aero-select"
+                  disabled={section.connecting}
                   value={section.block}
                   onChange={(e) => patchSection({ block: e.target.value as typeof section.block })}
                 >
@@ -399,6 +417,19 @@ export function RailwayNetworkEditor({
                   <option value="AH">{t('AH')}</option>
                   <option value="AB">{t('Automatický blok')}</option>
                 </select>
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!section.connecting}
+                  onChange={(e) =>
+                    patchSection({
+                      connecting: e.target.checked,
+                      block: e.target.checked ? 'unknown' : section.block,
+                    })
+                  }
+                />
+                {t('Spojovacie koľaje bez TZZ · rovnaké čísla na oboch pultoch')}
               </label>
               <label>
                 <input

@@ -18,6 +18,7 @@ import {
 } from '@/lib/dis/edd';
 import type { BlockMethod } from '@/lib/dis/edd-block';
 import {
+  acceptedJournalHistory,
   canEditJournalColumn,
   confirmedTelephoneMode,
   journalEditSchema,
@@ -209,6 +210,36 @@ function clock() {
     ...operatingClockParts(offsetMinutes),
   };
 }
+if (new URLSearchParams(location.search).has('demo')) {
+  rows.forEach((r, i) => {
+    if (r.trainNumber !== '3150')
+      r.journalStartedAt = new Date(Date.now() - (i + 1) * 60000).toISOString();
+  });
+  rows[2].incomingDeparture = {
+    id: 'demo-actual',
+    from: 'chym',
+    at: new Date().toISOString(),
+    time: '15:13',
+    track: '2',
+    userId: 'other',
+  };
+  messages.push({
+    id: 'demo-expected',
+    sessionId,
+    fromStation: 'chym',
+    toStation: 'vesele',
+    trainNumber: '3150',
+    kind: 'expected',
+    time: '15:17',
+    date: clock().date,
+    createdAt: new Date().toISOString(),
+    operator: 'Hosť',
+    userId: 'other',
+    ...stationForms('odb. Chým'),
+    text: '',
+    lineTrack: '1',
+  });
+}
 export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
   await new Promise((resolve) => setTimeout(resolve, 50));
   const parsed = new URL(url, location.origin),
@@ -264,24 +295,25 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
   }
   if (path !== '/api/dis/edd') throw new Error('Unknown fixture API');
   const stationId = c?.stationId || parsed.searchParams.get('stationId')!;
+  const all = parsed.searchParams.get('workplace') === '1';
   if (!c)
     return structuredClone({
       canWrite: true,
       operator: stationId === 'kolarovo' ? 'Novák' : 'Kováč',
       records: rows
-        .filter((r) => r.stationId === stationId)
+        .filter((r) => all || r.stationId === stationId)
         .map((r) => ({
           ...r,
           blockWorking: { arrival: blockMode, departure: blockMode },
           neighbourStations: {
-            arrival: stationId === 'kolarovo' ? 'vesele' : 'kolarovo',
-            departure: stationId === 'kolarovo' ? 'vesele' : 'kolarovo',
+            arrival: r.stationId === 'kolarovo' ? 'vesele' : 'kolarovo',
+            departure: r.stationId === 'kolarovo' ? 'vesele' : 'kolarovo',
           },
           suggestedLineTracks: { arrival: '1', departure: '2' },
         })),
       handovers: handovers.get(stationId) || [],
       messages: messages
-        .filter((m) => m.fromStation === stationId || m.toStation === stationId)
+        .filter((m) => all || m.fromStation === stationId || m.toStation === stationId)
         .slice()
         .reverse(),
       contacts: [
@@ -320,7 +352,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
         time: current.minuteTime,
         text: c.text,
       });
-    if (c.action === 'accept' && pending?.id === c.id)
+    if (c.action === 'accept' && pending && pending.id === c.id)
       Object.assign(pending, {
         to: 'Kováč',
         acceptedDate: current.date,
@@ -510,17 +542,22 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
     m.sentOperatingDate = clock().date;
     m.sentOperatingTime = clock().minuteTime;
     for (const r of rows.filter((r) => r.trainNumber === m.trainNumber)) {
-      for (const f of journalMessageUpdates(m, r.stationId)) {
-        if (['acceptedAt', 'clearanceAt'].includes(f.column) && !m.telephoneWorking) continue;
-        r.journal = {
-          ...r.journal,
-          [f.side]: {
-            ...r.journal?.[f.side],
-            [f.column]: { value: f.value, date: m.date, source: m.id, at: m.createdAt },
-          },
-        };
-        r.journalStartedAt ||= m.createdAt;
-      }
+      for (const event of acceptedJournalHistory(messages, r.stationId).filter(
+        (x) =>
+          x.id === m.id ||
+          (m.kind === 'accept' && x.id === m.replyToId && r.stationId === m.fromStation),
+      ))
+        for (const f of journalMessageUpdates(event, r.stationId)) {
+          if (['acceptedAt', 'clearanceAt'].includes(f.column) && !m.telephoneWorking) continue;
+          r.journal = {
+            ...r.journal,
+            [f.side]: {
+              ...r.journal?.[f.side],
+              [f.column]: { value: f.value, date: m.date, source: event.id, at: event.createdAt },
+            },
+          };
+          r.journalStartedAt ||= m.createdAt;
+        }
     }
     return { message: m } as T;
   } else if (c.command === 'receive') {

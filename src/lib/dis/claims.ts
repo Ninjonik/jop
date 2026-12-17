@@ -12,4 +12,5 @@ export type StationClaim = {
   userId: string;
   userName: string;
   expiresAt: number;
+  workplaceIds?: string[];
 };

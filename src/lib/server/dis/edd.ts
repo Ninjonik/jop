@@ -167,27 +167,42 @@ export async function listEdd(scope: DisScope) {
                 })(),
               }
             : {},
-        ...((previous?.actualDeparture || previous?.journal?.departure?.expectedDeparture) && {
-          journal: {
-            ...record.journal,
-            arrival: {
-              ...record.journal?.arrival,
-              ...(previous?.journal?.departure?.expectedDeparture && {
-                expectedDeparture: previous.journal.departure.expectedDeparture,
-              }),
-              ...(previous?.actualDeparture && {
-                neighbourDeparture: {
-                  value: previous.actualDeparture,
-                  date: previous.eventDates?.departure || '',
-                  source: 'neighbour-record',
-                  at: previous.history?.at(-1)?.at || '',
-                },
-              }),
-            },
-          },
-        }),
+        ...neighbourMovement(record, previous),
       };
     });
+}
+function neighbourMovement(record: EddEntry, previous?: EddEntry) {
+  if (!previous?.actualDeparture) return {};
+  const event =
+    previous.history.find(
+      (h) => h.action === 'record:departure' || h.action === 'record:passage',
+    ) ?? previous.history.at(-1);
+  const at = event?.at || previous.journalStartedAt || '';
+  const time = previous.actualDeparture;
+  const track = previous.journal?.departure?.lineTrack?.value || '';
+  return {
+    journalStartedAt: record.journalStartedAt || record.history[0]?.at || at,
+    incomingDeparture: {
+      id: previous.$id + '@' + at,
+      from: previous.stationId,
+      at,
+      time,
+      track,
+      userId: event?.userId || '',
+    },
+    journal: {
+      ...record.journal,
+      arrival: {
+        ...record.journal?.arrival,
+        neighbourDeparture: {
+          value: time,
+          date: previous.eventDates?.departure || '',
+          source: 'neighbour-record',
+          at,
+        },
+      },
+    },
+  };
 }
 export function timetableEntryId(scope: DisScope, timetableId: string, index: number) {
   return createHash('sha256')
