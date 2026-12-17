@@ -215,6 +215,7 @@ if (new URLSearchParams(location.search).has('demo')) {
     if (r.trainNumber !== '3150')
       r.journalStartedAt = new Date(Date.now() - (i + 1) * 60000).toISOString();
   });
+  Object.assign(rows[3], { actualDeparture: '15:32', status: 'departed' });
   rows[2].incomingDeparture = {
     id: 'demo-actual',
     from: 'chym',

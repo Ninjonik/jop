@@ -2,7 +2,6 @@ import type { RailwayNetwork } from '@/lib/dis/railway-network';
 import {
   ahAllFree,
   ahConfiguration,
-  ahSectionState,
   ahState,
   canAhDepart,
   observeAhSection,
@@ -607,7 +606,6 @@ function ensureStationRuntimeState(station: StationDocument) {
     activeTrainRoutes: existingRuntime.activeTrainRoutes ?? {},
     switchAlignments: existingRuntime.switchAlignments ?? {},
     physicalTrainLabels: existingRuntime.physicalTrainLabels ?? {},
-    approachBellTokens: existingRuntime.approachBellTokens ?? {},
     ...(existingRuntime.lastRouteBuildFailure
       ? { lastRouteBuildFailure: existingRuntime.lastRouteBuildFailure }
       : {}),
@@ -3669,10 +3667,6 @@ async function updateLineblockArrivalEligibility(
       transit.receivingLineblockPieceId,
       'receivingAwaitingConfirmation',
     );
-    receivingStation.runtime.approachBellTokens = {
-      ...receivingStation.runtime.approachBellTokens,
-      [transit.receivingLineblockPieceId + ':odhlaska']: train.id + ':' + transit.receivingRouteId,
-    };
     session.runtime.lineblocks[transit.linkId] = {
       arrivalAcknowledgementEligible: true,
       entryPassed: true,
@@ -3833,10 +3827,6 @@ async function updateRegisteredLineblockArrivals(
       departureSection: runtime?.departureSection,
     };
     changed = true;
-    station.runtime.approachBellTokens = {
-      ...station.runtime.approachBellTokens,
-      [premain.lineblockPieceId + ':odhlaska']: nextArrival,
-    };
     syncPremainAvailability(station);
   }
   return changed;
@@ -4443,16 +4433,6 @@ export const stationService = {
         )
           throw new Error('AH endpoint configurations do not match.');
         const side = linked.link.a.stationId === stationId ? 'a' : 'b';
-        const sectionSide =
-          input.ahSection === 'whole'
-            ? 'whole'
-            : input.ahSection === 'near'
-              ? side
-              : side === 'a'
-                ? 'b'
-                : 'a';
-        const wasOccupied =
-          ahSectionState(ahState(session, linked.link), sectionSide) === 'occupied';
         const changed = observeAhSection(
           ahState(session, linked.link),
           side,
@@ -4463,25 +4443,6 @@ export const stationService = {
           input.observedAt,
         );
         if (!changed) return { applied: false, station };
-        if (input.occupied && !input.unknown) {
-          const state = ahState(session, linked.link);
-          const nearSide = input.ahSection === 'far' ? (side === 'a' ? 'b' : 'a') : side;
-          if (
-            !wasOccupied &&
-            state.sender &&
-            (input.ahSection === 'whole' || nearSide === state.sender)
-          ) {
-            const receiver = state.sender === side ? remote : station;
-            const receiverId =
-              receiver.stationId === linked.link.a.stationId
-                ? linked.link.a.pieceId
-                : linked.link.b.pieceId;
-            receiver.runtime.approachBellTokens = {
-              ...receiver.runtime.approachBellTokens,
-              [receiverId]: input.eventId,
-            };
-          }
-        }
         applyRuntimeState(station);
         applyRuntimeState(remote);
         releaseAhSections(station, session);
@@ -4644,10 +4605,6 @@ export const stationService = {
             }
           }
           if (!newCrossing && current?.occupied === input.occupied) continue;
-          remote.runtime.approachBellTokens = {
-            ...remote.runtime.approachBellTokens,
-            [linked.remote.pieceId]: input.eventId,
-          };
           bumpRevision(remote);
           await saveStation(remote, { skipRuntimeNotify: true });
         }
@@ -5845,9 +5802,6 @@ export const stationService = {
         };
         setLineblockVisualState(localStation, command.payload.pieceId, 'default');
         setLineblockVisualState(remoteStation, linked.remote.pieceId, 'default');
-        // Consume an existing audible request without creating a fresh bell token.
-        delete localStation.runtime.approachBellTokens?.[command.payload.pieceId + ':odhlaska'];
-        delete remoteStation.runtime.approachBellTokens?.[linked.remote.pieceId + ':odhlaska'];
         await stationActionLogRepository.create({
           _id: command.commandId,
           actionId: command.commandId,
@@ -5954,11 +5908,6 @@ export const stationService = {
             ? undefined
             : session.runtime.lineblocks[linked.link.id]?.departureSection,
         };
-        if (next)
-          localStation.runtime.approachBellTokens = {
-            ...localStation.runtime.approachBellTokens,
-            [command.payload.pieceId + ':odhlaska']: next.id,
-          };
         session.updatedAt = nowIso();
         await sessionRepository.save(session);
         return saveLinkedLineblockStations(session, localStation, remoteStation);
@@ -5990,8 +5939,6 @@ export const stationService = {
         releaseAhSections(localStation, session);
         releaseAhSections(remoteStation, session);
         state.appliedCommands = [...state.appliedCommands, command.commandId].slice(-64);
-        if (command.type === 'ah:acknowledge-bell')
-          delete localStation.runtime.approachBellTokens?.[command.payload.pieceId];
         applyRuntimeStateWithTrainOccupations(localStation, session);
         applyRuntimeStateWithTrainOccupations(remoteStation, session);
         bumpRevision(localStation);

@@ -9,6 +9,7 @@ import {
   canEditJournalColumn,
   confirmedTelephoneMode,
   isJournalEntry,
+  isJournalPassage,
   journalClearanceActive,
   journalDeviation,
   journalEditSchema,
@@ -280,7 +281,7 @@ test('inline entry retains a failed draft and safely updates its revision throug
   assert.equal(container.querySelector('[role="dialog"]'), null);
   props.records = [{ ...props.records[0], actualDeparture: '14:55' }];
   await render();
-  assert.equal(arrivalText(), 'pr');
+  assert.equal(arrivalText(), 'pr.');
   props.writable = false;
   await render();
   assert.equal(
@@ -460,4 +461,14 @@ test('telephone scope stays pending until confirmed and only affects the selecte
     ),
     false,
   );
+});
+
+test('O alone marks a passage in P even for a planned stop, until an arrival is entered', () => {
+  const recorded = { ...entry, actualDeparture: '15:16' };
+  assert(isJournalPassage(recorded));
+  assert(isJournalPassage({ ...recorded, movement: 'stop' }));
+  assert(!isJournalPassage({ ...recorded, actualArrival: '15:15' }));
+  assert(!isJournalPassage({ ...recorded, movement: 'origin' }));
+  assert(!isJournalPassage({ ...recorded, movement: 'terminus' }));
+  assert(!isJournalPassage(entry));
 });

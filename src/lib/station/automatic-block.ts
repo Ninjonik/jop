@@ -64,7 +64,6 @@ export const ahCommands = [
   'ah:introduce-block-condition',
   'ah:reset-block-condition',
   'ah:cancel-block-reset',
-  'ah:acknowledge-bell',
   'ah:backup-on',
   'ah:backup-off',
 ] as const;
@@ -314,8 +313,6 @@ export function operateAh(
     case 'ah:backup-off':
       signal();
       state.backupEnabled = false;
-      break;
-    case 'ah:acknowledge-bell':
       break;
     case 'ah:cancel-block-reset':
       state.resetBy = state.resetBy.filter((value) => value !== side);

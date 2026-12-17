@@ -400,8 +400,6 @@ export function EddWorkstation({
           <EddJournalGrid
             workplace={workplace}
             combined={together}
-            operatorId={profile?.userId}
-            notificationRecords={value.records}
             active={active}
             records={records}
             timetables={traffic.value.timetables}

@@ -1482,7 +1482,7 @@
   background: var(--aero-ribbon-bg);
   font-weight: 500;
 }
-.edd-offer-list td:first-child {
+.edd-offer-list td:has(> button) {
   padding: 0;
 }
 .edd-offer-list td button {
@@ -1570,4 +1570,22 @@
     min-height: 0;
     flex-direction: row-reverse;
   }
+}
+
+.menubar .menu-btn.edd-unread,
+.menubar .menu-btn.edd-unread:hover {
+  background: linear-gradient(#bd3642, #91202b);
+  border-color: #e37378;
+  color: #fff;
+  text-shadow: none;
+}
+.edd-unread-count {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 9px;
+  line-height: 16px;
+  text-align: center;
+  font-weight: bold;
+  color: #921725;
+  background: white;
 }

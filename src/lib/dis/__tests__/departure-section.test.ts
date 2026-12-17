@@ -3,7 +3,7 @@ import { firstDepartureSection } from '@/lib/station/routes';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canEditJournalColumn } from '../edd-journal';
-test('approach notification selects first monitored section after departure, not earlier or later sections', () => {
+test('departure detection selects first monitored section after departure, not earlier or later sections', () => {
   const piece = (type: string, monitored: boolean) => ({
     type,
     state: { groups: monitored ? { occupation: {} } : {} },

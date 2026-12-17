@@ -80,7 +80,6 @@ export function AhTileControls({
           'ah:cancel-request',
         )}
         {button(3.14, 1.31, resetLabel, 'ah:reset-block-condition', resetAlternate)}
-        {button(4.14, 1.31, 'Potvrdiť predhlášku', 'ah:acknowledge-bell')}
       </>
     );
   // The compact AH-83 faceplate combines the TS push/pull actions in one control.
@@ -97,7 +96,6 @@ export function AhTileControls({
         consentCommand,
         config.variant === 'ah83' ? 'ah:request-consent' : 'ah:cancel-request',
       )}
-      {button(2.14, 1.31, 'Potvrdiť predhlášku', 'ah:acknowledge-bell')}
       {button(
         3.14,
         1.31,

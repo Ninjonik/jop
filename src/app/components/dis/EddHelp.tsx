@@ -61,7 +61,7 @@ export function EddHelp({ onClose }: { onClose: () => void }) {
           <h3>{t('Riadky P a O')}</h3>
           <p>
             {t(
-              'P znamená príchod, O odchod. Zastavujúci vlak má dvojriadok; východiskový iba O a končiaci iba P. Pri prejazde je hore pr a dole čas prechodu. Ak vlak mimoriadne zastaví, zaznamenajte príchod a potom samostatný odchod.',
+              'P znamená príchod a O odchod. Východiskový vlak má iba riadok O, končiaci iba P. Pri prechode bez zastavenia zapíšte čas iba do O. V P sa zobrazí „pr.“. Ak vlak zastaví, zapíšte príchod do P a odchod do O.',
             )}
           </p>
         </section>

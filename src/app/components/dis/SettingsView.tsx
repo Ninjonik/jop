@@ -8,7 +8,6 @@ import {
 } from '@/lib/dis/browser-settings';
 import { useTranslation } from '@/lib/i18n/client';
 import { useEffect, useRef, useState } from 'react';
-import { approachSoundPath, playApproachAudio } from './approach-audio';
 import { lineblockSoundPaths, playLineblockAudio } from './lineblock-audio';
 import { playMessageSound } from './message-sounds';
 import { VoiceLevelMeter } from './VoiceLevelMeter';
@@ -138,62 +137,27 @@ export function SettingsView() {
             />
             {Math.round(settings.messageVolume * 100)} %
           </label>
-          {(['predictionVolume', 'actualVolume'] as const).map((key) => (
-            <label key={key} className="flex items-center gap-2">
-              {t(key === 'predictionVolume' ? 'Predvídaný odchod' : 'Skutočný odchod')}
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.01"
-                value={settings[key]}
-                onChange={(event) => setBrowserSettings({ [key]: Number(event.target.value) })}
-              />
-              <button
-                className="aero-btn"
-                type="button"
-                onClick={() =>
-                  playMessageSound(
-                    key === 'predictionVolume' ? 'departureOffer' : 'actualDeparture',
-                  )
-                }
-              >
-                {t('Prehrať')}
-              </button>
-            </label>
-          ))}
+          <label className="flex items-center gap-2">
+            {t('Predvídaný odchod')}
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value={settings.predictionVolume}
+              onChange={(e) => setBrowserSettings({ predictionVolume: Number(e.target.value) })}
+            />
+            {Math.round(settings.predictionVolume * 100)} %
+            <button
+              type="button"
+              className="aero-btn"
+              disabled={!settings.predictionVolume}
+              onClick={() => playMessageSound('departureOffer')}
+            >
+              {t('Prehrať')}
+            </button>
+          </label>
         </div>
-        <label className="flex flex-wrap items-center gap-2">
-          {t('Hlasitosť predhlášky')}
-          <input
-            aria-label={t('Hlasitosť predhlášky')}
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            value={settings.approachVolume}
-            onChange={(e) => setBrowserSettings({ approachVolume: Number(e.target.value) })}
-          />
-          {Math.round(settings.approachVolume * 100)} %
-        </label>
-        <button
-          className="aero-btn"
-          disabled={settings.approachVolume <= 0}
-          onClick={() => {
-            sound.current?.pause();
-            const test = new Audio(approachSoundPath);
-            sound.current = test;
-            void playApproachAudio(test)
-              .then(() => setNotice('Skúšobná predhláška sa prehráva.'))
-              .catch(() =>
-                setNotice(
-                  'Zvuk sa nepodarilo prehrať. Skontrolujte hlasitosť, výstup a povolenie zvuku.',
-                ),
-              );
-          }}
-        >
-          {t('Vyskúšať predhlášku')}
-        </button>
         <label className="flex flex-wrap items-center gap-2">
           {t('Hlasitosť traťových bzučiakov')}
           <input

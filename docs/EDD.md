@@ -7,7 +7,7 @@ takeover/release remains in the existing station-selection workflow rather than 
 
 ## Workflow
 
-- The compact journal uses paired P/O rows with a shared actual-time column. Origins have only O and termini only P; a passage displays `pr` on P and its time on O. A manual train's movement type can be set before actual movements exist.
+- The compact journal uses paired P/O rows with a shared actual-time column. Origins have only O and termini only P; entering only the passage time in O displays `pr.` in P. An arrival entered later replaces the marker. A manual train's movement type can be set before actual movements exist.
 - **Denník** contains operating entries, announcements and deliberately started records. **Plán vlakov** contains timetable trains without a journal entry; planned times are reference values, never fabricated actual movements. An incoming announcement can also create an unscheduled train entry.
 - Edit a cell directly: Enter saves, Tab saves and advances, Alt+T inserts the operating time, and Esc cancels. Clicking away deselects the cell. Switching views is immediate and preserves each view's unfinished draft without submitting it. The Help button explains the fields, colours and shortcuts in Slovak or English.
 - Quick actions use server operating time at whole-minute precision. Manual entries accept `1803`
@@ -144,10 +144,11 @@ The account graph preference exposes Follow current time (off by default). It ke
 
 EDD track numbers are 15 px/semibold; arrival and departure legends are semibold. The selected-row editor remains separate from the information popup: track, movement type, note and cancellation reason are editable there under the existing ownership/revision rules.
 
-## Approach bell and incoming ownership
-The approach bell uses the first monitored piece after the neighbouring station’s departure signal on its active outbound route. A real occupation transition emits a persisted notification token to the linked receiving station only when the paired blocks have sending/receiving consent. Earlier, parallel or later sections and EDD edits do not trigger it. Missing route/block wiring is not guessed. The first snapshot establishes a baseline, and each new occupation rings until Silence. Claimed station clients reuse their existing snapshots across tabs; no new polling loop or Roblox script changes are needed. The WAV was amplified 2x without clipping, with an account-synced default volume of 85% and independent settings slider. Browser audio permission still applies.
+## Journal notifications
 
-Incoming expected departure, acceptance, neighbour departure and clearance reports are not manually editable; only the outgoing expected departure is locally editable. Timetabled station tracks are prefilled as suggestions and remain dispatcher-editable. Unknown line track numbers remain blank rather than being invented from train direction/number parity. The preceding controlled station's recorded departure and outgoing expectation are also reflected in the receiving diary for linked timetables, skipping intermediate stops. This is an approach indication for the game, not a claim that all real installations use identical bell circuitry.
+Pending expected departures turn the journal tab red and play the notification once per offer. Open EDD to accept or decline. Actual departures from another dispatcher update the journal silently and count towards the red badge until the journal is viewed. Station occupancy and the RPB acknowledgement lamp are silent. Lineblock consent/request buzzers retain their own volume control.
+
+Incoming expected departure, acceptance, neighbour departure and clearance reports are not manually editable; only the outgoing expected departure is locally editable. Timetabled station tracks are prefilled as suggestions and remain dispatcher-editable. Unknown line track numbers remain blank rather than being invented from train direction/number parity. The preceding controlled station's recorded departure and outgoing expectation are also reflected in the receiving diary for linked timetables, skipping intermediate stops.
 
 
 ## Automatic waiting and reconstructed TPV estimates
