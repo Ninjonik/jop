@@ -21,7 +21,7 @@ Use Git revert for the web checkpoints in reverse order. For Studio, restore the
 - [ ] Direct EDD writes without a declension requirement, accent and case tolerant forms, fallback for new names, preserve communication presets.
 - [ ] Permanent journal creation order across dispatchers and refresh, including corrections and delays. Keep Plan timetable order.
 - [ ] Origin O, terminus P, continuing P/O. Accept incoming prediction before creating rows, no refused or premature rows. Separate reversing departures. Extraordinary trains, midnight and corrections.
-- [x] Passage via O only, pr. in P. Preserve normal stops.
+- [x] Passage via O only, pr in P. Preserve normal stops.
 - [x] Leave the ten-minute guidance advisory. No new hard time limit.
 - [ ] Joint chronological journal with station colours in both themes, station filtering and direct editing. Preserve takeover and handover.
 - [ ] Internal actual departures create next controlled station records without self-offers or sounds. External traffic operates normally. No automatic chat.

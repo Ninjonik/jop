@@ -281,7 +281,7 @@ test('inline entry retains a failed draft and safely updates its revision throug
   assert.equal(container.querySelector('[role="dialog"]'), null);
   props.records = [{ ...props.records[0], actualDeparture: '14:55' }];
   await render();
-  assert.equal(arrivalText(), 'pr.');
+  assert.equal(arrivalText(), 'pr');
   props.writable = false;
   await render();
   assert.equal(

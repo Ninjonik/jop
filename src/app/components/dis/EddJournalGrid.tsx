@@ -933,7 +933,7 @@ export function EddJournalGrid({
                             onKeyDown={(e) => keyDown(e, record, side, field)}
                           >
                             {passage
-                              ? 'pr.'
+                              ? 'pr'
                               : value ||
                                 (field === 'movement' && waiting
                                   ? '~' + formatMinute(forecast!.departure).slice(0, 5)

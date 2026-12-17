@@ -7,7 +7,7 @@ takeover/release remains in the existing station-selection workflow rather than 
 
 ## Workflow
 
-- The compact journal uses paired P/O rows with a shared actual-time column. Origins have only O and termini only P; entering only the passage time in O displays `pr.` in P. An arrival entered later replaces the marker. A manual train's movement type can be set before actual movements exist.
+- The compact journal uses paired P/O rows with a shared actual-time column. Origins have only O and termini only P; entering only the passage time in O displays `pr` in P. An arrival entered later replaces the marker. A manual train's movement type can be set before actual movements exist.
 - **Denník** contains operating entries, announcements and deliberately started records. **Plán vlakov** contains timetable trains without a journal entry; planned times are reference values, never fabricated actual movements. An incoming announcement can also create an unscheduled train entry.
 - Edit a cell directly: Enter saves, Tab saves and advances, Alt+T inserts the operating time, and Esc cancels. Clicking away deselects the cell. Switching views is immediate and preserves each view's unfinished draft without submitting it. The Help button explains the fields, colours and shortcuts in Slovak or English.
 - Quick actions use server operating time at whole-minute precision. Manual entries accept `1803`
