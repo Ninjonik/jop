@@ -27,6 +27,7 @@ import './edd.css';
 import { playMessageSound } from './message-sounds';
 
 export type EddProps = {
+  workplace?: string[];
   sessionId: string;
   stationId: string;
   placeId: string;
@@ -56,6 +57,7 @@ const movementNames: Record<EddMovement, string> = {
 export function EddWorkstation({
   sessionId,
   stationId,
+  workplace = [stationId],
   active = true,
   onSelectTrain,
   onSelectEntry,
@@ -67,6 +69,9 @@ export function EddWorkstation({
   const { clock, now, error: clockError } = useSessionClock(sessionId);
   const current = operatingClockParts(clock?.offsetMinutes || 0, now);
   const scope = { sessionId, stationId };
+  const [combined, setCombined] = useState(true);
+  const multi = workplace.length > 1;
+  const together = multi && combined;
   const {
     value,
     error: loadError,
@@ -74,10 +79,13 @@ export function EddWorkstation({
     refresh,
     applyConfirmed,
   } = useDisResource<EddSnapshot>(
-    active && sessionId && stationId ? `/api/dis/edd?${new URLSearchParams(scope)}` : null,
+    active && sessionId && stationId
+      ? `/api/dis/edd?${new URLSearchParams({ ...scope, ...(multi ? { workplace: '1' } : {}) })}`
+      : null,
     { records: [], messages: [], contacts: [] },
     5000,
   );
+  const localRecords = value.records.filter((r) => r.stationId === stationId);
   const writable = canOperateStation && value.canWrite !== false;
   const [preferences, setPreferences, preferenceError] = useUserPreference<{
     filter: string;
@@ -102,7 +110,7 @@ export function EddWorkstation({
     movement: 'stop' as EddMovement,
   });
   const [details, setDetails] = useState({ track: '', notes: '', movement: 'stop' as EddMovement });
-  const existingManual = value.records.filter(
+  const existingManual = localRecords.filter(
     (record) => record.trainNumber === manual.trainNumber.trim(),
   );
   const [reason, setReason] = useState('');
@@ -117,6 +125,13 @@ export function EddWorkstation({
     return cutoff >= 0 && train.stops.findIndex((s) => s.station === record.stationId) >= cutoff;
   }
   async function command(payload: object, reportError?: (message: string) => void) {
+    const edit = payload as { id?: string; command?: string; replyToId?: string };
+    const target =
+      edit.command === 'send' && edit.replyToId
+        ? value.messages.find((m) => m.id === edit.replyToId)?.toStation
+        : edit.command === 'edit'
+          ? value.records.find((r) => r.$id === edit.id)?.stationId
+          : undefined;
     if (commandLock.current) return false;
     commandLock.current = true;
     setBusy(true);
@@ -129,7 +144,7 @@ export function EddWorkstation({
         message?: EddMessage;
       }>('/api/dis/edd', {
         method: 'POST',
-        body: JSON.stringify({ ...scope, ...payload }),
+        body: JSON.stringify({ ...scope, stationId: target || stationId, ...payload }),
       });
       if (
         result.record?.$id === selectedId &&
@@ -137,7 +152,12 @@ export function EddWorkstation({
       )
         setEditRevision(result.record.revision);
       setNotice('Uložené.');
-      if ((payload as { command?: string }).command === 'send') playMessageSound('outgoing');
+      if (
+        edit.command === 'send' &&
+        !result.message?.eddOnly &&
+        !result.message?.expectedDepartureReply
+      )
+        playMessageSound('outgoing');
       if (result.handovers)
         applyConfirmed((previous) => ({ ...previous, handovers: result.handovers }));
       if (result.message) {
@@ -182,7 +202,7 @@ export function EddWorkstation({
     setReason('');
     if (prepareCommunication) onSelectTrain?.(`${record.trainType} ${record.trainNumber}`);
   }
-  const records = value.records.filter((record) => {
+  const records = (together ? value.records : localRecords).filter((record) => {
     const done =
       ['departed', 'passed', 'cancelled'].includes(record.status) ||
       (record.movement === 'terminus' && !!record.actualArrival);
@@ -209,6 +229,15 @@ export function EddWorkstation({
       }
       toolbar={
         <>
+          {multi && (
+            <button
+              className="aero-btn"
+              aria-pressed={together}
+              onClick={() => setCombined((v) => !v)}
+            >
+              {t('Spoločný denník')}
+            </button>
+          )}
           <input
             className="aero-input"
             aria-label={t('Vyhľadať vlak')}
@@ -239,7 +268,7 @@ export function EddWorkstation({
             className="aero-btn"
             disabled={!writable}
             onClick={() => {
-              const active = value.records.filter(
+              const active = localRecords.filter(
                 (record) =>
                   ['approaching', 'arrived'].includes(record.status) &&
                   (!record.actualArrival || record.movement !== 'terminus'),
@@ -369,6 +398,10 @@ export function EddWorkstation({
         <main className="edd-diary">
           {loading && <p className="p-3">{t('Načítavam denník...')}</p>}
           <EddJournalGrid
+            workplace={workplace}
+            combined={together}
+            operatorId={profile?.userId}
+            notificationRecords={value.records}
             active={active}
             records={records}
             timetables={traffic.value.timetables}

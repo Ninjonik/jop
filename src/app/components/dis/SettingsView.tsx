@@ -10,6 +10,7 @@ import { useTranslation } from '@/lib/i18n/client';
 import { useEffect, useRef, useState } from 'react';
 import { approachSoundPath, playApproachAudio } from './approach-audio';
 import { lineblockSoundPaths, playLineblockAudio } from './lineblock-audio';
+import { playMessageSound } from './message-sounds';
 import { VoiceLevelMeter } from './VoiceLevelMeter';
 
 export function SettingsView() {
@@ -137,6 +138,30 @@ export function SettingsView() {
             />
             {Math.round(settings.messageVolume * 100)} %
           </label>
+          {(['predictionVolume', 'actualVolume'] as const).map((key) => (
+            <label key={key} className="flex items-center gap-2">
+              {t(key === 'predictionVolume' ? 'Predvídaný odchod' : 'Skutočný odchod')}
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value={settings[key]}
+                onChange={(event) => setBrowserSettings({ [key]: Number(event.target.value) })}
+              />
+              <button
+                className="aero-btn"
+                type="button"
+                onClick={() =>
+                  playMessageSound(
+                    key === 'predictionVolume' ? 'departureOffer' : 'actualDeparture',
+                  )
+                }
+              >
+                {t('Prehrať')}
+              </button>
+            </label>
+          ))}
         </div>
         <label className="flex flex-wrap items-center gap-2">
           {t('Hlasitosť predhlášky')}

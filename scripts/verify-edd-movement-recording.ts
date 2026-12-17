@@ -62,16 +62,15 @@ async function main() {
     for (const movement of ['origin', 'terminus', 'pass', 'stop'] as const) {
       const fixture = { ...created };
       Reflect.deleteProperty(fixture, '_id');
-      const [seed] = await projectDiary([
-        {
-          ...fixture,
-          $id: `classify-${movement}`,
-          trainNumber: `QA-${movement}`,
-          movement: 'stop',
-          timetableId: undefined,
-          supersededBy: undefined,
-        },
-      ]);
+      const candidate = {
+        ...fixture,
+        $id: `classify-${movement}`,
+        trainNumber: `QA-${movement}`,
+        movement: 'stop',
+        timetableId: undefined,
+        supersededBy: undefined,
+      };
+      const [seed] = await projectDiary([candidate]);
       const edited = (
         await editDiary(
           {

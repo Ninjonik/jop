@@ -42,6 +42,14 @@ export type EddEntry = EddRecord & {
   neighbourStations?: Partial<Record<'arrival' | 'departure', string>>;
   blockWorking?: Partial<Record<'arrival' | 'departure', import('./edd-block').BlockMethod>>;
   journalStartedAt?: string;
+  incomingDeparture?: {
+    id: string;
+    from: string;
+    at: string;
+    time: string;
+    track: string;
+    userId: string;
+  };
   journalStandalone?: boolean;
   supersededBy?: string;
   disruption?: { category: string; minutes: number; explanation: string };
@@ -187,8 +195,11 @@ const forms: Record<string, [string, string]> = {
   Teriakovce: ['Teriakovciach', 'Teriakoviec'],
   'Teriakovské Kľačany': ['Teriakovských Kľačanoch', 'Teriakovských Kľačian'],
 };
-export function stationForms(name: string) {
-  const pair = forms[name];
+export function stationForms(name: string = '') {
+  const key = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+  const pair = Object.hasOwn(forms, name)
+    ? forms[name]
+    : Object.entries(forms).find(([s]) => key(s) === key(name))?.[1];
   return {
     stationName: name,
     stationLocative: pair?.[0] || name,

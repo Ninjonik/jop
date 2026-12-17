@@ -202,10 +202,9 @@ test('inline entry retains a failed draft and safely updates its revision throug
   );
   const departure = container.querySelector('button[data-edd-cell="train:departure:movement"]')!;
   assert.equal(departure.textContent?.trim(), '');
-  assert.equal(
-    container.querySelector('button[data-edd-cell="train:arrival:movement"]')?.textContent,
-    'pr.',
-  );
+  const arrivalText = () =>
+    container.querySelector('button[data-edd-cell="train:arrival:movement"]')?.textContent?.trim();
+  assert.equal(arrivalText(), '');
   assert.equal(
     container.querySelector('button[data-edd-cell="train:departure:stationTrack"]')?.textContent,
     '1',
@@ -279,6 +278,9 @@ test('inline entry retains a failed draft and safely updates its revision throug
     win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
   );
   assert.equal(container.querySelector('[role="dialog"]'), null);
+  props.records = [{ ...props.records[0], actualDeparture: '14:55' }];
+  await render();
+  assert.equal(arrivalText(), 'pr');
   props.writable = false;
   await render();
   assert.equal(
@@ -339,7 +341,7 @@ test('inline entry retains a failed draft and safely updates its revision throug
         ),
       );
       const marker = container.querySelector('.edd-offer-mark');
-      assert.ok(marker?.classList.contains(mark), stationId + ' ' + mark);
+      assert.ok(marker && marker.classList.contains(mark), stationId + ' ' + mark);
       assert.ok(
         marker
           .closest('td')

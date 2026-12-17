@@ -553,7 +553,6 @@ export function EddMessageComposer({
                       className="aero-input edd-offset"
                       type="number"
                       defaultValue="0"
-                      disabled={kind === 'accept'}
                       onChange={(e) => {
                         try {
                           setMessageTime(

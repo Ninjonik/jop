@@ -60,6 +60,28 @@ export function parseJournalTime(input: string, planned: string, date: string) {
   }
   return { time: eddTimeSchema.parse(input), date };
 }
+/** Only confirmation opens a receiving row. Keep the original offer ID for its marker. */
+export function acceptedJournalHistory(history: EddMessage[], stationId: string) {
+  const accepted = new Map(
+    history
+      .filter((m) => m.kind === 'accept' && m.expectedDepartureReply && m.fromStation === stationId)
+      .map((m) => [m.replyToId, m]),
+  );
+  return history
+    .flatMap((m) => {
+      if (m.kind !== 'expected' || m.toStation !== stationId) return [m];
+      const reply = accepted.get(m.id);
+      return reply && reply.toStation === m.fromStation
+        ? [{ ...m, createdAt: reply.createdAt }]
+        : [];
+    })
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+}
+export function journalOrder(a: EddEntry, b: EddEntry) {
+  const start = (r: EddEntry) =>
+    r.journalStartedAt || r.history[0]?.at || r.journal?.arrival?.neighbourDeparture?.at || '';
+  return start(a).localeCompare(start(b)) || a.$id.localeCompare(b.$id);
+}
 export function journalMessageUpdates(message: EddMessage, stationId: string) {
   const sent = message.fromStation === stationId;
   if (!sent && message.toStation !== stationId) return [];

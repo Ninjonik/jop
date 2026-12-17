@@ -11,6 +11,7 @@ import {
 } from '@/lib/dis/edd';
 import { blockMethod } from '@/lib/dis/edd-block';
 import {
+  acceptedJournalHistory,
   canEditJournalColumn,
   confirmedTelephoneMode,
   isTelephoneJournalColumn,
@@ -275,7 +276,6 @@ export async function editDiary(input: unknown, profile: UserProfile) {
         entry.blockWorking?.[side] === 'telephone');
     if (isTelephoneJournalColumn(column) && !activeTelephone)
       throw new DisError(403, 'Tento údaj je dostupný iba pri telefonickom dorozumievaní.');
-    const previous = entry.journal?.[side]?.[column];
     patch.journal = {
       ...entry.journal,
       [side]: {
@@ -524,7 +524,7 @@ export async function projectJournalAnnouncements(
 ) {
   const collection = await diaryEntries();
   const result = [...records];
-  for (const message of [...history].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+  for (const message of acceptedJournalHistory(history, stationId)) {
     if (!['expected', 'accept', 'departure', 'odhlaska'].includes(message.kind)) continue;
     const facts = journalMessageUpdates(message, stationId).filter(
       (f) => !['acceptedAt', 'clearanceAt'].includes(f.column) || message.telephoneWorking,
@@ -594,7 +594,10 @@ export async function projectJournalAnnouncements(
     const updated = await collection.findOneAndUpdate(
       { _id: entryKey(entry), revision: entry.revision },
       {
-        $set: { journal, journalStartedAt: entry.journalStartedAt || message.createdAt },
+        $set: {
+          journal,
+          journalStartedAt: entry.journalStartedAt || entry.history[0]?.at || message.createdAt,
+        },
         $inc: { revision: 1 },
       },
       { returnDocument: 'after' },
@@ -778,12 +781,7 @@ export async function sendDiaryMessage(input: unknown, profile: UserProfile) {
   const clock = await sessionClockSnapshot(c.sessionId);
   const name = getStationDisplayName(c.stationId),
     forms = stationForms(name);
-  if (
-    !forms.known &&
-    ['offer', 'odhlaska', 'expected'].includes(c.kind) &&
-    (!c.stationLocative || !c.stationGenitive)
-  )
-    throw new DisError(400, 'Doplňte skloňovaný názov stanice.');
+
   const acceptedOffer = c.kind === 'accept' ? original : null;
   const destination = stationForms(getStationDisplayName(c.toStation));
   const message: EddMessage = {
