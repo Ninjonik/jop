@@ -91,11 +91,12 @@ export function TrainWorkspace({
   const { value, error, refresh, applyConfirmed, receivedAt } = useDisResource<TrafficSnapshot>(
     enabled ? '/api/dis/traffic?' + new URLSearchParams({ sessionId, liveOnly: 'true' }) : null,
     initial,
-    10000,
+    20000,
   );
   const { value: catalogue, error: catalogueError } = useDisResource<{ timetables: Timetable[] }>(
     enabled ? '/api/dis/session-timetables?' + new URLSearchParams({ sessionId }) : null,
     { timetables: [] },
+    120000,
   );
   const applyRecord = useCallback(
     (record: EddEntry) => {

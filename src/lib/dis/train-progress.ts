@@ -1,5 +1,6 @@
 import { getStationDisplayName } from '../station/display-name';
 import type { EddEntry } from './edd';
+import { isJournalPassage } from './edd-journal';
 import { networkPath, pointKind, type RailwayNetwork } from './railway-network';
 import {
   alignClockMinute,
@@ -54,8 +55,10 @@ export function trainProgress(
   let previousDeparture = -Infinity;
   const result: TrainStopProgress[] = unfolded.map((stop, index) => {
     const record = matchedRecords[index];
-    const actualArrival = record?.actualArrival;
     const actualDeparture = record?.actualDeparture;
+    const through =
+      index > 0 && index < train.stops.length - 1 && record && isJournalPassage(record);
+    const actualArrival = through ? actualDeparture : record?.actualArrival;
     let arrival = Math.max(stop.arrivalMinute + delay, previousDeparture);
     if (actualArrival) {
       arrival = alignClockMinute(actualArrival, stop.arrivalMinute);

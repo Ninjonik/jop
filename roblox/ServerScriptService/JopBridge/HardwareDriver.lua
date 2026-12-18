@@ -48,7 +48,7 @@ local LEVEL_CROSSING_COMPONENT_TYPES = {
 local COUNTERS_GROUP_NAME = "Counters"
 local OCCUPANCY_INFLATION = Vector3.new(1, 1, 1)
 local OCCUPANCY_CLEAR_SETTLE_SECONDS = 0.5
-local OCCUPANCY_RECONCILE_SECONDS = 1
+local OCCUPANCY_RECONCILE_SECONDS = 2
 
 local switchVisualStateByInstance = setmetatable({}, { __mode = "k" })
 local levelCrossingActiveByInstance = setmetatable({}, { __mode = "k" })
@@ -858,6 +858,15 @@ function HardwareDriver.ObserveOccupation(instance, report, capabilities)
 		end
 		local initiallyOccupied, touchingParts = sampleSectionOccupied(section)
 		publish(initiallyOccupied, touchingParts)
+		local queued = false
+		local function queueCheck()
+			if queued or not running then return end
+			queued = true
+			task.delay(0.08, function()
+				queued = false
+				reconcile()
+			end)
+		end
 		push(reconcilers, reconcile)
 		for _, block in ipairs(section.parts) do
 			push(disconnectors, block.Touched:Connect(function(part)
@@ -870,16 +879,17 @@ function HardwareDriver.ObserveOccupation(instance, report, capabilities)
 				reportSectionOccupiedChange(section, report, true)
 			end))
 			push(disconnectors, block.TouchEnded:Connect(function(part)
-				if running and isSensorPart(part) then reconcile() end
+				if running and isSensorPart(part) then queueCheck() end
 			end))
 		end
 	end
 	task.spawn(function()
+		task.wait(math.random() * OCCUPANCY_RECONCILE_SECONDS)
 		while running do
-			task.wait(OCCUPANCY_RECONCILE_SECONDS)
 			if not running then break end
 			-- Also recover missed contacts on a previously free section.
 			for _, reconcile in ipairs(reconcilers) do reconcile() end
+			task.wait(OCCUPANCY_RECONCILE_SECONDS)
 		end
 	end)
 	return function()

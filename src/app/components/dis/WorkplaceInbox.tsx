@@ -27,7 +27,7 @@ export function useWorkplaceInbox(
           new URLSearchParams({ sessionId, stationId, ...(multi ? { workplace: '1' } : {}) })
       : null,
     { records: [], messages: [], contacts: [] },
-    6000,
+    12000,
   );
   const replies = new Set(
     value.messages.filter((m) => m.expectedDepartureReply).map((m) => m.replyToId),

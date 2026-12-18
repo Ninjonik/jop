@@ -16,7 +16,7 @@ import {
   type JournalColumn,
   type JournalSide,
 } from '@/lib/dis/edd-journal';
-import { clockMinutes, formatMinute, stationKey, type Timetable } from '@/lib/dis/timetable';
+import { clockMinutes, stationKey, type Timetable } from '@/lib/dis/timetable';
 import { trainProgress, type TrainStopProgress } from '@/lib/dis/train-progress';
 import { useLocale, useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
@@ -750,11 +750,7 @@ export function EddJournalGrid({
                 {rows.map((side) => {
                   const actual = side === 'arrival' ? record.actualArrival : record.actualDeparture;
                   const plan = side === 'arrival' ? record.schedArrival : record.schedDeparture;
-                  const forecast = forecasts.get(record.$id);
-                  const waiting = side === 'departure' && !actual && !!forecast?.dwell;
-                  const deviation = waiting
-                    ? Math.round(forecast!.departure - forecast!.plannedDeparture)
-                    : journalDeviation(actual, plan);
+                  const deviation = journalDeviation(actual, plan);
                   function cell(field: Field) {
                     const key = [record.$id, side, field].join(':');
                     const editing =
@@ -930,14 +926,7 @@ export function EddJournalGrid({
                             onClick={() => begin(record, side, field)}
                             onKeyDown={(e) => keyDown(e, record, side, field)}
                           >
-                            {passage
-                              ? 'pr'
-                              : value ||
-                                (field === 'movement' && waiting
-                                  ? '~' + formatMinute(forecast!.departure).slice(0, 5)
-                                  : isTrack(field)
-                                    ? '—'
-                                    : '\u00a0')}
+                            {passage ? 'pr' : value || (isTrack(field) ? '—' : '\u00a0')}
                           </button>
                         )}
                       </td>

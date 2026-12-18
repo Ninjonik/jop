@@ -49,6 +49,14 @@ function report(station: string, values: Partial<EddEntry>): EddEntry {
     ...values,
   };
 }
+test('a journal passage fixes both TPV times without storing a second movement', () => {
+  const record = report('b', { actualDeparture: '08:15', movement: 'pass' });
+  const stop = trainProgress(train, [record])[1];
+  assert.equal(stop.arrival, 495);
+  assert.equal(stop.departure, 495);
+  assert.ok(stop.arrivalRecorded && stop.departureRecorded);
+  assert.equal(record.actualArrival, '');
+});
 test('six-minute departure delay propagates through future stations', () => {
   const result = trainProgress(train, [report('a', { actualDeparture: '08:06' })]);
   assert.equal(result[1].arrival, 8 * 60 + 16);

@@ -386,15 +386,20 @@ function InstanceRegistry:_watch(instance)
 end
 
 function InstanceRegistry:Start()
-	for _, instance in ipairs(game:GetDescendants()) do
-		self:_watch(instance)
+	-- Observe only link owners. Their existing child listeners handle replacement
+	-- and removal, including moves between parents inside the DataModel.
+	local function discover(value)
+		if value.Name == self._linkValueName and value:IsA("StringValue") and value.Parent then
+			self:_watch(value.Parent)
+		end
 	end
-	table.insert(self._connections, game.DescendantAdded:Connect(function(instance)
-		self:_watch(instance)
-	end))
+	table.insert(self._connections, game.DescendantAdded:Connect(discover))
+	for _, value in ipairs(game:GetDescendants()) do discover(value) end
 	table.insert(self._connections, game.DescendantRemoving:Connect(function(instance)
-		self:_remove(instance)
-		self:_unwatch(instance)
+		if self._linkValueConnections[instance] then
+			self:_remove(instance)
+			self:_unwatch(instance)
+		end
 	end))
 end
 

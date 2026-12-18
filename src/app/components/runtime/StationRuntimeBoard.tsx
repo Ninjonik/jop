@@ -11,7 +11,7 @@ import { useTranslation } from '@/lib/i18n/client';
 
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import TileSvg from '@/app/components/tiles/TileSvg';
 import { boardColors } from '@/app/data/_tiles/shared-styles';
@@ -238,6 +238,53 @@ export default function StationRuntimeBoard({
     return () => observer.disconnect();
   }, []);
 
+  const zoomAnchor = useRef<{
+    x: number;
+    y: number;
+    col: number;
+    row: number;
+    size: number;
+  } | null>(null);
+  useEffect(() => {
+    const view = boardViewportRef.current;
+    if (!view) return;
+    function wheel(event: WheelEvent) {
+      if (!view || !event.deltaY) return;
+      event.preventDefault();
+      const bounds = view.getBoundingClientRect();
+      const x = event.clientX - bounds.left,
+        y = event.clientY - bounds.top;
+      const base = zoomAnchor.current?.size ?? tileSize;
+      const size = Math.max(
+        Math.min(fittedTileSize, 8),
+        Math.min(180, base * Math.exp(-Math.sign(event.deltaY) * 0.14)),
+      );
+      if (size === base) return;
+      zoomAnchor.current = {
+        x,
+        y,
+        col: (view.scrollLeft + x) / tileSize,
+        row:
+          (view.scrollTop + y - Math.max(0, (view.clientHeight - layout.height * tileSize) / 2)) /
+          tileSize,
+        size,
+      };
+      setManualTileSize(size);
+      setFitWidth(false);
+    }
+    view.addEventListener('wheel', wheel, { passive: false });
+    return () => view.removeEventListener('wheel', wheel);
+  }, [tileSize, fittedTileSize, layout.height]);
+  useLayoutEffect(() => {
+    const view = boardViewportRef.current,
+      a = zoomAnchor.current;
+    if (!view) return;
+    if (a) {
+      view.scrollLeft = a.col * tileSize - a.x;
+      view.scrollTop = a.row * tileSize - a.y;
+      zoomAnchor.current = null;
+    } else if (fitWidth) view.scrollTo(0, 0);
+  }, [tileSize, fitWidth]);
   function disableFitWidth() {
     setManualTileSize(fittedTileSize);
     setFitWidth(false);
@@ -821,10 +868,11 @@ export default function StationRuntimeBoard({
   return (
     <div
       ref={boardViewportRef}
-      className={`relative flex flex-1 items-start overflow-auto bg-neutral-400 ${fitWidth ? 'justify-center' : 'justify-start'}`}
+      className={`relative flex flex-1 items-start overflow-hidden min-h-0 min-w-0 bg-neutral-400 ${fitWidth ? 'justify-center' : 'justify-start'}`}
       onContextMenu={(event) => event.preventDefault()}
-      onPointerDown={(event) => {
+      onPointerDownCapture={(event) => {
         if (event.button !== 1) return;
+        event.stopPropagation();
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         pan.current = {
@@ -833,6 +881,11 @@ export default function StationRuntimeBoard({
           left: event.currentTarget.scrollLeft,
           top: event.currentTarget.scrollTop,
         };
+      }}
+      onScroll={(event) => {
+        const v = event.currentTarget;
+        v.style.setProperty('--pan-x', v.scrollLeft + 'px');
+        v.style.setProperty('--pan-y', v.scrollTop + 'px');
       }}
       onPointerMove={(event) => {
         if (!pan.current) return;
@@ -852,7 +905,10 @@ export default function StationRuntimeBoard({
         if (event.button === 1) event.preventDefault();
       }}
     >
-      <div className="pointer-events-auto absolute top-2 left-2 z-10 flex max-w-[calc(100%_-_1rem)] flex-wrap gap-1 rounded border border-[var(--aero-panel-border)] bg-[var(--aero-panel-bg)] text-[var(--aero-text)] p-1 shadow">
+      <div
+        style={{ transform: 'translate(var(--pan-x,0px),var(--pan-y,0px))' }}
+        className="pointer-events-auto absolute top-2 left-2 z-10 flex max-w-[calc(100%_-_1rem)] flex-wrap gap-1 rounded border border-[var(--aero-panel-border)] bg-[var(--aero-panel-bg)] text-[var(--aero-text)] p-1 shadow"
+      >
         <button
           type="button"
           aria-pressed={fitWidth}
@@ -901,7 +957,7 @@ export default function StationRuntimeBoard({
           const piece = layout.pieces[pieceId];
           const tile = tiles[piece.type];
           const indication = indications.get(pieceId);
-          const groups = indication
+          let groups = indication
             ? { ...piece.state.groups, signal: { state: indication, variant: 'normal' } }
             : piece.state.groups;
           const leftLineblockActionOffset = getLineblockActionOffset(
@@ -929,11 +985,20 @@ export default function StationRuntimeBoard({
           );
           const isPiecePending =
             (pendingActionKey?.startsWith(`${pieceId}:`) ?? false) || hasServerPendingAction;
+          const single = piece.type === 'shuntButton' || piece.type === 'shuntButtonNoOcp';
+          if (
+            single &&
+            groups.button?.state === 'departure' &&
+            groups.button.variant === 'blinking'
+          ) {
+            groups = { ...groups, button: { state: 'default', variant: 'normal' } };
+          }
           const routePreview = optimisticRoutes[pieceId];
           const previewObserved =
             routePreview && hasRouteCommandConfirmation(station, routePreview.commandId);
           const showRoutePreview =
             routePreview &&
+            !(single && routePreview.state === 'departure') &&
             !previewObserved &&
             (routePreview.confirmedRevision === undefined ||
               station.revision < routePreview.confirmedRevision);

@@ -83,7 +83,7 @@ export function EddWorkstation({
       ? `/api/dis/edd?${new URLSearchParams({ ...scope, ...(multi ? { workplace: '1' } : {}) })}`
       : null,
     { records: [], messages: [], contacts: [] },
-    5000,
+    12000,
   );
   const localRecords = value.records.filter((r) => r.stationId === stationId);
   const writable = canOperateStation && value.canWrite !== false;

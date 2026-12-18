@@ -133,9 +133,12 @@ export function subscribeDisRead(
   read.load = load;
   // Rarely changed read models use realtime invalidation plus a recovery recheck.
   if (visible)
-    read.consumers.set(consumer, staticPaths.has(url.split('?')[0]) ? 60000 : intervalMs);
+    read.consumers.set(
+      consumer,
+      staticPaths.has(url.split('?')[0]) ? Math.max(60000, intervalMs) : intervalMs,
+    );
   scheduleRead(read);
-  const maxAge = staticPaths.has(url.split('?')[0]) ? 60000 : intervalMs;
+  const maxAge = staticPaths.has(url.split('?')[0]) ? Math.max(60000, intervalMs) : intervalMs;
   const initial =
     visible &&
     (read.dirty || !read.loaded || (maxAge > 0 && Date.now() - read.snapshot.receivedAt >= maxAge))

@@ -28,6 +28,19 @@ export class DisError extends Error {
     super(message);
   }
 }
+// Coalesce simultaneous panels only. Never reuse a completed token verification.
+const verifying = new Map<string, Promise<string>>();
+async function verifiedId(token: string) {
+  const running = verifying.get(token);
+  if (running) return running;
+  const pending = new Account(client().setJWT(token)).get().then((user) => user.$id);
+  verifying.set(token, pending);
+  try {
+    return await pending;
+  } finally {
+    verifying.delete(token);
+  }
+}
 export async function requireDisProfile(
   request: Request,
   roles?: UserRole[],
@@ -36,7 +49,7 @@ export async function requireDisProfile(
   if (!token) throw new DisError(401, 'Prihláste sa do DIS.');
   let user;
   try {
-    user = await new Account(client().setJWT(token)).get();
+    user = { $id: await verifiedId(token) };
   } catch (error) {
     if (!(error instanceof AppwriteException) || error.code !== 401)
       throw new DisError(503, 'Overovanie účtov Appwrite je momentálne nedostupné.');

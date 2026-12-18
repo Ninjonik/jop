@@ -40,8 +40,14 @@ export function LineblockBuzzer({
       oneShot.current.volume = settings.lineblockVolume;
       if (settings.lineblockVolume <= 0) oneShot.current.pause();
     }
-    // A refreshed page establishes a baseline; only a new confirmed AH-83 receipt sounds.
-    if (settings.lineblockVolume > 0 && current.consent.some((id) => !old.consent.includes(id))) {
+    // Compare confirmed lamps in the same station. Never ring on initial load.
+    const changed = Object.entries(current.indications).some(
+      ([id, state]) => old.indications[id] !== undefined && old.indications[id] !== state,
+    );
+    if (
+      settings.lineblockVolume > 0 &&
+      (changed || current.consent.some((id) => !old.consent.includes(id)))
+    ) {
       oneShot.current?.pause();
       const sound = new Audio(lineblockSoundPaths.consent);
       oneShot.current = sound;

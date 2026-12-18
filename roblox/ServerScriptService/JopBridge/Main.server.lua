@@ -61,7 +61,9 @@ local occupationFlushScheduled = false
 local switchFeedbackFlushScheduled = false
 local occupationFlushInProgress = false
 local switchFeedbackFlushInProgress = false
-local REPORT_FLUSH_DELAY_SECONDS = 0.25
+local REPORT_FLUSH_DELAY_SECONDS = 0.4
+local occupationRetry = 1
+local feedbackRetry = 1
 -- The backend's liveness timeout is 60 seconds. Leave room for request retries.
 local HEARTBEAT_INTERVAL_SECONDS = 20
 local UPDATE_POLL_INTERVAL_SECONDS = 10
@@ -174,9 +176,11 @@ local function flushOccupationReports()
 
 		if not occupationFlushScheduled then
 			occupationFlushScheduled = true
-			task.delay(1, flushOccupationReports)
+			task.delay(occupationRetry, flushOccupationReports)
+			occupationRetry = math.min(15, occupationRetry * 2)
 		end
 	end
+	if success then occupationRetry = 1 end
 	occupationFlushInProgress = false
 	if hasPendingReports(pendingOccupationOrder) and not occupationFlushScheduled then
 		occupationFlushScheduled = true
@@ -233,9 +237,11 @@ local function flushSwitchFeedbackReports()
 
 		if not switchFeedbackFlushScheduled then
 			switchFeedbackFlushScheduled = true
-			task.delay(1, flushSwitchFeedbackReports)
+			task.delay(feedbackRetry, flushSwitchFeedbackReports)
+			feedbackRetry = math.min(15, feedbackRetry * 2)
 		end
 	end
+	if success then feedbackRetry = 1 end
 	switchFeedbackFlushInProgress = false
 	if hasPendingReports(pendingSwitchFeedbackOrder) and not switchFeedbackFlushScheduled then
 		switchFeedbackFlushScheduled = true
@@ -364,6 +370,7 @@ local function disableBridge(reason)
 	warn("[JOP] Bridge disabled: " .. tostring(reason))
 end
 
+local nextFetch = 0
 local function fetchQueuedUpdates()
 	if bridgeDisabled then
 		return
@@ -380,12 +387,16 @@ local function fetchQueuedUpdates()
 
 	updateFetchInProgress = true
 	repeat
+		if nextFetch > os.clock() then task.wait(nextFetch - os.clock()) end
+		if bridgeDisabled then break end
+		nextFetch = os.clock() + 0.5
 		updateFetchRequested = false
 		local success, response = pcall(function()
 			local updates = api:FetchUpdates(sessionId, currentUpdateCursor)
 			applyUpdates(updates)
 		end)
 		if not success then
+			nextFetch = os.clock() + 5
 			warn("[JOP] Queued update fetch failed: " .. tostring(response))
 		end
 	until not updateFetchRequested

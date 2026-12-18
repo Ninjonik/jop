@@ -1176,6 +1176,14 @@ test('lineblock buzzer uses confirmed transitions, deduplicates snapshots and st
   station = { ...station, stationId: 'b' };
   await view.render();
   assert.ok(sounds[0].pauses > 0);
+  const before = sounds.length;
+  station.layout.pieces[ah82].state.groups.ahFree.state = 'free';
+  station = structuredClone(station);
+  await view.render();
+  assert.equal(sounds.length, before + 1);
+  station = structuredClone(station);
+  await view.render();
+  assert.equal(sounds.length, before + 1);
 });
 
 test('lineblock continuous buffer loops once without restarting on repeated play', async (context) => {
