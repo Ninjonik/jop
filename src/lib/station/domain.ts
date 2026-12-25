@@ -1127,7 +1127,7 @@ function normalizePieceRecord(pieceId: string, piece: PieceRecord): PieceRecord 
   return {
     ...piece,
     ...(piece.crossingMode !== undefined
-      ? { crossingMode: z.enum(['station', 'line']).parse(piece.crossingMode) }
+      ? { crossingMode: z.enum(['station', 'line', 'disabled']).parse(piece.crossingMode) }
       : {}),
     ...(piece.levelCrossingTimings !== undefined
       ? { levelCrossingTimings: crossingTimingSchema.parse(piece.levelCrossingTimings) }

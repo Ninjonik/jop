@@ -135,6 +135,9 @@ test('Z1 article 72 repeats further reductions and announces them one signal ear
   assert.equal(resolved.get(f.sc), 'cautionRepeated');
   assert.equal(resolved.get(f.entry), 'caution');
   assert.equal(getPremainAspect('cautionRepeated'), 'caution');
+  assert.equal(composeMainSignalAspect(40, 0, true), 'proceed40CautionRepeated');
+  assert.equal(composeMainSignalAspect(40, 40, true), 'proceed40Expect40');
+  assert.equal(composeMainSignalAspect(40, 0, false), 'proceed40Caution');
   assert.equal(composeMainSignalAspect(40, 60, true), 'proceed40Expect60');
   assert.equal(composeMainSignalAspect(60, 40, true), 'proceed60Expect40Repeated');
   base.set(f.sc, 'danger');

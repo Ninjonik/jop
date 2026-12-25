@@ -64,7 +64,7 @@ export interface PieceRecord {
   lineblockDetection?: { linePieceIds: string[]; arrivalPieceIds: string[] };
   ah?: import('./automatic-block').AhConfiguration;
   /** Unspecified keeps legacy reservation-based operation on older boards. */
-  crossingMode?: 'line' | 'station';
+  crossingMode?: 'line' | 'station' | 'disabled';
   levelCrossingTimings?: {
     approachSeconds?: number;
     warningSeconds?: number;

@@ -1959,6 +1959,11 @@ function mergeCrossoverOccupations(
   current: ActiveTrainRouteOccupation,
   incoming: ActiveTrainRouteOccupation,
 ) {
+  // A diagonal locks both roads, but its lamps follow the diagonal. Only independent
+  // straight traversals need to be combined into a two-row indication.
+  if (current.state === 'blTtr' && incoming.state === 'blTtr') {
+    return current.variant === 'occupied' ? current : incoming;
+  }
   const currentBranches = getCrossoverBranches(current);
   const incomingBranches = getCrossoverBranches(incoming);
   if (!currentBranches || !incomingBranches) {

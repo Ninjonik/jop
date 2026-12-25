@@ -955,7 +955,8 @@ export default function StationRuntimeBoard({
       >
         {renderablePieces.map(({ pieceId, anchorX, anchorY }) => {
           const piece = layout.pieces[pieceId];
-          const crossing = station.runtime.crossingStates?.[pieceId];
+          const crossing =
+            piece.crossingMode === 'line' ? station.runtime.crossingStates?.[pieceId] : undefined;
           const tile = tiles[piece.type];
           const indication = indications.get(pieceId);
           let groups = indication

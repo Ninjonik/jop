@@ -5,7 +5,11 @@ import { tiles } from '@/app/data/tiles';
 import type { StationDocument } from '../domain';
 import { serializeStationLayout } from '../domain';
 import { createInitialStationLayout, placePieceAt } from '../layout';
-import { assertRouteReservationsAvailable, buildRouteFromSelection } from '../routes';
+import {
+  applyTrainOccupationVisualState,
+  assertRouteReservationsAvailable,
+  buildRouteFromSelection,
+} from '../routes';
 
 test('entrance routes do not require lineblock consent', () => {
   const station = createTestStation();
@@ -575,6 +579,34 @@ for (const reverse of [false, true]) {
   }
 }
 
+
+test('an occupied diagonal stays diagonal on both crossover orientations', () => {
+  for (const mirrored of [false, true]) {
+    const station = createTestStation();
+    station.layout = createInitialStationLayout(6, 4, tiles, stateGroups);
+    const pieceId = placePieceAt(station.layout, 'crossoverSwitch', 1, 1, tiles, stateGroups)!;
+    const piece = station.layout.pieces[pieceId];
+    piece.mirrored = mirrored;
+    const groups = piece.state.groups;
+    groups.occupation = { state: 'blTtr', variant: 'reserved' };
+    const sensor = { pieceId, occupationState: 'blTtr' };
+    applyTrainOccupationVisualState(station, [sensor, sensor]);
+    assert.deepEqual(groups.occupation, { state: 'blTtr', variant: 'occupied' });
+    for (const state of ['t', 'b', 'blTtr']) {
+      assert.throws(() =>
+        assertRouteReservationsAvailable(station, [{ pieceId, state, variant: 'reserved' }]),
+      );
+    }
+    groups.occupation = { state: 't', variant: 'reserved' };
+    applyTrainOccupationVisualState(station, [{ pieceId, occupationState: 'b' }]);
+    assert.deepEqual(groups.occupation, {
+      state: 'tlTtrAblTbr',
+      variant: 'topReservedBottomOccupied',
+    });
+    applyTrainOccupationVisualState(station, [{ pieceId, occupationState: 't' }]);
+    assert.deepEqual(groups.occupation, { state: 'tlTtrAblTbr', variant: 'occupied' });
+  }
+});
 
 test('reservation guard preserves independent crossover branches and rejects shared or diagonal traversal', () => {
   const station = createTestStation();

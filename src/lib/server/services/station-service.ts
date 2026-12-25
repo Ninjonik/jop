@@ -381,7 +381,7 @@ function getActiveLevelCrossingPieceIds(station: StationDocument, session: Sessi
 
   crossingPieceIds.forEach((pieceId) => {
     const piece = station.layout.pieces[pieceId];
-    if (!piece) return;
+    if (!piece || piece.crossingMode === 'disabled') return;
     const crossingX = getPieceAnchor(station.layout, pieceId).x;
     const configured = station.runtime.crossingStates?.[pieceId];
     if (piece.crossingMode && configured) {
@@ -505,12 +505,15 @@ function getActiveLevelCrossingPieceIds(station: StationDocument, session: Sessi
 
   return {
     activePieceIds: new Set(
-      crossingPieceIds.filter((pieceId) =>
-        activeColumns.has(getPieceAnchor(station.layout, pieceId).x),
+      crossingPieceIds.filter(
+        (pieceId) =>
+          station.layout.pieces[pieceId].crossingMode !== 'disabled' &&
+          activeColumns.has(getPieceAnchor(station.layout, pieceId).x),
       ),
     ),
     whiteAllowedPieceIds: new Set(
       crossingPieceIds.filter((pieceId) => {
+        if (station.layout.pieces[pieceId].crossingMode === 'disabled') return false;
         const x = getPieceAnchor(station.layout, pieceId).x;
         return !activeColumns.has(x) && !whiteBlockedColumns.has(x);
       }),

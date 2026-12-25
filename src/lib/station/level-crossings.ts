@@ -103,7 +103,11 @@ export function advanceCrossings(
   const { crossingsByColumn, crossingTracks } = getLayoutWiring(layout);
   const deadlines = new Map<string, number>();
   for (const [x, column] of crossingsByColumn) {
-    const ids = column.filter((id) => layout.pieces[id].crossingMode);
+    const ids = column.filter((id) => {
+      const mode = layout.pieces[id].crossingMode;
+      if (mode === 'disabled') delete runtime.crossingStates?.[id];
+      return mode === 'line' || mode === 'station';
+    });
     if (!ids.length) continue;
     const states = (runtime.crossingStates ??= {});
     const rows = ids.map((id) => {

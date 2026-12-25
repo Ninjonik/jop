@@ -2,6 +2,7 @@
   "Nastavenie priecestia": ["Nastavenie priecestia","Level crossing settings"],
   "Ovládanie": ["Ovládanie","Operation"],
   "V stanici podľa jazdnej cesty": ["V stanici podľa jazdnej cesty","Station · route controlled"],
+  "Mimo prevádzky": ["Mimo prevádzky","Out of service"],
   "Na šírej trati": ["Na šírej trati","Open line · automatic"],
   "Pôvodné pri rezervácii": ["Pôvodné pri rezervácii","Legacy · on reservation"],
   "Režim a časy v sekundách platia pre všetky koľaje tohto priecestia.": ["Režim a časy v sekundách platia pre všetky koľaje tohto priecestia.","Mode and times in seconds apply to all tracks at this crossing."],

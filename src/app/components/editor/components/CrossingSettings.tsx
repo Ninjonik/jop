@@ -38,7 +38,9 @@ export function CrossingSettings({
     dialog.current?.showModal();
   }, []);
   const piece = layout.pieces[id];
-  const [mode, setMode] = useState<'station' | 'line' | 'legacy'>(piece.crossingMode ?? 'legacy');
+  const [mode, setMode] = useState<NonNullable<PieceRecord['crossingMode']> | 'legacy'>(
+    piece.crossingMode ?? 'legacy',
+  );
   const [timing, setTiming] = useState<NonNullable<PieceRecord['levelCrossingTimings']>>(
     piece.levelCrossingTimings ?? {},
   );
@@ -114,6 +116,7 @@ export function CrossingSettings({
             <option value="station">{t('V stanici podľa jazdnej cesty')}</option>
             <option value="line">{t('Na šírej trati')}</option>
             <option value="legacy">{t('Pôvodné pri rezervácii')}</option>
+            <option value="disabled">{t('Mimo prevádzky')}</option>
           </select>
         </label>
         <p className="text-xs">

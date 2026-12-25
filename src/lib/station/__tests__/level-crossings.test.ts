@@ -80,6 +80,22 @@ function road(mode: 'line' | 'station') {
   return { station, step, reserve, a, b };
 }
 
+test('parking the road leaves its track circuits wired without warnings or signal holds', () => {
+  const { station, a, b, step, reserve } = road('line');
+  step(1000, a.left);
+  const links = structuredClone(station.layout.connections);
+  for (const row of [a, b]) station.layout.pieces[row.id].crossingMode = 'disabled';
+  station.layout = deserializeStationLayout(serializeStationLayout(station.layout));
+  reserve(a);
+  for (const section of [a.far, a.left, a.id, a.right, a.exit, b.id]) {
+    assert.equal(advanceCrossings(station, new Set([section]), 2000).size, 0);
+    assert.deepEqual(station.runtime.crossingStates, {});
+  }
+  assert.deepEqual(station.layout.connections, links);
+  for (const row of [a, b]) station.layout.pieces[row.id].crossingMode = 'line';
+  assert.equal(step(3000, b.right).warningSince, 3000);
+});
+
 test('line approaches work both ways, inhibit white on exit and detect reversal', () => {
   const { a, step } = road('line');
   for (const [incoming, outgoing, far] of [
