@@ -1,3 +1,4 @@
+import { advanceCrossings, crossingHeld, crossingHoldId, holdCrossingRoute } from '@/lib/station/level-crossings';
 import type { RailwayNetwork } from '@/lib/dis/railway-network';
 import {
   ahAllFree,
@@ -365,17 +366,8 @@ async function buildRobloxPhysicalSnapshot(sessionId: string): Promise<RobloxPhy
 }
 
 function getActiveLevelCrossingPieceIds(station: StationDocument, session: SessionDocument) {
-  const occupiedPieceIds = new Set<string>();
-  Object.values(session.runtime.trains).forEach((train) => {
-    train.occupiedSensors.forEach((sensor) => {
-      if (sensor.stationId === station.stationId) occupiedPieceIds.add(sensor.pieceId);
-    });
-  });
-  Object.values(session.runtime.physicalOccupations).forEach((occupation) => {
-    if (occupation.occupied && occupation.stationId === station.stationId) {
-      occupiedPieceIds.add(occupation.pieceId);
-    }
-  });
+  const occupiedPieceIds = getOccupiedPieceIdsForStation(session, station.stationId);
+  advanceCrossings(station, occupiedPieceIds);
   const reservedPieceIds = new Set(
     Object.values(station.runtime.activeTrainRoutes).flatMap((route) =>
       route.reservedOccupations.map((occupation) => occupation.pieceId),
@@ -391,6 +383,12 @@ function getActiveLevelCrossingPieceIds(station: StationDocument, session: Sessi
     const piece = station.layout.pieces[pieceId];
     if (!piece) return;
     const crossingX = getPieceAnchor(station.layout, pieceId).x;
+    const configured = station.runtime.crossingStates?.[pieceId];
+    if (piece.crossingMode && configured) {
+      if (configured.warningSince !== null) activeColumns.add(crossingX);
+      if (!configured.whiteAllowed) whiteBlockedColumns.add(crossingX);
+      return;
+    }
     const linkedTrackPieceIds = getLayoutWiring(station.layout).crossingTracks.get(pieceId) ?? [];
 
     // Explicit links are the authoritative modern crossing contract. Each
@@ -592,6 +590,7 @@ function ensureStationRuntimeState(station: StationDocument) {
   };
 
   station.runtime = {
+    ...(existingRuntime.crossingStates ? { crossingStates: existingRuntime.crossingStates } : {}),
     pendingActions: existingRuntime.pendingActions ?? {},
     lineblockPremainLinks: Object.fromEntries(
       Object.entries(getLayoutWiring(station.layout).lineblockPremainLinks).map(([id, link]) => [
@@ -1013,7 +1012,7 @@ function buildResolvedRobloxSignalAspects(station: StationDocument) {
   });
 
   const normalRoutes = Object.values(station.runtime.activeTrainRoutes).filter(
-    (route) => route.routeType === 'normal',
+    (route) => route.routeType === 'normal' && !crossingHeld(station, route),
   );
   for (const id of Object.keys(station.runtime.activePrivolavaciaSignals)) {
     const current = resolved.get(id);
@@ -1632,6 +1631,8 @@ function applyRuntimeStateWithTrainOccupations(station: StationDocument, session
   projectAh(station, session);
   syncPremainAvailability(station);
   syncDistantSignalsForBlockSignals(station);
+  if (getLayoutWiring(station.layout).crossingPieceIds.length)
+    advanceCrossings(station, getOccupiedPieceIdsForStation(session, station.stationId));
 }
 
 function isPhysicalSwitchPieceType(pieceType: string) {
@@ -2925,7 +2926,7 @@ function scheduleRouteAction(
   station: Pick<StationDocument, 'sessionId' | 'stationId'>,
   action: PendingAction,
 ) {
-  if (!action.type.startsWith('route:') || !action.dueAt) return;
+  if ((!action.type.startsWith('route:') && action.type !== 'crossing:release') || !action.dueAt) return;
   const key = JSON.stringify([station.sessionId, station.stationId, action.id]);
   if (routeActionTasks.has(key)) return;
   const delay =
@@ -3009,6 +3010,22 @@ async function completeRouteAction(
       return;
     }
 
+    // Persisted under the same session lock as motor and track changes. No
+    // browser or client timer is trusted to clear a protecting signal.
+    if (action.type === 'crossing:release') {
+      if (session.status !== 'active' || !action.dueAt) return;
+      if (Date.parse(action.dueAt) > Date.now()) {
+        setTimeout(() => scheduleRouteAction(station, action), 5);
+        return;
+      }
+      delete station.runtime.pendingActions[actionId];
+      applyRuntimeStateWithTrainOccupations(station, session);
+      if (await recheckAhAfterSignalChange(station, session)) await sessionRepository.save(session);
+      bumpRevision(station);
+      await saveStation(station);
+      return;
+    }
+
     if (action.payload.preparing === true) {
       applyRuntimeStateWithTrainOccupations(station, session);
       if (!prepared || prepared.fingerprint !== routePreparationFingerprint(station, session))
@@ -3021,6 +3038,7 @@ async function completeRouteAction(
     bumpRevision(station);
     await saveStation(station);
 
+    let crossingHold: PendingAction | undefined;
     let linkedLineblockStation: StationDocument | null = null;
     let sessionRuntimeChanged = false;
 
@@ -3172,6 +3190,13 @@ async function completeRouteAction(
 
     const finalAction = { ...action };
     delete station.runtime.pendingActions[action.id];
+    if (getLayoutWiring(station.layout).crossingPieceIds.length) {
+      if (action.result?.routeId && action.type.startsWith('route:cancel-'))
+        delete station.runtime.pendingActions[crossingHoldId(action.result.routeId as string)];
+      const deadlines = advanceCrossings(station, getOccupiedPieceIdsForStation(session, station.stationId));
+      const due = deadlines.get(action.id);
+      if (due && due > Date.now()) crossingHold = holdCrossingRoute(station, action.id, due);
+    }
     applyRuntimeState(station);
     sessionRuntimeChanged =
       (await recheckAhAfterSignalChange(station, session, linkedLineblockStation)) ||
@@ -3190,6 +3215,7 @@ async function completeRouteAction(
       await sessionRepository.save(session);
     }
     await saveStation(station);
+    if (crossingHold) scheduleRouteAction(station, crossingHold);
     if (linkedLineblockStation) {
       applyRuntimeState(linkedLineblockStation);
       applySessionTrainOccupations(linkedLineblockStation, session);
@@ -4909,7 +4935,7 @@ export const stationService = {
         station.runtime.activeTrainRoutes = {};
         station.runtime.routeSelection = null;
         Object.entries(station.runtime.pendingActions).forEach(([actionId, pending]) => {
-          if (pending.type.startsWith('route:')) {
+          if (pending.type.startsWith('route:') || pending.type === 'crossing:release') {
             delete station.runtime.pendingActions[actionId];
           }
         });
@@ -5214,6 +5240,8 @@ export const stationService = {
     }
 
     if (routeResult) {
+      if (crossingHeld(stations.get(steps[0].stationId) ?? currentStation, routeResult.route))
+        throw new Error('Wait for the level crossing warning before moving.');
       claimExistingTrainSensorsForRoute(train, routeResult.route, steps[0].stationId);
       assertRouteSignalPermitsMovement(routeResult.route, steps);
     }
@@ -6648,7 +6676,7 @@ export const stationService = {
       station.runtime.activeTrainRoutes = {};
       station.runtime.routeSelection = null;
       Object.entries(station.runtime.pendingActions).forEach(([actionId, action]) => {
-        if (action.type.startsWith('route:')) {
+        if (action.type.startsWith('route:') || action.type === 'crossing:release') {
           delete station.runtime.pendingActions[actionId];
         }
       });

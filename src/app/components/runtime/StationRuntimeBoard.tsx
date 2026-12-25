@@ -955,6 +955,7 @@ export default function StationRuntimeBoard({
       >
         {renderablePieces.map(({ pieceId, anchorX, anchorY }) => {
           const piece = layout.pieces[pieceId];
+          const crossing = station.runtime.crossingStates?.[pieceId];
           const tile = tiles[piece.type];
           const indication = indications.get(pieceId);
           let groups = indication
@@ -1058,6 +1059,13 @@ export default function StationRuntimeBoard({
                 className="pointer-events-auto h-full w-full object-contain"
               />
 
+              {crossing && (
+                <span
+                  className="pointer-events-auto absolute top-[6%] left-[39%] h-[22%] w-[22%] rounded-full border border-neutral-800"
+                  style={{ backgroundColor: crossing.warningSince !== null ? '#eb332f' : crossing.whiteAllowed ? '#555' : '#f5cb6b' }}
+                  title={crossing.warningSince !== null ? t('Výstraha na priecestí') : crossing.whiteAllowed ? t('Priecestie voľné') : t('Vzďaľovací úsek obsadený')}
+                />
+              )}
               {hoveredTrainPieceId === pieceId && trainLabel ? (
                 <div
                   role="tooltip"

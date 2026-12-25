@@ -1,3 +1,4 @@
+import { crossingHeld } from './level-crossings';
 import { tiles as tilesForDepartureDetection } from '@/app/data/tiles';
 import type {
   ActiveTrainRoute,
@@ -2110,7 +2111,8 @@ export function applyActiveRouteVisualState(station: StationDocument, tiles: Til
     }
   });
 
-  const signalPlans = buildSignalRoutePlans(station, routes, tiles);
+  const signalled = routes.filter(route => !crossingHeld(station, route));
+  const signalPlans = buildSignalRoutePlans(station, signalled, tiles);
   const resolvedAspects = new Map<string, NormalSignalAspect>();
   signalPlans.forEach((_, pieceId) => {
     const piece = pieces[pieceId];
@@ -2128,7 +2130,7 @@ export function applyActiveRouteVisualState(station: StationDocument, tiles: Til
     };
   });
 
-  routes
+  signalled
     .filter((route) => route.routeType === 'shunt')
     .forEach((route) => {
       const cancelQueued = Object.values(station.runtime.pendingActions).some(

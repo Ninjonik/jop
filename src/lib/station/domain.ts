@@ -54,6 +54,14 @@ export type PhysicalOccupation = {
   observedAt: string;
 };
 
+export type CrossingState = {
+  direction: TrainDirection | null;
+  islandSeen: boolean;
+  exitDistance: number | null;
+  warningSince: number | null;
+  whiteAllowed: boolean;
+};
+
 export type LevelCrossingDirectionLock = {
   direction: TrainDirection | null;
   crossingOccupied: boolean;
@@ -301,6 +309,7 @@ export type StationDocument = {
   runtime: {
     lastRouteBuildFailure?: { actionId: string; message: string };
     physicalTrainLabels?: PhysicalTrainLabels;
+    crossingStates?: Record<string, CrossingState>;
     pendingActions: Record<string, PendingAction>;
     lineblockPremainLinks: Record<string, LineblockPremainLink>;
     premainSignalStates: Record<string, PremainRuntimeState>;
@@ -575,6 +584,13 @@ export const stationDocumentSchema = z.object({
   runtime: z.object({
     lastRouteBuildFailure: z.object({ actionId: z.string(), message: z.string() }).optional(),
     physicalTrainLabels: z.record(z.string(), z.object({ text: z.string() })).default({}),
+    crossingStates: z.record(z.string(), z.object({
+      direction: z.enum(['left-to-right', 'right-to-left']).nullable(),
+      islandSeen: z.boolean(),
+      exitDistance: z.number().nullable(),
+      warningSince: z.number().nullable(),
+      whiteAllowed: z.boolean(),
+    })).optional(),
     pendingActions: z.record(z.string(), pendingActionSchema),
     lineblockPremainLinks: z.record(
       z.string(),
@@ -1086,6 +1102,16 @@ export function normalizeStationLayout(layout: StationLayout): StationLayout {
   };
 }
 
+const crossingSeconds = z.number().finite().min(0).max(3600).optional();
+const crossingTimingSchema = z.object({
+  approachSeconds: crossingSeconds,
+  warningSeconds: crossingSeconds,
+  lowerSeconds: crossingSeconds,
+  raiseSeconds: crossingSeconds,
+  whiteDelaySeconds: crossingSeconds,
+  bellContinuesAfterLowering: z.boolean().optional(),
+});
+
 function normalizePieceRecord(pieceId: string, piece: PieceRecord): PieceRecord {
   const tile = tiles[piece.type];
 
@@ -1100,6 +1126,12 @@ function normalizePieceRecord(pieceId: string, piece: PieceRecord): PieceRecord 
 
   return {
     ...piece,
+    ...(piece.crossingMode !== undefined
+      ? { crossingMode: z.enum(['station', 'line']).parse(piece.crossingMode) }
+      : {}),
+    ...(piece.levelCrossingTimings !== undefined
+      ? { levelCrossingTimings: crossingTimingSchema.parse(piece.levelCrossingTimings) }
+      : {}),
     ...(piece.signalRole !== undefined
       ? { signalRole: z.enum(['departure', 'route']).parse(piece.signalRole) }
       : {}),

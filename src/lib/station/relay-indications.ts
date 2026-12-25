@@ -1,3 +1,4 @@
+import { crossingHeld } from './level-crossings';
 import type { RobloxResolvedSignalAspect, StationDocument } from './domain';
 import { resolveRouteSignalAspects } from './route-signal-aspects';
 import { buildSignalRoutePlans } from './routes';
@@ -11,7 +12,7 @@ export function relayMainIndications(
   tiles: Parameters<typeof buildSignalRoutePlans>[2],
 ) {
   const routes = Object.values(station.runtime.activeTrainRoutes).filter(
-    (r) => r.routeType === 'normal',
+    (r) => r.routeType === 'normal' && !crossingHeld(station, r),
   );
   const result = new Map<string, string>();
   if (!routes.length) return result;

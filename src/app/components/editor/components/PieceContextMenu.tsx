@@ -197,7 +197,7 @@ export default function PieceContextMenu({
           onClick={onEditLevelCrossingTimings}
           className="border-b border-neutral-300 px-2 py-1 text-left text-sm text-[var(--aero-text)]"
         >
-          <AeroIcon name="settings" /> {t('Upraviť časy priecestia')}{' '}
+          <AeroIcon name="settings" /> {t('Nastavenie priecestia')}{' '}
         </button>
       ) : null}
       {contextMenu.isSwitch ? (

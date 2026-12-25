@@ -63,7 +63,10 @@ export interface PieceRecord {
   /** Explicit detector groups for this lineblock; absent preserves legacy geometry. */
   lineblockDetection?: { linePieceIds: string[]; arrivalPieceIds: string[] };
   ah?: import('./automatic-block').AhConfiguration;
+  /** Unspecified keeps legacy reservation-based operation on older boards. */
+  crossingMode?: 'line' | 'station';
   levelCrossingTimings?: {
+    approachSeconds?: number;
     warningSeconds?: number;
     lowerSeconds?: number;
     raiseSeconds?: number;

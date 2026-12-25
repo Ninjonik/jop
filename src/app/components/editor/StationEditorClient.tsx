@@ -20,6 +20,7 @@ import {
   type EditorClipboard,
 } from '@/lib/station/editor-operations';
 import { placePieceAt, type StationLayout } from '@/lib/station/layout';
+import { CrossingSettings } from './components/CrossingSettings';
 import { EditorTextField } from './components/EditorTextField';
 import './editor-workspace.css';
 import { useEditorHistory } from './hooks/useEditorHistory';
@@ -138,6 +139,7 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
   const [selectedCells, setSelectedCells] = useState<[number, number][]>([]);
   const [pendingVariants, setPendingVariants] = useState<PlacementVariant[]>([]);
   const [pendingPosition, setPendingPosition] = useState<PendingPlacementPosition | null>(null);
+  const [crossing, setCrossing] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<PieceContextMenuState | null>(null);
   const [pendingConnectionEndpointKey, setPendingConnectionEndpointKey] = useState<string | null>(
     null,
@@ -754,49 +756,8 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
 
   const handleContextMenuEditLevelCrossingTimings = () => {
     if (!contextMenu) return;
-    const piece = editorState.pieces[contextMenu.pieceId];
-    if (!piece) return;
-    const current = piece.levelCrossingTimings ?? {};
-    const fields: Array<
-      ['warningSeconds' | 'lowerSeconds' | 'raiseSeconds' | 'whiteDelaySeconds', string]
-    > = [
-      ['warningSeconds', 'Warning before barriers lower (seconds; blank = 8)'],
-      ['lowerSeconds', 'Barrier lowering duration (seconds; blank = 7)'],
-      ['raiseSeconds', 'Barrier raising duration (seconds; blank = 7)'],
-      ['whiteDelaySeconds', 'White return delay (seconds; blank = immediate)'],
-    ];
-    const next: NonNullable<typeof piece.levelCrossingTimings> = {};
-    for (const [key, label] of fields) {
-      const value = window.prompt(t(label), current[key]?.toString() ?? '');
-      if (value === null) return;
-      const parsed = value.trim() === '' ? undefined : Number(value);
-      if (parsed !== undefined && (!Number.isFinite(parsed) || parsed < 0)) {
-        window.alert(t('Timings must be zero or more seconds, or blank for the default.'));
-        return;
-      }
-      if (parsed !== undefined) next[key] = parsed;
-    }
-    const bellValue = window.prompt(
-      t('Keep bell sounding after barriers finish lowering? (yes/no; blank = no)'),
-      current.bellContinuesAfterLowering ? t('yes') : '',
-    );
-    if (bellValue === null) return;
-    const normalizedBellValue = bellValue.trim().toLowerCase();
-    if (['yes', 'true', 'áno', 'ano'].includes(normalizedBellValue)) {
-      next.bellContinuesAfterLowering = true;
-    } else if (
-      normalizedBellValue !== '' &&
-      normalizedBellValue !== 'no' &&
-      normalizedBellValue !== 'nie' &&
-      normalizedBellValue !== 'false'
-    ) {
-      window.alert(t('Bell option must be yes, no, or blank.'));
-      return;
-    }
-    updateContextPiece((currentPiece) => ({
-      ...currentPiece,
-      levelCrossingTimings: Object.keys(next).length > 0 ? next : undefined,
-    }));
+    setCrossing(contextMenu.pieceId);
+    clearContextMenu();
   };
 
   const handleContextMenuEditSwitchSpeed = () => {
@@ -1167,7 +1128,7 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
     clearContextMenu();
   };
   const keyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (preview || isStationLoading || stationLoadError) return;
+    if (crossing || preview || isStationLoading || stationLoadError) return;
     if ((event.target as HTMLElement).closest('input,textarea,select,[contenteditable=true]'))
       return;
     const key = event.key.toLowerCase(),
@@ -1221,6 +1182,10 @@ export default function StationEditorClient({ tiles, stateGroups, initialLayout,
       onClick={() => clearContextMenu()}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {crossing && editorState.pieces[crossing] && (
+        <CrossingSettings layout={editorState} id={crossing}
+          save={setEditorState} close={() => setCrossing(null)} />
+      )}
       <header className="authoring-caption">
         <AeroIcon name="edit" size={24} />
         <strong className="mr-auto">
