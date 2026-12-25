@@ -33,6 +33,9 @@ function demandsWarning(
   occupied: Set<string>,
 ) {
   const { layout, runtime } = station;
+  // Shunting can begin inside the approach or from a siding without detection.
+  // Protect the road on route setting, regardless of platform occupancy.
+  if (route.routeType === 'shunt') return true;
   const sourceRow = getPieceAnchor(layout, route.sourcePieceId).y;
   const entry = tracks.filter(
     (t) => t.direction === route.direction && t.distance > 1 && t.row === sourceRow,
@@ -98,6 +101,7 @@ export function advanceCrossings(
   station: StationDocument,
   occupied: Set<string>,
   now = Date.now(),
+  buildingRouteId?: string,
 ) {
   const { layout, runtime } = station;
   const { crossingsByColumn, crossingTracks } = getLayoutWiring(layout);
@@ -137,7 +141,8 @@ export function advanceCrossings(
       const island = occupied.has(id);
       const request =
         !!route &&
-        !states[id]?.islandSeen &&
+        (!states[id]?.islandSeen ||
+          (route.routeType === 'shunt' && route.id === buildingRouteId)) &&
         (demandsWarning(station, route, links, occupied) || crossingHeld(station, route));
       const row = stepRow(states[id], direct, island, route, request);
       return { id, row, route, request: request || island || direct.length > 0 };

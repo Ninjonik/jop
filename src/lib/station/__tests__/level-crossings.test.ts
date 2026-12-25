@@ -80,6 +80,38 @@ function road(mode: 'line' | 'station') {
   return { station, step, reserve, a, b };
 }
 
+test('a shunt protects an empty approach before clearing, in either direction', () => {
+  for (const reverse of [false, true]) {
+    const { station, a, step, reserve } = road('station');
+    const route = reserve(a);
+    route.routeType = 'shunt';
+    if (reverse) route.direction = 'right-to-left';
+    const first = step(1000);
+    const deadline = 1000 + approachSeconds(undefined) * 1000;
+    assert.equal(first.deadlines.get(route.id), deadline);
+    holdCrossingRoute(station, route.id, deadline);
+    assert.equal(crossingHeld(station, route), true);
+    assert.equal(step(5000).warningSince, 1000);
+    delete station.runtime.pendingActions['crossing-' + route.id];
+    assert.equal(step(deadline).warningSince, 1000);
+    step(deadline + 100, a.id);
+    assert.equal(step(deadline + 200, reverse ? a.left : a.right).warningSince, null);
+  }
+});
+
+test('an immediate shunt back across the road starts a fresh warning after a passage', () => {
+  const { station, a, step, reserve } = road('station');
+  step(0, a.left);
+  step(1000, a.id);
+  assert.equal(step(2000, a.right).warningSince, null);
+  const route = reserve(a);
+  route.routeType = 'shunt';
+  route.direction = 'right-to-left';
+  const due = advanceCrossings(station, new Set([a.right]), 3000, route.id);
+  assert.equal(due.get(route.id), 3000 + approachSeconds(undefined) * 1000);
+  assert.equal(step(4000, a.right).warningSince, 3000);
+});
+
 test('parking the road leaves its track circuits wired without warnings or signal holds', () => {
   const { station, a, b, step, reserve } = road('line');
   step(1000, a.left);

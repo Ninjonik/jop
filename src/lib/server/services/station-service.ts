@@ -3196,7 +3196,12 @@ async function completeRouteAction(
     if (getLayoutWiring(station.layout).crossingPieceIds.length) {
       if (action.result?.routeId && action.type.startsWith('route:cancel-'))
         delete station.runtime.pendingActions[crossingHoldId(action.result.routeId as string)];
-      const deadlines = advanceCrossings(station, getOccupiedPieceIdsForStation(session, station.stationId));
+      const deadlines = advanceCrossings(
+        station,
+        getOccupiedPieceIdsForStation(session, station.stationId),
+        Date.now(),
+        action.type === 'route:build-shunt' ? action.id : undefined,
+      );
       const due = deadlines.get(action.id);
       if (due && due > Date.now()) crossingHold = holdCrossingRoute(station, action.id, due);
     }
