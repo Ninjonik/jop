@@ -11,7 +11,8 @@ import { useTranslation } from '@/lib/i18n/client';
 
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import TileSvg from '@/app/components/tiles/TileSvg';
 import { boardColors } from '@/app/data/_tiles/shared-styles';
@@ -31,9 +32,16 @@ import {
   getTraversableStateForMotorPositions,
 } from '@/lib/station/switches';
 import { boardPlan, displayColumn, tileSize, useBoardView } from './boardView';
-import './boardView.css';
+
+export interface RelayDeskSlot {
+  name: string;
+  selected: boolean;
+  tools: HTMLDivElement | null;
+  measure: (id: string, width: number, height: number) => void;
+}
 
 interface StationRuntimeBoardProps {
+  desk?: RelayDeskSlot;
   station: StationDocument;
   onErrorChange: (message: string | null) => void;
   onLineblockSnapshots: (localStation: StationDocument, remoteStation: StationDocument) => void;
@@ -100,6 +108,7 @@ const RelayTile = memo(
 
 export default function StationRuntimeBoard({
   station: sourceStation,
+  desk,
   onErrorChange,
   onLineblockSnapshots,
   onStationSnapshot,
@@ -124,6 +133,10 @@ export default function StationRuntimeBoard({
     layout.height,
     station.sessionId + '/' + station.stationId,
   );
+  const measure = desk?.measure;
+  useLayoutEffect(() => {
+    measure?.(station.stationId, plan.width, layout.height);
+  }, [measure, station.stationId, plan.width, layout.height]);
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
   const { trainTooltips } = useBrowserSettings();
   const pendingPieces = useMemo(() => {
@@ -556,7 +569,8 @@ export default function StationRuntimeBoard({
   async function resetReservations() {
     if (
       !window.confirm(
-        t('Reset all route reservations? Actual occupied sensors will remain occupied.'),
+        (desk ? desk.name + '\n' : '') +
+          t('Reset all route reservations? Actual occupied sensors will remain occupied.'),
       )
     ) {
       return;
@@ -811,53 +825,70 @@ export default function StationRuntimeBoard({
     };
   }
 
+  const reset = (
+    <button
+      type="button"
+      disabled={pendingActionKey === 'station:reset-reservations'}
+      title={desk?.name}
+      onClick={() => void resetReservations()}
+      className="aero-btn disabled:cursor-wait"
+    >
+      {t('Reset reservations')}
+    </button>
+  );
   return (
     <div
-      ref={viewport}
-      tabIndex={0}
-      className="relay-viewport relative flex-1 min-h-0 min-w-0"
+      ref={desk ? undefined : viewport}
+      tabIndex={desk ? undefined : 0}
+      className={desk ? undefined : 'relay-viewport relative flex-1 min-h-0 min-w-0'}
       onContextMenu={(event) => event.preventDefault()}
       onAuxClick={(event) => {
         if (event.button === 1) event.preventDefault();
       }}
     >
-      <div ref={setToolsHost} />
-      <div className="pointer-events-auto absolute top-2 left-2 z-10 flex max-w-[calc(100%_-_1rem)] flex-wrap gap-1 rounded border border-[var(--aero-panel-border)] bg-[var(--aero-panel-bg)] text-[var(--aero-text)] p-1 shadow">
-        <button
-          type="button"
-          ref={fitButton}
-          onClick={() => commands.current.fit()}
-          className="aero-btn"
-        >
-          <AeroIcon name="zoomReset" /> {t('Fit width')}{' '}
-        </button>
-        <button
-          type="button"
-          aria-label={t('Zoom out')}
-          onClick={() => commands.current.zoom(1 / 1.2)}
-          className="aero-btn size-7"
-        >
-          <AeroIcon name="zoomOut" />
-        </button>
-        <button
-          type="button"
-          aria-label={t('Zoom in')}
-          onClick={() => commands.current.zoom(1.2)}
-          className="aero-btn size-7"
-        >
-          <AeroIcon name="zoomIn" />
-        </button>
-        <button
-          type="button"
-          disabled={pendingActionKey === 'station:reset-reservations'}
-          onClick={() => void resetReservations()}
-          className="aero-btn disabled:cursor-wait"
-        >
-          {t('Reset reservations')}
-        </button>
-      </div>
+      {desk ? (
+        desk.tools &&
+        createPortal(
+          <div className="relay-commands" hidden={!desk.selected}>
+            {reset}
+            <div ref={setToolsHost} />
+          </div>,
+          desk.tools,
+        )
+      ) : (
+        <>
+          <div ref={setToolsHost} />
+          <div className="pointer-events-auto absolute top-2 left-2 z-10 flex max-w-[calc(100%_-_1rem)] flex-wrap gap-1 rounded border border-[var(--aero-panel-border)] bg-[var(--aero-panel-bg)] text-[var(--aero-text)] p-1 shadow">
+            <button
+              type="button"
+              ref={fitButton}
+              onClick={() => commands.current.fit()}
+              className="aero-btn"
+            >
+              <AeroIcon name="zoomReset" /> {t('Fit width')}{' '}
+            </button>
+            <button
+              type="button"
+              aria-label={t('Zoom out')}
+              onClick={() => commands.current.zoom(1 / 1.2)}
+              className="aero-btn size-7"
+            >
+              <AeroIcon name="zoomOut" />
+            </button>
+            <button
+              type="button"
+              aria-label={t('Zoom in')}
+              onClick={() => commands.current.zoom(1.2)}
+              className="aero-btn size-7"
+            >
+              <AeroIcon name="zoomIn" />
+            </button>
+            {reset}
+          </div>
+        </>
+      )}
       <div
-        ref={surface}
+        ref={desk ? undefined : surface}
         className="relay-surface"
         style={{ width: plan.width * tileSize, height: layout.height * tileSize }}
       >

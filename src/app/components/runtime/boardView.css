@@ -66,3 +66,108 @@ html.dark .relay-viewport {
 .relay-viewport .reminder-tools {
   cursor: auto;
 }
+
+.dis-portal .relay-ribbon {
+  gap: 5px;
+  position: relative;
+  z-index: 3;
+}
+.relay-view-tools,
+.relay-commands:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-left: 1px solid var(--aero-ribbon-border);
+  padding-left: 6px;
+}
+.relay-view-tools button[aria-label] {
+  padding: 0 5px;
+}
+.relay-station-tools:not([hidden]) {
+  display: flex;
+  margin-left: auto;
+}
+.relay-commands .reminder-tools {
+  position: static;
+  padding: 3px 6px;
+  line-height: 16px;
+  border-radius: 2px;
+}
+.relay-commands .reminder-tools[open] {
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  max-width: min(340px, calc(100% - 12px));
+  padding: 6px;
+  box-shadow: 0 3px 7px #0004;
+}
+.relay-commands .reminder-tools[open] summary {
+  margin-bottom: 5px;
+}
+.relay-hint {
+  font-size: 11px;
+  color: var(--aero-text-muted);
+}
+.relay-panel {
+  position: absolute;
+  isolation: isolate;
+}
+.relay-panel[data-selected='true'] .relay-face {
+  outline: 5px solid #65bdec;
+  outline-offset: 9px;
+}
+.relay-station-client .runtime-loading {
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  font-size: 44px;
+}
+.relay-station-client .aero-toolbar {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  transform: scale(2);
+}
+.relay-panel.moving {
+  z-index: 2;
+  opacity: 0.9;
+  will-change: translate;
+}
+.relay-grip {
+  position: absolute;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  inset: -10px;
+  touch-action: none;
+  cursor: grab;
+  background: #1034512e;
+  outline: 6px dashed #cceeff;
+}
+.relay-grip span {
+  color: var(--aero-text);
+  background: var(--aero-panel-bg);
+  padding: 0.2em 0.6em;
+  font-size: 58px;
+  line-height: 1.25;
+  border: 3px solid var(--aero-panel-border);
+  box-shadow: 0 6px 12px #11263369;
+  pointer-events: none;
+}
+.relay-grip:active {
+  cursor: grabbing;
+}
+.relay-grip:focus-visible,
+.relay-panel.moving .relay-grip {
+  outline-style: solid;
+}
+.relay-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  pointer-events: none;
+}

@@ -44,7 +44,7 @@ import { TpvFullView } from '@/app/components/dis/TpvFullView';
 import { TrainWorkspace } from '@/app/components/dis/TrainWorkspace';
 import { useWorkplaceInbox, WorkplaceInbox } from '@/app/components/dis/WorkplaceInbox';
 import MockControlClient from '@/app/components/mock/MockControlClient';
-import RuntimeStationClient from '@/app/components/runtime/RuntimeStationClient';
+import RelayWorkspace from '@/app/components/runtime/RelayWorkspace';
 import { AeroIcon, type AeroIconName } from '@/app/components/ui/AeroIcon';
 import { DisAuthProvider, useDisAuth } from '@/lib/dis/auth-context';
 import type { DriverTrain } from '@/lib/dis/driver-train';
@@ -227,7 +227,6 @@ function DisPortalShell() {
     } catch {}
   }, [workspaceKey, restoredWorkspace, workingMode, placeChoice, scope, tab]);
   const [tool, setTool] = useState<{ url: string; title: string } | null>(null);
-  const [{ boardMode }, setBoardMode] = useUserPreference('board-layout', { boardMode: 'single' });
   const [appearance, setAppearance] = useUserPreference<{ dark: boolean }>('appearance', {
     dark: false,
   });
@@ -265,6 +264,7 @@ function DisPortalShell() {
   const {
     value: control,
     refresh: refreshClaims,
+    applyConfirmed: applyClaims,
     error: claimsError,
   } = useDisResource<{ claims: StationClaim[] }>(
     user && current.sessionId
@@ -299,17 +299,22 @@ function DisPortalShell() {
   );
   async function releaseStation(stationId: string) {
     try {
-      await disFetch('/api/dis/station-claims', {
-        method: 'DELETE',
-        body: JSON.stringify({ sessionId: current.sessionId, stationId }),
-      });
-      await refreshClaims();
-      const group = ownClaims.find((c) => c.stationId === stationId)?.workplaceIds || [stationId];
+      const { releasedIds: group } = await disFetch<{ releasedIds: string[] }>(
+        '/api/dis/station-claims',
+        {
+          method: 'DELETE',
+          body: JSON.stringify({ sessionId: current.sessionId, stationId }),
+        },
+      );
       if (group.includes(current.stationId)) {
         const next = ownClaims.find((c) => !group.includes(c.stationId));
         if (next) setScope({ sessionId: next.sessionId, stationId: next.stationId });
         else openTab('sessions');
       }
+      applyClaims(({ claims }) => ({
+        claims: claims.filter((claim) => claim.userId !== profile?.userId || !group.includes(claim.stationId)),
+      }));
+      void refreshClaims();
     } catch (error) {
       setClaimError(error instanceof Error ? error.message : 'Stanicu sa nepodarilo uvoľniť.');
     }
@@ -405,12 +410,19 @@ function DisPortalShell() {
       return;
     }
     try {
-      await disFetch('/api/dis/station-claims', {
+      const { claim } = await disFetch<{ claim: StationClaim }>('/api/dis/station-claims', {
         method: 'POST',
         body: JSON.stringify({ sessionId: target, stationId }),
       });
+      // Apply the server-confirmed claim before changing focus so the desk stays
+      // mounted. Refresh also picks up any other stations in a grouped workplace.
+      if (target === current.sessionId) {
+        applyClaims(({ claims }) => ({
+          claims: [...claims.filter((c) => c.stationId !== stationId), claim],
+        }));
+        void refreshClaims();
+      }
       setScope({ sessionId: target, stationId });
-      await refreshClaims();
       openTab('runtime');
     } catch (error) {
       setClaimError(error instanceof Error ? error.message : 'Stanicu sa nepodarilo prevziať.');
@@ -822,108 +834,25 @@ function DisPortalShell() {
                             current.stationId &&
                             (isDisAdministrator(profile.role) ||
                               (canOperateStation && ownsStation)) ? (
-                              <>
-                                <div
-                                  className="ribbon-bar flex-wrap"
-                                  role="group"
-                                  aria-label={t('Ovládané stanice')}
-                                >
-                                  {ownClaims.length > 1 && (
-                                    <select
-                                      aria-label={t('Rozloženie pultov')}
-                                      className="aero-select"
-                                      value={boardMode}
-                                      onChange={(e) => setBoardMode({ boardMode: e.target.value })}
-                                    >
-                                      <option value="single">{t('Samostatne')}</option>
-                                      <option value="rows">{t('Pod sebou')}</option>
-                                      <option value="columns">{t('Vedľa seba')}</option>
-                                    </select>
-                                  )}
-                                  {ownClaims.map((claim) => (
-                                    <span key={claim.stationId} className="station-control-tab">
-                                      <button
-                                        className="aero-btn"
-                                        aria-pressed={claim.stationId === current.stationId}
-                                        onClick={() =>
-                                          setScope({
-                                            sessionId: claim.sessionId,
-                                            stationId: claim.stationId,
-                                          })
-                                        }
-                                      >
-                                        {sessionStations.find(
-                                          (s) => s.stationId === claim.stationId,
-                                        )?.name || claim.stationId}
-                                      </button>
-                                      <button
-                                        className="aero-btn"
-                                        onClick={() => void releaseStation(claim.stationId)}
-                                        aria-label={t('Uvoľniť stanicu {0}', claim.stationId)}
-                                      >
-                                        <AeroIcon name="close" />
-                                      </button>
-                                    </span>
-                                  ))}
-                                  <button className="aero-btn" onClick={() => openTab('sessions')}>
-                                    <AeroIcon name="add" />
-                                    {t('Ďalšia stanica')}
-                                  </button>
-                                </div>
-                                <div
-                                  className="flex min-h-0 min-w-0 flex-1 overflow-hidden"
-                                  style={{
-                                    flexDirection: boardMode === 'columns' ? 'row' : 'column',
-                                  }}
-                                >
-                                  {Array.from(
-                                    new Set([
-                                      ...ownClaims.map((claim) => claim.stationId),
-                                      current.stationId,
-                                    ]),
-                                  ).map((stationId) => (
-                                    <WorkspaceView
-                                      key={`${current.sessionId}/${stationId}`}
-                                      active={
-                                        boardMode !== 'single' || stationId === current.stationId
-                                      }
-                                    >
-                                      {boardMode !== 'single' && ownClaims.length > 1 && (
-                                        <button
-                                          className="ribbon-bar"
-                                          title={t('Zväčšiť')}
-                                          onClick={() => {
-                                            setBoardMode({ boardMode: 'single' });
-                                            setScope({ sessionId: current.sessionId, stationId });
-                                          }}
-                                        >
-                                          {sessionStations.find((s) => s.stationId === stationId)
-                                            ?.name || stationId}{' '}
-                                          ⛶
-                                        </button>
-                                      )}
-                                      <RuntimeStationClient
-                                        buzzerEnabled={ownClaims.some(
-                                          (claim) => claim.stationId === stationId,
-                                        )}
-                                        sessionId={current.sessionId}
-                                        stationId={stationId}
-                                        active={
-                                          activeTab === 'runtime' &&
-                                          !tool &&
-                                          (boardMode !== 'single' ||
-                                            stationId === current.stationId)
-                                        }
-                                        embedded
-                                        readOnly={
-                                          workingMode === 'admin' &&
-                                          isDisAdministrator(profile.role)
-                                        }
-                                      />
-                                    </WorkspaceView>
-                                  ))}
-                                </div>
-                              </>
+                              <RelayWorkspace
+                                key={JSON.stringify([profile.userId, placeId, current.sessionId])}
+                                storageKey={`dis-relay:${profile.userId}:${placeId}`}
+                                sessionId={current.sessionId}
+                                selected={current.stationId}
+                                active={activeTab === 'runtime' && !tool}
+                                readOnly={workingMode === 'admin' && isDisAdministrator(profile.role)}
+                                stations={Array.from(
+                                  new Set([...ownClaims.map((c) => c.stationId), current.stationId]),
+                                  (id) => ({
+                                    id,
+                                    name: sessionStations.find((s) => s.stationId === id)?.name || id,
+                                    claimed: ownClaims.some((claim) => claim.stationId === id),
+                                  }),
+                                )}
+                                select={(stationId) => setScope({ sessionId: current.sessionId, stationId })}
+                                release={(stationId) => void releaseStation(stationId)}
+                                add={() => openTab('sessions')}
+                              />
                             ) : (
                               <StationSelectionView
                                 placeId={placeId}

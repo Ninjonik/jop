@@ -6,7 +6,7 @@ import { useRadioTerminal } from '@/app/components/dis/RadioTerminal';
 import { ShiftManagementView } from '@/app/components/dis/ShiftManagementView';
 import { ShiftPlanView } from '@/app/components/dis/ShiftPlanView';
 import { StaffManagementView } from '@/app/components/dis/StaffManagementView';
-import RuntimeStationClient from '@/app/components/runtime/RuntimeStationClient';
+import RelayWorkspace from '@/app/components/runtime/RelayWorkspace';
 import StationRuntimeBoard from '@/app/components/runtime/StationRuntimeBoard';
 import {
   ActionFeedback,
@@ -196,21 +196,34 @@ test('passenger workstation selects one train, keeps field drafts on rejection a
   assert.equal(view.container.querySelector('tbody tr td:nth-child(6)')?.textContent, '1');
 });
 
-test('each station explicitly connects after DIS creates a manual socket manager', async (context) => {
+test('the shared desk adds and reconnects each station after DIS creates a manual socket manager', async (context) => {
   const reference = io('http://localhost/dis-resources', { autoConnect: false });
   context.after(() => reference.disconnect());
   context.mock.method(globalThis, 'fetch', () => new Promise<Response>(() => {}));
+  let ids = ['kolarovo'];
   const view = await mountHook(
     context,
     () => null,
     () =>
-      createElement(
-        'div',
-        null,
-        createElement(RuntimeStationClient, { sessionId: 'session', stationId: 'kolarovo' }),
-        createElement(RuntimeStationClient, { sessionId: 'session', stationId: 'vesele' }),
-      ),
+      createElement(RelayWorkspace, {
+        stations: ids.map((id) => ({ id, name: id, claimed: true })),
+        selected: ids[0],
+        storageKey: 'test-desk',
+        sessionId: 'session',
+        active: true,
+        readOnly: false,
+        add() {},
+        release() {},
+        select() {},
+      }),
   );
+  const first = view.container.querySelector('[data-station="kolarovo"]');
+  assert.ok(first);
+  ids = ['vesele', 'kolarovo'];
+  await view.render();
+  assert.equal(view.container.querySelectorAll('.relay-viewport').length, 1);
+  assert.equal(view.container.querySelectorAll('.relay-panel').length, 2);
+  assert.equal(view.container.querySelector('select'), null);
   const sockets = view.socketConnect.mock.calls.map((call) => {
     assert.ok(call.this instanceof Socket);
     return call.this;
@@ -239,6 +252,14 @@ test('each station explicitly connects after DIS creates a manual socket manager
       'reconnecting must subscribe to the same board again',
     );
   }
+  const move = view.container.querySelector<TestButton>('.relay-ribbon > button[aria-pressed]')!;
+  await act(async () => move.dispatchEvent(new view.window.MouseEvent('click', { bubbles: true })));
+  assert.equal(move.getAttribute('aria-pressed'), 'true');
+  assert.ok(first.querySelector('[inert]'));
+  ids = ['kolarovo'];
+  await view.render();
+  assert.equal(view.container.querySelector('.relay-panel'), first);
+  assert.equal(view.socketConnect.mock.calls.length, 2);
 });
 
 test('voice lease ignores clock skew, renews on heartbeat and expires without updates', async (context) => {

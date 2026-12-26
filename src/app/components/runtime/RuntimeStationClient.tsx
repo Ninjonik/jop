@@ -15,12 +15,12 @@ import type {
 } from '@/lib/station/realtime';
 
 import { useDispatcherFeedback } from '../ui/DispatcherFeedback';
-import StationRuntimeBoard from './StationRuntimeBoard';
+import StationRuntimeBoard, { type RelayDeskSlot } from './StationRuntimeBoard';
 
 interface RuntimeStationClientProps {
   active?: boolean;
   buzzerEnabled?: boolean;
-  embedded?: boolean;
+  desk?: RelayDeskSlot;
   readOnly?: boolean;
   sessionId: string;
   stationId: string;
@@ -51,7 +51,7 @@ function getRouteStatus(station: StationDocument, t: ReturnType<typeof useTransl
 export default function RuntimeStationClient({
   sessionId,
   stationId,
-  embedded = false,
+  desk,
   active = true,
   buzzerEnabled = true,
   readOnly = false,
@@ -214,6 +214,12 @@ export default function RuntimeStationClient({
     }
   }, [station, loading]);
 
+  const measure = desk?.measure;
+  useEffect(() => {
+    // An unavailable station still needs a visible place on the desk.
+    if (!loading && !station) measure?.(stationId, 20, 8);
+  }, [loading, station, stationId, measure]);
+
   const routeStatus = station ? getRouteStatus(station, t) : null;
   const routeBuildError = station?.runtime.lastRouteBuildFailure?.message;
   const currentError = error ?? routeBuildError;
@@ -230,31 +236,34 @@ export default function RuntimeStationClient({
 
   return (
     <div
-      className={`relative flex flex-col ${embedded ? 'flex-1 overflow-hidden min-h-0' : 'min-h-screen overflow-hidden'}`}
+      className={desk ? 'relay-station-client' : 'relative flex flex-col min-h-screen overflow-hidden'}
       aria-busy={loading}
     >
-      {!feedback && (
+      {!feedback && !desk && (
         <div className="runtime-feedback" role="status" title={message || undefined}>
           {message}
         </div>
       )}
       {!station && (
         <div className="runtime-loading" role="status">
+          {desk && <strong>{desk.name}</strong>}
           {loading ? t('Loading station snapshot...') : t('Failed to load station.')}
         </div>
       )}
       {station && (
         <>
-          {readOnly && (
+          {readOnly && !desk && (
             <p className="px-2 py-1 text-xs text-[var(--aero-text-muted)]">
               {t('Náhľad administrátora – ovládanie je vypnuté.')}
             </p>
           )}
           <div
-            className={`flex flex-1 flex-col min-h-0 overflow-hidden ${readOnly ? 'pointer-events-none select-none' : ''}`}
+            className={desk ? undefined : 'flex flex-1 flex-col min-h-0 overflow-hidden'}
+            inert={readOnly}
           >
             <LineblockBuzzer station={station} enabled={buzzerEnabled && !readOnly} />
             <StationRuntimeBoard
+              desk={desk}
               station={station}
               onErrorChange={(message) => {
                 setError(message);

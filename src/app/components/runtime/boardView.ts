@@ -2,6 +2,7 @@ import { tiles } from '@/app/data/tiles';
 import type { StationLayout } from '@/lib/station/layout';
 import { getRenderablePieces } from '@/lib/station/layout';
 import { useLayoutEffect, useRef } from 'react';
+import type { Rect } from './relayLayout';
 
 export const tileSize = 64;
 const gap = 1;
@@ -77,25 +78,42 @@ export function logicalColumn(x: number, split: number, trim: number) {
 
 // Wheel, pinch and drag change one transform. No React updates or SVG layout
 // passes while the pointer moves. All station actions stay on the original buttons.
-export function useBoardView(width: number, height: number, stationKey: string) {
+export function useBoardView(width: number, height: number, stationKey: string, shared = false) {
   const viewport = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const fitButton = useRef<HTMLButtonElement>(null);
-  const commands = useRef({ fit: () => {}, zoom: (() => {}) as (factor: number) => void });
+  const commands = useRef<{
+    fit: () => void;
+    zoom: (factor: number) => void;
+    focus: (panel: Rect) => void;
+    bounds: (bounds: Rect, refit: boolean) => void;
+  }>({ fit: () => {}, zoom: () => {}, focus: () => {}, bounds: () => {} });
 
   useLayoutEffect(() => {
-    const view = viewport.current!;
-    const board = surface.current!;
+    // Embedded panels share the desk's transform and have no camera of their own.
+    if (!viewport.current || !surface.current) return;
+    const view = viewport.current;
+    const window = view.ownerDocument.defaultView!;
+    const board = surface.current;
+    let bounds: Rect = { x: 0, y: 0, width, height };
     const margin = 15;
     const contacts = new Map<number, { x: number; y: number }>();
     let w = 0,
       h = 0,
-      size = 0,
+      size = 1,
       x = 0,
       y = 0,
       frame = 0,
       fitting = true;
-    const fitSize = () => Math.max(1, (w - 2 * margin) / width);
+    const fitSize = (target: Rect = bounds) =>
+      Math.max(
+        0.1,
+        Math.min(
+          (w - 2 * margin) / target.width,
+          shared ? (h - 2 * margin) / target.height : Infinity,
+          shared ? 120 : Infinity,
+        ),
+      );
     function limit(pos: number, available: number, length: number) {
       return length + 2 * margin <= available
         ? (available - length) / 2
@@ -108,17 +126,34 @@ export function useBoardView(width: number, height: number, stationKey: string) 
       fitButton.current?.setAttribute('aria-pressed', String(fitting));
     }
     function request() {
-      x = limit(x, w, width * size);
-      y = limit(y, h, height * size);
-      if (!frame) frame = requestAnimationFrame(draw);
+      if (shared) {
+        // Allow negative panel positions and room to rearrange at every zoom.
+        x = Math.min(
+          w - margin - bounds.x * size,
+          Math.max(margin - (bounds.x + bounds.width) * size, x),
+        );
+        y = Math.min(
+          h - margin - bounds.y * size,
+          Math.max(margin - (bounds.y + bounds.height) * size, y),
+        );
+      } else {
+        x = limit(x, w, width * size);
+        y = limit(y, h, height * size);
+      }
+      if (!frame) frame = window.requestAnimationFrame(draw);
     }
-    function fit() {
-      fitting = true;
-      size = fitSize();
-      x = y = margin;
+    function focus(target: Rect) {
+      fitting = target === bounds;
+      size = fitSize(target);
+      x = (w - target.width * size) / 2 - target.x * size;
+      y = shared ? (h - target.height * size) / 2 - target.y * size : margin;
       request();
     }
+    function fit() {
+      focus(bounds);
+    }
     function resize() {
+      if (!view.clientWidth || !view.clientHeight) return;
       const oldW = w,
         oldH = h;
       w = view.clientWidth;
@@ -145,7 +180,9 @@ export function useBoardView(width: number, height: number, stationKey: string) 
     function wheel(event: WheelEvent) {
       if (event.target instanceof Element && event.target.closest('.reminder-tools')) return;
       event.preventDefault();
+      if (view.querySelector('.relay-panel.moving')) return;
       if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+        if (shared) fitting = false;
         x -= event.deltaX || event.deltaY;
         request();
         return;
@@ -175,6 +212,7 @@ export function useBoardView(width: number, height: number, stationKey: string) 
     function move(e: PointerEvent) {
       const prev = contacts.get(e.pointerId);
       if (!prev) return;
+      if (shared) fitting = false;
       const other = [...contacts.values()].find((c) => c !== prev);
       if (other) {
         const rect = view.getBoundingClientRect();
@@ -226,11 +264,24 @@ export function useBoardView(width: number, height: number, stationKey: string) 
           return;
       }
       e.preventDefault();
+      if (shared && e.key.startsWith('Arrow')) fitting = false;
       request();
     }
-    commands.current = { fit, zoom };
+    commands.current = {
+      fit,
+      zoom,
+      focus,
+      bounds(next, refit) {
+        bounds = next;
+        if (refit) fit();
+        else {
+          fitting = false;
+          request();
+        }
+      },
+    };
     resize();
-    cancelAnimationFrame(frame);
+    window.cancelAnimationFrame(frame);
     draw();
     const observer = new ResizeObserver(resize);
     observer.observe(view);
@@ -245,9 +296,9 @@ export function useBoardView(width: number, height: number, stationKey: string) 
     return () => {
       events.abort();
       observer.disconnect();
-      cancelAnimationFrame(frame);
+      window.cancelAnimationFrame(frame);
       view.style.cursor = '';
     };
-  }, [width, height, stationKey]);
+  }, [width, height, stationKey, shared]);
   return { viewport, surface, fitButton, commands };
 }
