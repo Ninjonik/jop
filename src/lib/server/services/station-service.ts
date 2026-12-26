@@ -1414,6 +1414,10 @@ function applySessionTrainOccupations(station: StationDocument, session: Session
       occupationState: occupation.traversalState ?? 'occupied',
     }));
   applyTrainOccupationVisualState(station, [...mockOccupiedSensors, ...physicalOccupiedSensors]);
+  // A local route redraw resets signal groups. Single-station reads and
+  // pending commands need the same block indications as a full snapshot.
+  syncAhBlockSignalAspects(station, session);
+  projectAh(station, session);
   Object.values(station.runtime.pendingActions).forEach((action) => {
     if (action.type === 'switch:set-position') {
       applyPendingSwitchVisualState(station, action);
@@ -1630,8 +1634,6 @@ function releaseAhSections(station: StationDocument, session: SessionDocument) {
 function applyRuntimeStateWithTrainOccupations(station: StationDocument, session: SessionDocument) {
   applyRuntimeState(station);
   applySessionTrainOccupations(station, session);
-  syncAhBlockSignalAspects(station, session);
-  projectAh(station, session);
   syncPremainAvailability(station);
   syncDistantSignalsForBlockSignals(station);
   if (getLayoutWiring(station.layout).crossingPieceIds.length)
@@ -3210,7 +3212,6 @@ async function completeRouteAction(
       (await recheckAhAfterSignalChange(station, session, linkedLineblockStation)) ||
       sessionRuntimeChanged;
     applySessionTrainOccupations(station, session);
-    projectAh(station, session);
     syncPremainAvailability(station);
     bumpRevision(station);
     printDebugBlock(
@@ -3227,7 +3228,6 @@ async function completeRouteAction(
     if (linkedLineblockStation) {
       applyRuntimeState(linkedLineblockStation);
       applySessionTrainOccupations(linkedLineblockStation, session);
-      projectAh(linkedLineblockStation, session);
       syncPremainAvailability(linkedLineblockStation);
       bumpRevision(linkedLineblockStation);
       await saveStation(linkedLineblockStation);

@@ -1830,11 +1830,12 @@ export function buildSignalRoutePlans(
       }
 
       const platformKey = getPlatformRouteKey(station, route, tiles);
-      // Queued routes can retain the clicked near-end button. The locked
-      // signal-to-signal path ends at the actual facing control instead.
-      const target = route.routeClass === 'signal-to-signal'
-        ? route.path.at(-1)?.pieceId ?? route.targetPieceId
-        : route.targetPieceId;
+      // An arrival can retain the near-end button in targetPieceId even
+      // when its locked path ends at a facing intermediate signal.
+      const target =
+        route.routeClass === 'signal-to-signal' || route.routeClass === 'premain-to-platform'
+          ? (route.path.at(-1)?.pieceId ?? route.targetPieceId)
+          : route.targetPieceId;
       const facing = getFacingMainRouteTarget(station, target, route.direction);
       plans.set(pieceId, {
         nextSignalPieceId: facing

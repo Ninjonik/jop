@@ -33,6 +33,16 @@ for (const reverse of [false, true])
     const plans = buildSignalRoutePlans(f.station, [arrival, onward], tiles);
     assert.equal(plans.get(f.entry)?.nextSignalPieceId, f.sc);
     assert.equal(plans.get(f.sc)?.nextSignalPieceId, f.departure);
+    // Platform clicks can refer to the opposite end of the arrival track.
+    // Follow the facing control at the end of the locked path, in either direction.
+    const nearEndArrival = {
+      ...arrival,
+      routeClass: 'premain-to-platform' as const,
+      targetPieceId: f.departureButton,
+    };
+    const chain = buildSignalRoutePlans(f.station, [nearEndArrival, onward], tiles);
+    assert.equal(chain.get(f.entry)?.nextSignalPieceId, f.sc);
+    assert.equal(chain.get(f.sc)?.nextSignalPieceId, f.departure);
     assert.equal(f.build(f.departureButton, f.outward).routeClass, 'platform-to-premain');
     const shunt = buildRouteFromSelection(f.station, f.scButton, f.departureButton, tiles, 'shunt');
     assert.equal(shunt.routeType, 'shunt');
