@@ -930,7 +930,7 @@ export default function StationRuntimeBoard({
               key={pieceId}
               className="relay-cell pointer-events-none absolute"
               style={{
-                left: displayColumn(anchorX, plan.split) * tileSize,
+                left: displayColumn(anchorX, plan.split, plan.trim) * tileSize,
                 top: anchorY * tileSize,
                 width: tile.space.x * tileSize,
                 height: tile.space.y * tileSize,
@@ -1279,6 +1279,7 @@ export default function StationRuntimeBoard({
         })}
         <StationReminders
           split={plan.split}
+          trim={plan.trim}
           toolsHost={toolsHost}
           sessionId={station.sessionId}
           stationId={station.stationId}

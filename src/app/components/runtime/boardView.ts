@@ -26,7 +26,26 @@ export function boardPlan(layout: StationLayout, stationId: string) {
     )
       split = cut;
   }
-  const panels = [{ x: 0, width: split, top: 0, bottom: 0 }];
+  // The join exists only for route traversal. Never hide a newly placed control.
+  const joinTiles = new Set(['solsol91', 'solsol92', 'solsol92b', 'solt47_8', 'solt48_8']);
+  const join = pieces.filter((p) => p.anchorX < split && p.anchorX >= split - 4);
+  const trim =
+    split < layout.width &&
+    layout.pieces.solprkl &&
+    join.length === joinTiles.size &&
+    join.every(
+      (p) =>
+        joinTiles.has(p.pieceId) &&
+        ['trackDiagonalLong', 'track'].includes(layout.pieces[p.pieceId].type),
+    ) &&
+    pieces.every(
+      (p) =>
+        p.anchorX >= split - 4 ||
+        p.anchorX + tiles[layout.pieces[p.pieceId].type].space.x <= split - 4,
+    )
+      ? 4
+      : 0;
+  const panels = [{ x: 0, width: split - trim, top: 0, bottom: 0 }];
   if (split < layout.width) {
     const branch = pieces.filter((p) => p.anchorX >= split);
     const top = Math.max(0, Math.min(...branch.map((p) => p.anchorY)) - 1);
@@ -36,18 +55,24 @@ export function boardPlan(layout: StationLayout, stationId: string) {
         Math.max(...branch.map((p) => p.anchorY + tiles[layout.pieces[p.pieceId].type].space.y)) -
         1,
     );
-    panels.push({ x: split + gap, width: layout.width - split, top, bottom });
+    panels.push({ x: split - trim + gap, width: layout.width - split, top, bottom });
   }
-  const width = layout.width + (panels.length - 1) * gap;
-  return { pieces, split, panels, width };
+  const width = layout.width - trim + (panels.length - 1) * gap;
+  return {
+    pieces: pieces.filter((p) => p.anchorX < split - trim || p.anchorX >= split),
+    split,
+    trim,
+    panels,
+    width,
+  };
 }
 
-export function displayColumn(x: number, split: number) {
-  return x < split ? x : x + gap;
+export function displayColumn(x: number, split: number, trim: number) {
+  return x < split ? Math.min(x, split - trim - 0.1) : x - trim + gap;
 }
 
-export function logicalColumn(x: number, split: number) {
-  return x < split ? x : Math.max(split, x - gap);
+export function logicalColumn(x: number, split: number, trim: number) {
+  return x < split - trim ? x : Math.max(split, x + trim - gap);
 }
 
 // Wheel, pinch and drag change one transform. No React updates or SVG layout

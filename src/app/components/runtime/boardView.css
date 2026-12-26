@@ -4,8 +4,8 @@
   touch-action: none;
   cursor: grab;
   isolation: isolate;
-  --cabinet: #738989;
-  --seam: #263d4073;
+  --cabinet: #435d78;
+  --seam: #172d4273;
   --rim: #455354;
   background:
     linear-gradient(180deg, #162e3938, transparent 26px, transparent calc(100% - 18px), #15272e24),
@@ -19,8 +19,8 @@
   box-shadow: inset 0 2px 6px #12293170;
 }
 html.dark .relay-viewport {
-  --cabinet: #384d51;
-  --seam: #0c212694;
+  --cabinet: #20374e;
+  --seam: #0c1e3494;
   --rim: #202b2f;
 }
 .relay-surface {

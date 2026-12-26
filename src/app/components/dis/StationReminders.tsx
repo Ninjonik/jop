@@ -14,6 +14,7 @@ export function StationReminders({
   height,
   tileSize,
   split,
+  trim,
   toolsHost,
 }: {
   sessionId: string;
@@ -22,6 +23,7 @@ export function StationReminders({
   height: number;
   tileSize: number;
   split: number;
+  trim: number;
   toolsHost: HTMLDivElement | null;
 }) {
   const t = useTranslation();
@@ -155,7 +157,7 @@ export function StationReminders({
             type="button"
             className={`station-reminder reminder-${reminder.kind}`}
             style={{
-              left: displayColumn(reminder.x, split) * tileSize,
+              left: displayColumn(reminder.x, split, trim) * tileSize,
               top: reminder.y * tileSize,
               fontSize: Math.max(8, tileSize * 0.15),
               width: tileSize * (reminder.kind === 'note' ? 2.5 : 1.4),
@@ -200,8 +202,9 @@ export function StationReminders({
                   Math.min(
                     width - 0.1,
                     logicalColumn(
-                      displayColumn(saved.x, split) + (e.clientX - start.x) / step,
+                      displayColumn(saved.x, split, trim) + (e.clientX - start.x) / step,
                       split,
+                      trim,
                     ),
                   ),
                 ),
