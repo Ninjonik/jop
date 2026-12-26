@@ -11,18 +11,13 @@ import { useTranslation } from '@/lib/i18n/client';
 
 import { AeroIcon } from '@/app/components/ui/AeroIcon';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import TileSvg from '@/app/components/tiles/TileSvg';
 import { boardColors } from '@/app/data/_tiles/shared-styles';
 import { stateGroups, tiles } from '@/app/data/tiles';
 import type { LineblockActionType, StationDocument, SwitchPosition } from '@/lib/station/domain';
-import {
-  getRenderablePieces,
-  isAhLineblockPieceType,
-  isLineblockPieceType,
-  parseCellRef,
-} from '@/lib/station/layout';
+import { isAhLineblockPieceType, isLineblockPieceType, parseCellRef } from '@/lib/station/layout';
 import { relayMainIndications } from '@/lib/station/relay-indications';
 import {
   getButtonVisualState,
@@ -35,6 +30,8 @@ import {
   getDefaultSwitchMotorPositions,
   getTraversableStateForMotorPositions,
 } from '@/lib/station/switches';
+import { boardPlan, displayColumn, tileSize, useBoardView } from './boardView';
+import './boardView.css';
 
 interface StationRuntimeBoardProps {
   station: StationDocument;
@@ -87,6 +84,20 @@ function getEntrySignalPieceIdForPremain(station: StationDocument, premainSignal
   return getPremainEntrySignal(station, premainSignalPieceId, tiles);
 }
 
+// TileSvg measures and rewrites SVG text in a layout effect. A fresh runtime
+// snapshot often has new object identities but unchanged visual properties.
+const RelayTile = memo(
+  TileSvg,
+  (a, b) =>
+    a.tile === b.tile &&
+    a.tileKey === b.tileKey &&
+    a.trainOnly === b.trainOnly &&
+    a.orientation?.rotation === b.orientation?.rotation &&
+    a.orientation?.mirrored === b.orientation?.mirrored &&
+    JSON.stringify(a.selections) === JSON.stringify(b.selections) &&
+    JSON.stringify(a.textValues) === JSON.stringify(b.textValues),
+);
+
 export default function StationRuntimeBoard({
   station: sourceStation,
   onErrorChange,
@@ -106,14 +117,26 @@ export default function StationRuntimeBoard({
   );
   const t = useTranslation();
   const indications = useMemo(() => relayMainIndications(station, tiles), [station]);
-  const renderablePieces = getRenderablePieces(station.layout);
   const layout = station.layout;
-  const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
-  const boardViewportRef = useRef<HTMLDivElement>(null);
+  const plan = useMemo(() => boardPlan(layout, station.stationId), [layout, station.stationId]);
+  const { viewport, surface, fitButton, commands } = useBoardView(
+    plan.width,
+    layout.height,
+    station.sessionId + '/' + station.stationId,
+  );
+  const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
   const { trainTooltips } = useBrowserSettings();
-  const [fitWidth, setFitWidth] = useState(true);
-  const [viewportWidth, setViewportWidth] = useState(0);
-  const [manualTileSize, setManualTileSize] = useState(75);
+  const pendingPieces = useMemo(() => {
+    const ids = new Set<unknown>();
+    for (const action of Object.values(station.runtime.pendingActions)) {
+      ids.add(action.payload.pieceId);
+      if (action.type.startsWith('route:build-')) {
+        ids.add(action.payload.sourcePieceId);
+        ids.add(action.payload.targetPieceId);
+      }
+    }
+    return ids;
+  }, [station.runtime.pendingActions]);
   const [pendingActionKey, setPendingActionKey] = useState<string | null>(null);
   const [optimisticSwitch, setOptimisticSwitch] = useState<Record<string, SwitchPosition>>({});
   const [optimisticRoutes, setOptimisticRoutes] = useState<
@@ -220,83 +243,6 @@ export default function StationRuntimeBoard({
   }
   const partialCancelClick = useRef<{ pieceId: string; routeId: string; at: number } | null>(null);
   const [heldInspectionButtonId, setHeldInspectionButtonId] = useState<string | null>(null);
-  const [hoveredTrainPieceId, setHoveredTrainPieceId] = useState<string | null>(null);
-  const fittedTileSize = viewportWidth > 0 ? viewportWidth / layout.width : 75;
-  const tileSize = fitWidth ? fittedTileSize : manualTileSize;
-
-  useEffect(() => {
-    const boardViewport = boardViewportRef.current;
-    if (!boardViewport) {
-      return;
-    }
-
-    const updateViewportWidth = () => setViewportWidth(boardViewport.clientWidth);
-    updateViewportWidth();
-
-    const observer = new ResizeObserver(updateViewportWidth);
-    observer.observe(boardViewport);
-    return () => observer.disconnect();
-  }, []);
-
-  const zoomAnchor = useRef<{
-    x: number;
-    y: number;
-    col: number;
-    row: number;
-    size: number;
-  } | null>(null);
-  useEffect(() => {
-    const view = boardViewportRef.current;
-    if (!view) return;
-    function wheel(event: WheelEvent) {
-      if (!view || !event.deltaY) return;
-      event.preventDefault();
-      const bounds = view.getBoundingClientRect();
-      const x = event.clientX - bounds.left,
-        y = event.clientY - bounds.top;
-      const base = zoomAnchor.current?.size ?? tileSize;
-      const size = Math.max(
-        Math.min(fittedTileSize, 8),
-        Math.min(180, base * Math.exp(-Math.sign(event.deltaY) * 0.14)),
-      );
-      if (size === base) return;
-      zoomAnchor.current = {
-        x,
-        y,
-        col: (view.scrollLeft + x) / tileSize,
-        row:
-          (view.scrollTop + y - Math.max(0, (view.clientHeight - layout.height * tileSize) / 2)) /
-          tileSize,
-        size,
-      };
-      setManualTileSize(size);
-      setFitWidth(false);
-    }
-    view.addEventListener('wheel', wheel, { passive: false });
-    return () => view.removeEventListener('wheel', wheel);
-  }, [tileSize, fittedTileSize, layout.height]);
-  useLayoutEffect(() => {
-    const view = boardViewportRef.current,
-      a = zoomAnchor.current;
-    if (!view) return;
-    if (a) {
-      view.scrollLeft = a.col * tileSize - a.x;
-      view.scrollTop = a.row * tileSize - a.y;
-      zoomAnchor.current = null;
-    } else if (fitWidth) view.scrollTo(0, 0);
-  }, [tileSize, fitWidth]);
-  function disableFitWidth() {
-    setManualTileSize(fittedTileSize);
-    setFitWidth(false);
-  }
-
-  function changeManualZoom(factor: number) {
-    setManualTileSize(
-      Math.max(8, Math.min(180, (fitWidth ? fittedTileSize : manualTileSize) * factor)),
-    );
-    setFitWidth(false);
-  }
-
   async function submitLineblockAction(pieceId: string, type: LineblockActionType) {
     const requestKey = `${station.sessionId}:${station.stationId}:${pieceId}`;
     if (lineblockRequests.current.has(requestKey) && type !== 'ah:cancel-block-reset') return;
@@ -867,52 +813,20 @@ export default function StationRuntimeBoard({
 
   return (
     <div
-      ref={boardViewportRef}
-      className={`relative flex flex-1 items-start overflow-hidden min-h-0 min-w-0 bg-neutral-400 ${fitWidth ? 'justify-center' : 'justify-start'}`}
+      ref={viewport}
+      tabIndex={0}
+      className="relay-viewport relative flex-1 min-h-0 min-w-0"
       onContextMenu={(event) => event.preventDefault()}
-      onPointerDownCapture={(event) => {
-        if (event.button !== 1) return;
-        event.stopPropagation();
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        pan.current = {
-          x: event.clientX,
-          y: event.clientY,
-          left: event.currentTarget.scrollLeft,
-          top: event.currentTarget.scrollTop,
-        };
-      }}
-      onScroll={(event) => {
-        const v = event.currentTarget;
-        v.style.setProperty('--pan-x', v.scrollLeft + 'px');
-        v.style.setProperty('--pan-y', v.scrollTop + 'px');
-      }}
-      onPointerMove={(event) => {
-        if (!pan.current) return;
-        event.currentTarget.scrollLeft = pan.current.left - event.clientX + pan.current.x;
-        event.currentTarget.scrollTop = pan.current.top - event.clientY + pan.current.y;
-      }}
-      onPointerUp={(event) => {
-        if (pan.current) {
-          pan.current = null;
-          event.currentTarget.releasePointerCapture(event.pointerId);
-        }
-      }}
-      onPointerCancel={() => {
-        pan.current = null;
-      }}
       onAuxClick={(event) => {
         if (event.button === 1) event.preventDefault();
       }}
     >
-      <div
-        style={{ transform: 'translate(var(--pan-x,0px),var(--pan-y,0px))' }}
-        className="pointer-events-auto absolute top-2 left-2 z-10 flex max-w-[calc(100%_-_1rem)] flex-wrap gap-1 rounded border border-[var(--aero-panel-border)] bg-[var(--aero-panel-bg)] text-[var(--aero-text)] p-1 shadow"
-      >
+      <div ref={setToolsHost} />
+      <div className="pointer-events-auto absolute top-2 left-2 z-10 flex max-w-[calc(100%_-_1rem)] flex-wrap gap-1 rounded border border-[var(--aero-panel-border)] bg-[var(--aero-panel-bg)] text-[var(--aero-text)] p-1 shadow">
         <button
           type="button"
-          aria-pressed={fitWidth}
-          onClick={() => (fitWidth ? disableFitWidth() : setFitWidth(true))}
+          ref={fitButton}
+          onClick={() => commands.current.fit()}
           className="aero-btn"
         >
           <AeroIcon name="zoomReset" /> {t('Fit width')}{' '}
@@ -920,7 +834,7 @@ export default function StationRuntimeBoard({
         <button
           type="button"
           aria-label={t('Zoom out')}
-          onClick={() => changeManualZoom(1 / 1.2)}
+          onClick={() => commands.current.zoom(1 / 1.2)}
           className="aero-btn size-7"
         >
           <AeroIcon name="zoomOut" />
@@ -928,7 +842,7 @@ export default function StationRuntimeBoard({
         <button
           type="button"
           aria-label={t('Zoom in')}
-          onClick={() => changeManualZoom(1.2)}
+          onClick={() => commands.current.zoom(1.2)}
           className="aero-btn size-7"
         >
           <AeroIcon name="zoomIn" />
@@ -943,17 +857,25 @@ export default function StationRuntimeBoard({
         </button>
       </div>
       <div
-        className="relative shrink-0"
-        style={{
-          // Fractional SVG edges must blend into the tile background, not a debug grid.
-          backgroundColor: boardColors['--bg-color'],
-          width: layout.width * tileSize,
-          height: layout.height * tileSize,
-          marginTop: 'auto',
-          marginBottom: 'auto',
-        }}
+        ref={surface}
+        className="relay-surface"
+        style={{ width: plan.width * tileSize, height: layout.height * tileSize }}
       >
-        {renderablePieces.map(({ pieceId, anchorX, anchorY }) => {
+        {plan.panels.map((panel) => (
+          <div
+            className="relay-face"
+            key={panel.x}
+            aria-hidden="true"
+            style={{
+              top: panel.top * tileSize,
+              bottom: panel.bottom * tileSize,
+              left: panel.x * tileSize,
+              width: panel.width * tileSize,
+              backgroundColor: boardColors['--bg-color'],
+            }}
+          />
+        ))}
+        {plan.pieces.map(({ pieceId, anchorX, anchorY }) => {
           const piece = layout.pieces[pieceId];
           const crossing =
             piece.crossingMode === 'line' ? station.runtime.crossingStates?.[pieceId] : undefined;
@@ -979,12 +901,7 @@ export default function StationRuntimeBoard({
             piece.type === 'departureButton' || isTrainRouteButton(piece)
               ? getDepartureSignalPieceIdForButton(station, pieceId)
               : null;
-          const hasServerPendingAction = Object.values(station.runtime.pendingActions).some(
-            (action) =>
-              action.payload.pieceId === pieceId ||
-              (action.type.startsWith('route:build-') &&
-                [action.payload.sourcePieceId, action.payload.targetPieceId].includes(pieceId)),
-          );
+          const hasServerPendingAction = pendingPieces.has(pieceId);
           const isPiecePending =
             (pendingActionKey?.startsWith(`${pieceId}:`) ?? false) || hasServerPendingAction;
           const single = piece.type === 'shuntButton' || piece.type === 'shuntButtonNoOcp';
@@ -1011,21 +928,15 @@ export default function StationRuntimeBoard({
           return (
             <div
               key={pieceId}
-              className="pointer-events-none absolute"
-              onPointerEnter={() => {
-                if (trainLabel) setHoveredTrainPieceId(pieceId);
-              }}
-              onPointerLeave={() => {
-                setHoveredTrainPieceId((current) => (current === pieceId ? null : current));
-              }}
+              className="relay-cell pointer-events-none absolute"
               style={{
-                left: anchorX * tileSize,
+                left: displayColumn(anchorX, plan.split) * tileSize,
                 top: anchorY * tileSize,
                 width: tile.space.x * tileSize,
                 height: tile.space.y * tileSize,
               }}
             >
-              <TileSvg
+              <RelayTile
                 tileKey={piece.type}
                 trainOnly={piece.type === 'departureButton' && piece.routeControlMode === 'train'}
                 tile={tile}
@@ -1063,11 +974,24 @@ export default function StationRuntimeBoard({
               {crossing && (
                 <span
                   className="pointer-events-auto absolute top-[6%] left-[39%] h-[22%] w-[22%] rounded-full border border-neutral-800"
-                  style={{ backgroundColor: crossing.warningSince !== null ? '#eb332f' : crossing.whiteAllowed ? '#555' : '#f5cb6b' }}
-                  title={crossing.warningSince !== null ? t('Výstraha na priecestí') : crossing.whiteAllowed ? t('Priecestie voľné') : t('Vzďaľovací úsek obsadený')}
+                  style={{
+                    backgroundColor:
+                      crossing.warningSince !== null
+                        ? '#eb332f'
+                        : crossing.whiteAllowed
+                          ? '#555'
+                          : '#f5cb6b',
+                  }}
+                  title={
+                    crossing.warningSince !== null
+                      ? t('Výstraha na priecestí')
+                      : crossing.whiteAllowed
+                        ? t('Priecestie voľné')
+                        : t('Vzďaľovací úsek obsadený')
+                  }
                 />
               )}
-              {hoveredTrainPieceId === pieceId && trainLabel ? (
+              {trainLabel ? (
                 <div
                   role="tooltip"
                   className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 max-w-[calc(100%+4rem)] -translate-x-1/2 whitespace-nowrap rounded border border-[var(--aero-panel-border)] bg-[var(--aero-panel-bg)] px-2 py-1 text-xs font-semibold text-[var(--aero-text)] shadow"
@@ -1354,6 +1278,8 @@ export default function StationRuntimeBoard({
           );
         })}
         <StationReminders
+          split={plan.split}
+          toolsHost={toolsHost}
           sessionId={station.sessionId}
           stationId={station.stationId}
           width={layout.width}

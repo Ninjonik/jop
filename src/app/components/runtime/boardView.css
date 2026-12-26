@@ -1,0 +1,68 @@
+/* A painted cabinet with a shallow metal lip. Keep the indication face flat. */
+.relay-viewport {
+  overflow: clip;
+  touch-action: none;
+  cursor: grab;
+  isolation: isolate;
+  --cabinet: #738989;
+  --seam: #263d4073;
+  --rim: #455354;
+  background:
+    linear-gradient(180deg, #162e3938, transparent 26px, transparent calc(100% - 18px), #15272e24),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 331px,
+      var(--seam) 331px 332px,
+      #ffffff25 332px 333px
+    ),
+    linear-gradient(105deg, #fff1, transparent 45%), var(--cabinet);
+  box-shadow: inset 0 2px 6px #12293170;
+}
+html.dark .relay-viewport {
+  --cabinet: #384d51;
+  --seam: #0c212694;
+  --rim: #202b2f;
+}
+.relay-surface {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  user-select: none;
+}
+.relay-face {
+  position: absolute;
+  box-shadow:
+    0 0 0 2px #697577,
+    0 -3px 0 7px #dce1df,
+    -3px 0 0 7px #cbd2d0,
+    3px 3px 0 7px #6b797c,
+    0 2px 0 12px var(--rim),
+    0 14px 14px 9px #0e20265c;
+}
+.relay-face::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  --bolt: radial-gradient(
+    circle at 44% 34%,
+    #f6f7f5,
+    #9da6a6 27%,
+    #616c6e 40%,
+    #d2d7d6 56%,
+    transparent 62%
+  );
+  background:
+    var(--bolt) 0 0,
+    var(--bolt) 100% 0,
+    var(--bolt) 0 100%,
+    var(--bolt) 100% 100%;
+  background-size: 15px 15px;
+  background-repeat: no-repeat;
+}
+.relay-cell:not(:hover) [role='tooltip'] {
+  display: none;
+}
+.relay-viewport .reminder-tools {
+  cursor: auto;
+}

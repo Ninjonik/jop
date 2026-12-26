@@ -4,6 +4,8 @@ import type { StationReminder } from '@/lib/dis/station-reminders';
 import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useTranslation } from '@/lib/i18n/client';
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { displayColumn, logicalColumn } from '../runtime/boardView';
 import { AeroIcon } from '../ui/AeroIcon';
 export function StationReminders({
   sessionId,
@@ -11,12 +13,16 @@ export function StationReminders({
   width,
   height,
   tileSize,
+  split,
+  toolsHost,
 }: {
   sessionId: string;
   stationId: string;
   width: number;
   height: number;
   tileSize: number;
+  split: number;
+  toolsHost: HTMLDivElement | null;
 }) {
   const t = useTranslation();
   const { value, error, refresh } = useDisResource<{ reminders: StationReminder[] }>(
@@ -58,75 +64,89 @@ export function StationReminders({
   }
   return (
     <>
-      <details ref={tools} className="reminder-tools" onPointerDown={(e) => e.stopPropagation()}>
-        <summary>{t('Značky a poznámky')}</summary>
-        <div className="flex flex-wrap gap-1">
-          {(['maintenance', 'note', 'cover'] as const).map((kind) => (
-            <button
-              className="aero-btn"
-              key={kind}
-              disabled={busy}
-              onClick={() =>
-                setSelected({
-                  id: crypto.randomUUID(),
-                  kind,
-                  x: Math.min(1, width - 0.1),
-                  y: Math.min(1, height - 0.1),
-                  text:
-                    kind === 'maintenance'
-                      ? 'Na zariadení sa pracuje'
-                      : kind === 'cover'
-                        ? 'Neobsluhovať'
-                        : '',
-                })
-              }
-            >
-              <AeroIcon name="add" />
-              {t(
-                kind === 'maintenance'
-                  ? 'Výstražná značka'
-                  : kind === 'note'
-                    ? 'Papierová poznámka'
-                    : 'Kryt tlačidla',
-              )}
-            </button>
-          ))}
-        </div>
-        {selected && (
-          <div className="space-y-1">
-            <label>
-              {t('Text pripomienky')}
-              <textarea
-                className="aero-input w-full"
-                maxLength={240}
-                value={selected.text}
-                onChange={(e) => setSelected({ ...selected, text: e.target.value })}
-              />
-            </label>
-            <div className="flex gap-1 flex-wrap">
-              <button className="aero-btn" disabled={busy} onClick={() => void submit(selected)}>
-                <AeroIcon name="save" />
-                {t('Uložiť')}
-              </button>
-              <button className="aero-btn" onClick={() => setSelected(null)}>
-                {t('Zrušiť')}
-              </button>
-              {value.reminders.some((r) => r.id === selected.id) && (
+      {toolsHost &&
+        createPortal(
+          <details
+            ref={tools}
+            className="reminder-tools"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <summary>{t('Značky a poznámky')}</summary>
+            <div className="flex flex-wrap gap-1">
+              {(['maintenance', 'note', 'cover'] as const).map((kind) => (
                 <button
                   className="aero-btn"
+                  key={kind}
                   disabled={busy}
-                  onClick={() => void submit(selected, true)}
+                  onClick={() =>
+                    setSelected({
+                      id: crypto.randomUUID(),
+                      kind,
+                      x: Math.min(1, width - 0.1),
+                      y: Math.min(1, height - 0.1),
+                      text:
+                        kind === 'maintenance'
+                          ? 'Na zariadení sa pracuje'
+                          : kind === 'cover'
+                            ? 'Neobsluhovať'
+                            : '',
+                    })
+                  }
                 >
-                  <AeroIcon name="delete" />
-                  {t('Odstrániť')}
+                  <AeroIcon name="add" />
+                  {t(
+                    kind === 'maintenance'
+                      ? 'Výstražná značka'
+                      : kind === 'note'
+                        ? 'Papierová poznámka'
+                        : 'Kryt tlačidla',
+                  )}
                 </button>
-              )}
+              ))}
             </div>
-          </div>
+            {selected && (
+              <div className="space-y-1">
+                <label>
+                  {t('Text pripomienky')}
+                  <textarea
+                    className="aero-input w-full"
+                    maxLength={240}
+                    value={selected.text}
+                    onChange={(e) => setSelected({ ...selected, text: e.target.value })}
+                  />
+                </label>
+                <div className="flex gap-1 flex-wrap">
+                  <button
+                    className="aero-btn"
+                    disabled={busy}
+                    onClick={() => void submit(selected)}
+                  >
+                    <AeroIcon name="save" />
+                    {t('Uložiť')}
+                  </button>
+                  <button className="aero-btn" onClick={() => setSelected(null)}>
+                    {t('Zrušiť')}
+                  </button>
+                  {value.reminders.some((r) => r.id === selected.id) && (
+                    <button
+                      className="aero-btn"
+                      disabled={busy}
+                      onClick={() => void submit(selected, true)}
+                    >
+                      <AeroIcon name="delete" />
+                      {t('Odstrániť')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            {(notice || error) && <p role="alert">{t(notice || error)}</p>}
+            <p>
+              {t('Presuňte značku myšou. Dvojklik otvorí úpravu. Šípky posúvajú označenú značku.')}
+            </p>
+          </details>,
+          toolsHost,
         )}
-        {(notice || error) && <p role="alert">{t(notice || error)}</p>}
-        <p>{t('Presuňte značku myšou. Dvojklik otvorí úpravu. Šípky posúvajú označenú značku.')}</p>
-      </details>
       {value.reminders.map((saved) => {
         const reminder = preview?.id === saved.id ? preview : saved;
         return (
@@ -135,7 +155,7 @@ export function StationReminders({
             type="button"
             className={`station-reminder reminder-${reminder.kind}`}
             style={{
-              left: reminder.x * tileSize,
+              left: displayColumn(reminder.x, split) * tileSize,
               top: reminder.y * tileSize,
               fontSize: Math.max(8, tileSize * 0.15),
               width: tileSize * (reminder.kind === 'note' ? 2.5 : 1.4),
@@ -171,10 +191,21 @@ export function StationReminders({
             onPointerMove={(e) => {
               const start = drag.current;
               if (!start || start.reminder.id !== saved.id) return;
+              const board = e.currentTarget.parentElement!;
+              const step = (tileSize * board.getBoundingClientRect().width) / board.offsetWidth;
               setPreview({
                 ...saved,
-                x: Math.max(0, Math.min(width - 0.1, saved.x + (e.clientX - start.x) / tileSize)),
-                y: Math.max(0, Math.min(height - 0.1, saved.y + (e.clientY - start.y) / tileSize)),
+                x: Math.max(
+                  0,
+                  Math.min(
+                    width - 0.1,
+                    logicalColumn(
+                      displayColumn(saved.x, split) + (e.clientX - start.x) / step,
+                      split,
+                    ),
+                  ),
+                ),
+                y: Math.max(0, Math.min(height - 0.1, saved.y + (e.clientY - start.y) / step)),
               });
             }}
             onPointerCancel={() => {
