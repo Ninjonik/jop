@@ -1,6 +1,6 @@
 import { newPlanning } from './gvd-planning';
 import type { RailwayLine } from './lines';
-import { splineLineId, splinePass } from './spline-line';
+import { isSplineLine, splinePass } from './spline-line';
 import {
   clockMinutes,
   clockSchema,
@@ -8,6 +8,7 @@ import {
   shiftTimetable,
   type TimetableInput,
 } from './timetable';
+import { isFreightTrain } from './train-progress';
 
 /** Preserve explicit Spline estimates. Legacy daily trains remain manual. */
 export function dailyTimetable(train: TimetableInput): TimetableInput {
@@ -46,9 +47,14 @@ export function applyMeasuredRoute(
         mode: 'manual',
         calculationFingerprint: undefined,
       },
-      stops: line.stations.map((station) => ({
+      stops: line.stations.map((station, i) => ({
         station,
-        ...(line.id === splineLineId && splinePass(station) ? { kind: 'pass' as const } : {}),
+        ...(isSplineLine(line.id) &&
+        i > 0 &&
+        i < line.stations.length - 1 &&
+        (splinePass(station) || isFreightTrain(train.trainType))
+          ? { kind: 'pass' as const }
+          : {}),
         arrival: start,
         departure: start,
         track: '',

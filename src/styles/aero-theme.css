@@ -1403,6 +1403,21 @@ button:disabled > .aero-icon {
   gap: 8px;
   margin: 6px 0;
 }
+.gvd-endpoints {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 5px;
+  margin: 6px 0;
+}
+.gvd-endpoints .aero-btn {
+  font-size: 15px;
+  height: 23px;
+  line-height: 1;
+}
+.gvd-endpoints label {
+  min-width: 0;
+}
 .gvd-consist-box label {
   display: grid;
   gap: 3px;
@@ -1471,7 +1486,7 @@ button:disabled > .aero-icon {
 }
 .gvd-consist-scroll {
   margin: 8px 0;
-  max-height: 330px;
+  max-height: clamp(245px, 42vh, 480px);
   overflow: auto;
 }
 .gvd-consist-scroll table {
@@ -1480,7 +1495,7 @@ button:disabled > .aero-icon {
 }
 .gvd-consist-scroll :is(td, th) {
   text-align: right;
-  padding: 4px 7px;
+  padding: 2px 7px;
 }
 .gvd-consist-scroll :is(td, th):first-child {
   text-align: left;

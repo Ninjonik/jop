@@ -3,7 +3,7 @@ import { ActionFeedback } from '@/app/components/ui/DispatcherFeedback';
 import { WorkspacePage } from '@/app/components/ui/WorkspacePage';
 import type { RailwayLine } from '@/lib/dis/lines';
 import { networkPath, pointKind, type NetworkSnapshot } from '@/lib/dis/railway-network';
-import { splineLineId } from '@/lib/dis/spline-line';
+import { isSplineLine } from '@/lib/dis/spline-line';
 import { readTpvLayouts, reorderTpvStations, tpvLayoutSchema } from '@/lib/dis/tpv-layout';
 import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useUserPreference } from '@/lib/dis/use-user-preference';
@@ -73,7 +73,7 @@ export function TpvFullView({
   ];
   const a = first ? Math.max(0, allStations.indexOf(first)) : 0,
     b = last ? Math.max(0, allStations.indexOf(last)) : allStations.length - 1;
-  const builtIn = line?.id === splineLineId;
+  const builtIn = isSplineLine(line?.id);
   const routed = first && last && !builtIn && !!topology?.network;
   const firstLeg = routed ? networkPath(topology!.network, first, via || last) : [];
   const secondLeg = routed && via ? networkPath(topology!.network, via, last) : [];

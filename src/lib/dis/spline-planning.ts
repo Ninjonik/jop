@@ -1,7 +1,7 @@
 import { newPlanning } from './gvd-planning';
 import { applyRunningTimes, calculateRunningTimes } from './gvd-running-times';
 import type { RailwayLine } from './lines';
-import { splineLineId, splinePass, splineSections } from './spline-line';
+import { isSplineLine, splinePass, splineSections } from './spline-line';
 import { consistSchema, splineStock, type Consist } from './spline-stock';
 import {
   clockMinutes,
@@ -37,14 +37,20 @@ export function withConsist(
   };
 }
 
-export function splinePattern(line: RailwayLine, reverse: boolean, start: string, dwell: number) {
+export function splinePattern(
+  line: RailwayLine,
+  reverse: boolean,
+  start: string,
+  dwell: number,
+  passes: readonly string[] = [],
+) {
   if (!clockSchema.safeParse(start).success) throw new Error('Skontrolujte čas prvého odchodu.');
   if (!Number.isInteger(dwell * 2) || dwell < 0 || dwell > 60)
     throw new Error('Zadajte pobyt od 0 do 60 minút po polminútach.');
   const route = reverse ? [...line.stations].reverse() : line.stations;
   let minute = clockMinutes(start);
   return route.map((station, i) => {
-    const pass = splinePass(station);
+    const pass = i > 0 && i < route.length - 1 && (splinePass(station) || passes.includes(station));
     const arrival = formatMinute(minute);
     if (!pass && i > 0 && i < route.length - 1) minute += dwell;
     return {
@@ -58,10 +64,11 @@ export function splinePattern(line: RailwayLine, reverse: boolean, start: string
 }
 
 export function sectionsForTrain(train: TimetableInput, line?: RailwayLine) {
-  if (line?.id === splineLineId && train.planning?.consist)
+  if (line && isSplineLine(line.id) && train.planning?.consist)
     return splineSections(
       train.stops.map((s) => s.station),
       train.planning.consist.connection,
+      line.id,
     );
   if (!line?.sections?.length)
     throw new Error('Vyberte trať so smerovým profilom alebo uložte iba súpravu.');

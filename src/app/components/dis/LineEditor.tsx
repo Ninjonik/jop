@@ -2,7 +2,7 @@
 import { ActionFeedback } from '@/app/components/ui/DispatcherFeedback';
 import { disFetch } from '@/lib/dis/api-client';
 import type { RailwayLine } from '@/lib/dis/lines';
-import { splineLineId } from '@/lib/dis/spline-line';
+import { isSplineLine } from '@/lib/dis/spline-line';
 import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useTranslation } from '@/lib/i18n/client';
 import { useState } from 'react';
@@ -57,7 +57,7 @@ export function LineEditor({
       <ActionFeedback message={t(error || notice)} error />
       <div className="ribbon-bar flex-wrap">
         {value.lines
-          .filter((line) => line.id !== splineLineId)
+          .filter((line) => !isSplineLine(line.id))
           .map((line) => (
             <button
               className="aero-btn"

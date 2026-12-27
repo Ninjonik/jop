@@ -27,7 +27,7 @@ import {
 } from '@/lib/dis/edd-journal';
 import { seedRailwayNetwork } from '@/lib/dis/railway-network';
 import { invalidateDisReads } from '@/lib/dis/read-cache';
-import { splineLine } from '@/lib/dis/spline-line';
+import { splineLine, splinePlace, withSplineLine } from '@/lib/dis/spline-line';
 import { estimateJourney, splinePattern, withConsist } from '@/lib/dis/spline-planning';
 import type { Timetable } from '@/lib/dis/timetable';
 const sessionId = 'edd-preview';
@@ -292,7 +292,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
   if (path === '/api/dis/lines')
     return {
       lines: [
-        splineLine(),
+        ...withSplineLine(splinePlace, []),
         {
           id: '52a915da-d070-4b08-b742-3a2d806ae258',
           placeId: '113144512557419',

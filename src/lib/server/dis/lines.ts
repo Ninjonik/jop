@@ -1,6 +1,6 @@
 import type { RailwayLine } from '@/lib/dis/lines';
 import { railwayLineSchema } from '@/lib/dis/lines';
-import { splineLineId, splinePlace, withSplineLine } from '@/lib/dis/spline-line';
+import { isSplineLine, splinePlace, withSplineLine } from '@/lib/dis/spline-line';
 import { kamenanskoTransportPoints } from '@/lib/dis/transport-points';
 import { isPublicStation } from '@/lib/station/visibility';
 import { z } from 'zod';
@@ -24,7 +24,7 @@ export async function loadLines(placeId: string) {
   return withSplineLine(placeId, lines);
 }
 function checkEditable({ placeId, id }: { placeId: string; id: string }) {
-  if (placeId === splinePlace && id === splineLineId)
+  if (placeId === splinePlace && isSplineLine(id))
     throw new DisError(400, 'Vstavaný profil Spline je iba na čítanie.');
 }
 export async function saveLine(body: unknown) {

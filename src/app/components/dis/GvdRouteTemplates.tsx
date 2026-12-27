@@ -27,7 +27,9 @@ export function GvdRouteTemplates({
   onSaved: (line: RailwayLine | null, id: string) => void;
 }) {
   const t = useTranslation();
-  const [selected, setSelected] = useState(lines[0]?.id || '');
+  const [selected, setSelected] = useState(
+    lines.find((l) => l.id === train.planning?.lineId)?.id || lines[0]?.id || '',
+  );
   const [start, setStart] = useState(train.stops[0]?.departure || '08:00');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);

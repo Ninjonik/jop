@@ -16,7 +16,7 @@ import {
 } from '@/lib/dis/gvd-tools';
 import type { RailwayLine } from '@/lib/dis/lines';
 import { seedRailwayNetwork, type NetworkSnapshot } from '@/lib/dis/railway-network';
-import { splineLine, splineLineId, splinePlace } from '@/lib/dis/spline-line';
+import { isSplineLine, splineLine, splinePlace } from '@/lib/dis/spline-line';
 import { consistName } from '@/lib/dis/spline-stock';
 import {
   normalizeTimetable,
@@ -230,7 +230,7 @@ function GvdWorkspace({
   const [error, setError] = useState('');
   const [report, setReport] = useState<ConflictReport | null>(null);
   const [infrastructure, setInfrastructure] = useState(false);
-  const [consistOpen, setConsistOpen] = useState(false);
+  const [consistOpen, setConsistOpen] = useState<'route' | 'consist' | false>(false);
   const [tool, setTool] = useState<
     'copy' | 'return' | 'repeat' | 'shift' | 'dwell' | 'import' | null
   >(null);
@@ -281,10 +281,14 @@ function GvdWorkspace({
   const chosenLine = draft.planning?.lineId
     ? network.lines.find((l) => l.id === draft.planning?.lineId)
     : undefined;
-  const line =
-    chosenLine?.id === splineLineId && draft.planning?.consist?.connection === 92
-      ? splineLine(92)
-      : chosenLine;
+  const connection = draft.planning?.consist?.connection;
+  const line = useMemo(
+    () =>
+      chosenLine && isSplineLine(chosenLine.id) && connection === 92
+        ? splineLine(92, chosenLine.id)
+        : chosenLine,
+    [chosenLine, connection],
+  );
   const names = useMemo(
     () => new Map(stationChoices.map((s) => [s.stationId, s.name])),
     [stationChoices],
@@ -865,13 +869,22 @@ function GvdWorkspace({
                 ))}
               </select>
             </label>
+            {place.placeId === splinePlace && (
+              <button
+                type="button"
+                className="aero-btn gvd-route-open"
+                onClick={() => setConsistOpen('route')}
+              >
+                {t('Odkiaľ / Kam')}
+              </button>
+            )}
             <button className="aero-btn" onClick={() => setInfrastructure(true)}>
               {t('Šablóny trás')}
             </button>
             {place.placeId === splinePlace && (
               <button
                 className="aero-btn gvd-consist-open"
-                onClick={() => setConsistOpen(true)}
+                onClick={() => setConsistOpen('consist')}
                 title={
                   draft.planning?.consist
                     ? consistName(draft.planning.consist)
@@ -1080,11 +1093,9 @@ function GvdWorkspace({
                     stationId: id,
                     name: names.get(id) || getStationDisplayName(id),
                   }))}
-                  stationPositions={
-                    line?.id === splineLineId ? undefined : lineStationPositions(line)
-                  }
+                  stationPositions={isSplineLine(line?.id) ? undefined : lineStationPositions(line)}
                   editableId={selectedId || 'draft'}
-                  splineRoute={line?.id === splineLineId}
+                  splineRoute={isSplineLine(line?.id)}
                   onEdit={editable && canEditSelected ? change : undefined}
                   onSelect={(train) => {
                     if (train.$id !== 'draft' && train.$id !== selectedId) select(train);
@@ -1173,6 +1184,7 @@ function GvdWorkspace({
           onClose={() => setConsistOpen(false)}
         >
           <GvdConsist
+            chooseRoute={consistOpen === 'route'}
             train={draft}
             lines={network.lines}
             disabled={!editable || !canEditSelected}

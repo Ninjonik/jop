@@ -1,7 +1,16 @@
 'use client';
 import { parseCompactClock } from '@/lib/dis/clock';
 import type { RailwayLine } from '@/lib/dis/lines';
-import { splineLineId, splinePass, splinePoint } from '@/lib/dis/spline-line';
+import {
+  isSplineLine,
+  splineLineId,
+  splinePass,
+  splinePoint,
+  splineProfileFor,
+  splineSpan,
+  throughLineId,
+  usesConnector,
+} from '@/lib/dis/spline-line';
 import { estimateJourney, splinePattern, withConsist } from '@/lib/dis/spline-planning';
 import {
   consistName,
@@ -12,6 +21,7 @@ import {
   type WagonCode,
 } from '@/lib/dis/spline-stock';
 import { type TimetableInput } from '@/lib/dis/timetable';
+import { isFreightTrain } from '@/lib/dis/train-progress';
 import { useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
 import { useMemo, useState } from 'react';
@@ -23,25 +33,47 @@ function duration(seconds: number) {
 }
 
 export function GvdConsist({
+  chooseRoute,
   train,
   lines,
   disabled,
   onApply,
 }: {
+  chooseRoute?: boolean;
   train: TimetableInput;
   lines: RailwayLine[];
   disabled: boolean;
   onApply: (next: TimetableInput) => void;
 }) {
   const t = useTranslation();
-  const builtIn = lines.find((l) => l.id === splineLineId);
+  const presets = useMemo(() => lines.filter((l) => isSplineLine(l.id)), [lines]);
+  const whole = presets.find((l) => l.id === throughLineId);
   const selected = lines.find((l) => l.id === train.planning?.lineId);
   const hasStops = train.stops.some((s) => s.station);
-  const [route, setRoute] = useState(hasStops || !builtIn ? 'current' : 'forward');
+  const stations = train.stops.map((s) => s.station);
+  const preset =
+    presets.find((l) => l.id === selected?.id) || presets.find((l) => l.id === splineLineId);
+  const previous = hasStops && splineProfileFor(stations);
+  const original = selected || lines.find((l) => l.id === previous);
+  const reuse =
+    previous &&
+    (!selected ||
+      (isSplineLine(selected.id) &&
+        stations.every((id) => selected.stations.includes(splinePoint(id) || ''))));
+  const [route, setRoute] = useState(
+    !preset || (hasStops && !chooseRoute) ? 'current' : chooseRoute ? 'custom' : preset.id,
+  );
+  const [from, setFrom] = useState(
+    (reuse && splinePoint(stations[0])) || preset?.stations[0] || '',
+  );
+  const [to, setTo] = useState(
+    (reuse && splinePoint(stations.at(-1)!)) || preset?.stations.at(-1) || '',
+  );
+  const freight = isFreightTrain(train.trainType);
   const [consist, setConsist] = useState<Consist>(
     train.planning?.consist || {
       locomotive: '750',
-      wagons: ['B', 'B', 'B'],
+      wagons: freight ? ['Eas'] : ['B', 'B', 'B'],
       connection: 91,
     },
   );
@@ -50,11 +82,27 @@ export function GvdConsist({
   const [speed, setSpeed] = useState(String(Math.min(train.maxSpeed, 100)));
   const [margin, setMargin] = useState(String(train.planning?.allowancePercent ?? 5));
   const [dwell, setDwell] = useState('1');
-  const [passes, setPasses] = useState<string[]>([]);
+  const [passes, setPasses] = useState<string[]>(() => {
+    // Keep an existing train's calls when extending, shortening or reversing.
+    // Newly included intermediate points use the train category's default.
+    const calls = new Map(
+      train.stops.slice(1, -1).map((s) => [splinePoint(s.station), s.kind === 'pass']),
+    );
+    return whole?.stations.filter((id) => calls.get(id) ?? freight) || [];
+  });
   const current = route === 'current';
-  const original =
-    selected || (train.stops.every((s) => splinePoint(s.station)) ? builtIn : undefined);
-  const line = current ? original : builtIn;
+  const path = useMemo(() => splineSpan(from, to), [from, to]);
+  const profile = route === 'custom' ? splineProfileFor(path) : route;
+  const line = current ? original : lines.find((l) => l.id === profile);
+  const showConnector = isSplineLine(line?.id) && usesConnector(current ? stations : path);
+  function choosePreset(value: string) {
+    setRoute(value);
+    const item = presets.find((l) => l.id === value);
+    if (item) {
+      setFrom(item.stations[0]);
+      setTo(item.stations.at(-1)!);
+    }
+  }
   const stock = splineStock(consist);
   const canKeep = stock.lengthM <= 1000 && Number.isInteger(+speed) && +speed > 0 && +speed <= 100;
   const { wagons } = consist;
@@ -72,22 +120,22 @@ export function GvdConsist({
   const calculation = useMemo(() => {
     try {
       const draft = withConsist(train, consist, +speed);
+      if (!current && (!line || path.length < 2))
+        throw new Error('Vyberte dva rôzne dopravné body.');
       if (!current && line) {
         draft.stops = splinePattern(
-          line,
-          route === 'reverse',
+          { ...line, stations: path },
+          false,
           parseCompactClock(start),
           dwell === '' ? NaN : +dwell,
-        );
-        draft.stops = draft.stops.map((s) =>
-          passes.includes(s.station) ? { ...s, kind: 'pass', departure: s.arrival } : s,
+          passes,
         );
       }
       return { value: estimateJourney(draft, line, margin === '' ? NaN : +margin) };
     } catch (reason) {
       return { error: reason instanceof Error ? reason.message : String(reason) };
     }
-  }, [train, consist, speed, current, line, route, start, dwell, passes, margin]);
+  }, [train, consist, speed, current, line, path, start, dwell, passes, margin]);
   const data = calculation.value;
   const result = data?.result;
   const last = result?.samples.at(-1);
@@ -193,23 +241,68 @@ export function GvdConsist({
               <select
                 className="aero-select"
                 value={route}
-                onChange={(e) => setRoute(e.target.value)}
+                onChange={(e) => choosePreset(e.target.value)}
               >
                 <option value="current">{t('Zachovať body a pobyty návrhu')}</option>
-                {builtIn && (
-                  <>
-                    <option value="forward">
-                      {getStationDisplayName(builtIn.stations[0])} →{' '}
-                      {getStationDisplayName(builtIn.stations.at(-1)!)}
-                    </option>
-                    <option value="reverse">
-                      {getStationDisplayName(builtIn.stations.at(-1)!)} →{' '}
-                      {getStationDisplayName(builtIn.stations[0])}
-                    </option>
-                  </>
-                )}
+                {whole && <option value="custom">{t('Vlastná trasa')}</option>}
+                {presets.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
               </select>
             </label>
+            {!current && whole && (
+              <div className="gvd-endpoints">
+                <label>
+                  {t('Odkiaľ')}
+                  <select
+                    className="aero-select"
+                    value={from}
+                    onChange={(e) => {
+                      setFrom(e.target.value);
+                      setRoute('custom');
+                    }}
+                  >
+                    {whole.stations.map((id) => (
+                      <option key={id} value={id}>
+                        {getStationDisplayName(id)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="aero-btn"
+                  title={t('Otočiť smer')}
+                  aria-label={t('Otočiť smer')}
+                  onClick={() => {
+                    setFrom(to);
+                    setTo(from);
+                    setRoute('custom');
+                  }}
+                >
+                  ⇄
+                </button>
+                <label>
+                  {t('Kam')}
+                  <select
+                    className="aero-select"
+                    value={to}
+                    onChange={(e) => {
+                      setTo(e.target.value);
+                      setRoute('custom');
+                    }}
+                  >
+                    {whole.stations.map((id) => (
+                      <option key={id} value={id}>
+                        {getStationDisplayName(id)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
             <div className="gvd-consist-fields">
               {!current && (
                 <>
@@ -236,7 +329,7 @@ export function GvdConsist({
                   </label>
                 </>
               )}
-              {line?.id === splineLineId && (
+              {showConnector && (
                 <label>
                   {t('Spojovacia koľaj')}
                   <select
@@ -268,7 +361,21 @@ export function GvdConsist({
                 + {train.planning.allowanceSeconds} {t('s na úsek')}
               </small>
             )}
-            {!current && <small>{t('Zrušením zaškrtnutia zmeníte zastavenie na prejazd.')}</small>}
+            {!current && (
+              <div className="gvd-consist-tools">
+                <button type="button" className="aero-btn" onClick={() => setPasses([])}>
+                  {t('Všetky zastávky')}
+                </button>
+                <button
+                  type="button"
+                  className="aero-btn"
+                  onClick={() => setPasses([...(whole?.stations || path)])}
+                >
+                  {t('Bez zastavenia')}
+                </button>
+              </div>
+            )}
+            {!current && <small>{t('Zaškrtnuté body sú zastavenia. Ostatné sú prejazdy.')}</small>}
             {current && <small>{t('Čas prvého odchodu a pobyty sa prevezmú z tabuľky.')}</small>}
           </fieldset>
           <small>

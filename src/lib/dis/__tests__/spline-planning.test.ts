@@ -33,7 +33,7 @@ test('the built-in TPV line is read-only data scoped to Kameňansko, even with n
   const added = withSplineLine(splinePlace, existing);
   assert.equal(existing.length, 1);
   assert.equal(added[0], existing[0]);
-  assert.equal(withSplineLine(splinePlace, added).length, 2);
+  assert.equal(withSplineLine(splinePlace, added).length, 4);
   assert.deepEqual(withSplineLine(splinePlace, [])[0].stations, [
     'Nadezdovo',
     'solinky',

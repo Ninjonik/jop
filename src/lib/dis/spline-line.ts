@@ -1,11 +1,18 @@
 import type { PlanningSection } from './gvd-planning';
 import type { RailwayLine } from './lines';
+import {
+  kolarovoPoints,
+  kolarovoStart,
+  kolarovoSurvey,
+  toKolarovo,
+  toNadezdovo,
+} from './spline-kolarovo';
 
 export const splinePlace = '113144512557419';
 export const splineLineId = 'c91d3b5f-3e73-46c9-b919-40b321358eb2';
 
 // Runtime station IDs are used for EDD. Halts, the junction and AHs are timetable points.
-const points = [
+const northPoints = [
   'Teriakovce',
   'TeriakovskeKlacany',
   'brekov',
@@ -16,6 +23,23 @@ const points = [
   'solinky',
   'Nadezdovo',
 ];
+
+// Keep the original ID and order stable for already saved trains and TPV layouts.
+export const kolarovoLineId = '0cdc479a-c4e6-40c3-8db6-28f77b6c8abf';
+export const throughLineId = '9c947b0f-1f93-49d2-b9d0-81d16c62b76c';
+const points = [...northPoints, ...kolarovoPoints.slice(1)];
+const profiles = [
+  {
+    id: splineLineId,
+    name: 'Nadeždovo – Teriakovce · Spline',
+    stations: [...northPoints].reverse(),
+  },
+  { id: kolarovoLineId, name: 'Nadeždovo – Kolárovo · Spline', stations: kolarovoPoints },
+  { id: throughLineId, name: 'Teriakovce – Kolárovo · Spline', stations: points },
+];
+export function isSplineLine(id?: string) {
+  return profiles.some((p) => p.id === id);
+}
 
 // Kameňansko v2911. Graph:next from TC_platform_1 to ND1_11, 0.28 m/stud.
 // [metres, rise in ‰, km/h] in survey order. Projected station spawns, platform
@@ -117,8 +141,13 @@ function speedBoards(connection: 91 | 92, reverse: boolean): [number, number][] 
 
 // Keep the tighter of the posted speed and the JOP route through the points.
 // Split in both directions at actual board locations, even within a grade.
-function speedProfile(slices: Slice[], start: number, connection: 91 | 92, reverse: boolean) {
-  const signs = speedBoards(connection, reverse);
+function speedProfile(
+  slices: Slice[],
+  start: number,
+  signs: [number, number][],
+  initialLimit: number,
+  reverse: boolean,
+) {
   const segments: PlanningSection['segments'] = [];
   let position = start;
   for (const [length, gradient, routeLimit] of slices) {
@@ -129,7 +158,7 @@ function speedProfile(slices: Slice[], start: number, connection: 91 | 92, rever
       .sort((a, b) => a - b);
     for (const to of [...cuts, end]) {
       const mid = (position + to) / 2;
-      let limit = reverse ? 80 : 100;
+      let limit = initialLimit;
       for (const [at, speed] of signs) {
         if (reverse ? mid < at : mid > at) limit = speed;
         else break;
@@ -145,43 +174,78 @@ function speedProfile(slices: Slice[], start: number, connection: 91 | 92, rever
   return reverse ? segments.reverse() : segments;
 }
 
-export function splineLine(connection: 91 | 92 = 91): RailwayLine {
+function northSections(connection: 91 | 92) {
   const sections: PlanningSection[] = [];
   let start = 264.1;
   for (const [i, leg] of via91.entries()) {
     const connector = i === via91.length - 1;
     const slices = connector && connection === 92 ? lastVia92 : leg;
     const section: PlanningSection = {
-      from: points[i],
-      to: points[i + 1],
+      from: northPoints[i],
+      to: northPoints[i + 1],
       version: 2,
       source:
         'Kameňansko · Spline V2 · 2911 · TrackSpeedSign / JOP' +
         (connector ? ' · ' + connection : ''),
       tracks: connector ? 2 : 1,
       headwaySeconds: 0,
-      segments: speedProfile(slices, start, connection, false),
+      segments: speedProfile(slices, start, speedBoards(connection, false), 100, false),
     };
     sections.push(section, {
       ...section,
       from: section.to,
       to: section.from,
-      segments: speedProfile(slices, start, connection, true),
+      segments: speedProfile(slices, start, speedBoards(connection, true), 80, true),
     });
     start = Math.round((start + slices.reduce((sum, [length]) => sum + length, 0)) * 100) / 100;
   }
+  return sections;
+}
+
+function kolarovoSections() {
+  const sections: PlanningSection[] = [];
+  let start = kolarovoStart;
+  for (const [i, slices] of kolarovoSurvey.entries()) {
+    const section: PlanningSection = {
+      from: kolarovoPoints[i],
+      to: kolarovoPoints[i + 1],
+      version: 1,
+      source: 'Kameňansko · Spline V2 · 2911 · ND1 – CY1 – VE1 – KO1 · TrackSpeedSign / JOP',
+      tracks: i === 0 ? 2 : 1,
+      headwaySeconds: 0,
+      segments: speedProfile(slices, start, toKolarovo, 80, false),
+    };
+    sections.push(section, {
+      ...section,
+      from: section.to,
+      to: section.from,
+      segments: speedProfile(slices, start, toNadezdovo, 80, true),
+    });
+    start = Math.round((start + slices.reduce((sum, [length]) => sum + length, 0)) * 100) / 100;
+  }
+  return sections;
+}
+
+export function splineLine(connection: 91 | 92 = 91, id = splineLineId): RailwayLine {
+  const profile = profiles.find((p) => p.id === id);
+  if (!profile) throw new Error('Neznáma trať Spline.');
+  const sections = [
+    ...(id === kolarovoLineId ? [] : northSections(connection)),
+    ...(id === splineLineId ? [] : kolarovoSections()),
+  ];
   return {
-    id: splineLineId,
+    id,
     placeId: splinePlace,
-    name: 'Nadeždovo – Teriakovce · Spline',
-    stations: [...points].reverse(),
+    name: profile.name,
+    stations: [...profile.stations],
     sections,
   };
 }
 
 export function withSplineLine(placeId: string, lines: RailwayLine[]): RailwayLine[] {
-  if (placeId !== splinePlace || lines.some((l) => l.id === splineLineId)) return lines;
-  return [...lines, splineLine()];
+  if (placeId !== splinePlace) return lines;
+  const missing = profiles.filter((p) => !lines.some((l) => l.id === p.id));
+  return missing.length ? [...lines, ...missing.map((p) => splineLine(91, p.id))] : lines;
 }
 
 // Resolve timetable-only spellings as well as dispatch station IDs, without
@@ -197,26 +261,57 @@ const pointIds = new Map(points.map((id) => [key(id), id]));
 pointIds.set('odbsolinky', 'solinky');
 pointIds.set('povinaz', 'povina');
 pointIds.set('brekovz', 'brekov');
+pointIds.set('odbchym', 'Chym');
+for (const halt of ['vadan', 'mytna', 'stefanovo']) pointIds.set(halt + 'z', halt);
 export function splinePoint(id: string) {
   return pointIds.get(key(id));
 }
 export function splinePass(id: string) {
   const point = splinePoint(id);
-  return point === 'solinky' || point === 'ah-brekov' || point === 'ah-prilesie';
+  return (
+    point === 'solinky' || point === 'Chym' || point === 'ah-brekov' || point === 'ah-prilesie'
+  );
+}
+
+export function splineSpan(from: string, to: string) {
+  const a = points.indexOf(splinePoint(from) || ''),
+    b = points.indexOf(splinePoint(to) || '');
+  if (a < 0 || b < 0 || a === b) return [];
+  const path = points.slice(Math.min(a, b), Math.max(a, b) + 1);
+  return a > b ? path.reverse() : path;
+}
+export function splineProfileFor(stations: string[]) {
+  const ids = stations.map((id) => splinePoint(id));
+  return stations.length >= 2
+    ? profiles.find((p) => ids.every((id) => id && p.stations.includes(id)))?.id
+    : undefined;
+}
+export function usesConnector(stations: string[]) {
+  const ids = stations.map((id) => points.indexOf(splinePoint(id) || ''));
+  const split = points.indexOf('Nadezdovo');
+  return ids.some((i) => i >= 0 && i < split) && ids.some((i) => i >= split);
 }
 
 /** Concatenate all intervening spans when an express omits a timetable point. */
-export function splineSections(stations: string[], connection: 91 | 92): PlanningSection[] {
-  const line = splineLine(connection);
-  const indexes = stations.map((id) => points.indexOf(splinePoint(id) || ''));
-  if (indexes.some((i) => i < 0)) throw new Error('Trasa nie je na trati Nadeždovo – Teriakovce.');
+export function splineSections(
+  stations: string[],
+  connection: 91 | 92,
+  lineId = throughLineId,
+): PlanningSection[] {
+  const line = splineLine(connection, lineId);
+  const indexes = stations.map((id) => line.stations.indexOf(splinePoint(id) || ''));
+  if (indexes.some((i) => i < 0)) throw new Error('Trasa nie je na vybranej trati Spline.');
   return indexes.slice(1).map((b, leg) => {
     const a = indexes[leg],
       step = Math.sign(b - a);
     if (!step) throw new Error('Dva susedné body trasy sú rovnaké.');
     const spans: PlanningSection[] = [];
     for (let i = a; i !== b; i += step) {
-      spans.push(line.sections!.find((s) => s.from === points[i] && s.to === points[i + step])!);
+      spans.push(
+        line.sections!.find(
+          (s) => s.from === line.stations[i] && s.to === line.stations[i + step],
+        )!,
+      );
     }
     return {
       ...spans[0],
