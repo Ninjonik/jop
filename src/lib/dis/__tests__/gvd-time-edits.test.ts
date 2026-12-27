@@ -137,7 +137,13 @@ test('Spline recalculation respects feasible pins and rejects an impossible pass
   const timed = estimateJourney(input, line, 5).preview;
   const fixed = toggleClock(toggleClock(timed, 1, 'arrival'), 3, 'departure');
   const fresh = estimateJourney(fixed, line, 5).preview;
+  assert.deepEqual(fresh.stops, fixed.stops);
   assert.equal(fresh.stops[3].departure, fixed.stops[3].departure);
   assert.equal(fresh.stops[1].departure, fixed.stops[1].arrival);
   assert.throws(() => estimateJourney({ ...fixed, maxSpeed: 20 }, line, 5), /Uzamknut/);
+  const delayed = toggleClock(timed, 1, 'arrival');
+  Object.assign(delayed.stops[1], { arrival: '23:58:30', departure: '23:58:30' });
+  const later = estimateJourney(delayed, line, 5).preview;
+  assert.equal(later.stops[1].departure, '23:58:30');
+  assert.equal(later.stops[2].arrival, '00:00:30');
 });

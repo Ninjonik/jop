@@ -86,32 +86,89 @@ const lastVia92: Slice[] = [
   [406, 0, 100],
 ];
 
+// TrackSpeedSign boards projected onto the two selected Spline paths (metres
+// from the start of TC_platform_1). The visible face determines direction.
+// The 40 at SO_KL is for Klenov. It is not on either of these paths.
+// In travel order. On the bridge line (91) the 80/100 boards are paired.
+// On 92 the 80 starts at the end of SO1 (survey 11957.71, joined to the
+// turnout boundary to avoid a 1 cm gap) and ends at PV_21 on the way out.
+function speedBoards(connection: 91 | 92, reverse: boolean): [number, number][] {
+  return reverse
+    ? [
+        [connection === 91 ? 12492.25 : 11805.15, 100],
+        [11099.53, 80],
+        [10657.71, 100],
+        [8410.19, 70],
+        [7275.65, 100],
+        [4060.38, 80],
+        [3551.87, 100],
+      ]
+    : [
+        [751.24, 100],
+        [3551.78, 80],
+        [4057.46, 100],
+        [7275.57, 70],
+        [8410.08, 100],
+        [10657.63, 80],
+        [11099.34, 100],
+        [connection === 91 ? 12492.24 : 11957.7, 80],
+      ];
+}
+
+// Keep the tighter of the posted speed and the JOP route through the points.
+// Split in both directions at actual board locations, even within a grade.
+function speedProfile(slices: Slice[], start: number, connection: 91 | 92, reverse: boolean) {
+  const signs = speedBoards(connection, reverse);
+  const segments: PlanningSection['segments'] = [];
+  let position = start;
+  for (const [length, gradient, routeLimit] of slices) {
+    const end = Math.round((position + length) * 100) / 100;
+    const cuts = signs
+      .map(([x]) => x)
+      .filter((x) => x > position && x < end)
+      .sort((a, b) => a - b);
+    for (const to of [...cuts, end]) {
+      const mid = (position + to) / 2;
+      let limit = reverse ? 80 : 100;
+      for (const [at, speed] of signs) {
+        if (reverse ? mid < at : mid > at) limit = speed;
+        else break;
+      }
+      segments.push({
+        lengthM: Math.round((to - position) * 100) / 100,
+        gradientPermille: reverse ? -gradient : gradient,
+        speedKmh: Math.min(routeLimit, limit),
+      });
+      position = to;
+    }
+  }
+  return reverse ? segments.reverse() : segments;
+}
+
 export function splineLine(connection: 91 | 92 = 91): RailwayLine {
   const sections: PlanningSection[] = [];
+  let start = 264.1;
   for (const [i, leg] of via91.entries()) {
     const connector = i === via91.length - 1;
     const slices = connector && connection === 92 ? lastVia92 : leg;
     const section: PlanningSection = {
       from: points[i],
       to: points[i + 1],
-      version: 1,
-      source: 'Kameňansko · Spline V2 · 2911' + (connector ? ' · ' + connection : ''),
+      version: 2,
+      source:
+        'Kameňansko · Spline V2 · 2911 · TrackSpeedSign / JOP' +
+        (connector ? ' · ' + connection : ''),
       tracks: connector ? 2 : 1,
       headwaySeconds: 0,
-      segments: slices.map(([lengthM, gradientPermille, speedKmh]) => ({
-        lengthM,
-        gradientPermille,
-        speedKmh,
-      })),
+      segments: speedProfile(slices, start, connection, false),
     };
     sections.push(section, {
       ...section,
       from: section.to,
       to: section.from,
-      segments: [...section.segments]
-        .reverse()
-        .map((s) => ({ ...s, gradientPermille: -s.gradientPermille })),
+      segments: speedProfile(slices, start, connection, true),
     });
+    start = Math.round((start + slices.reduce((sum, [length]) => sum + length, 0)) * 100) / 100;
   }
   return {
     id: splineLineId,

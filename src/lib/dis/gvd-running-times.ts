@@ -16,6 +16,7 @@ export type RunningTimeResult = {
     acceleration: { speedKmh: number; seconds: number }[];
   }[];
   samples: { distanceM: number; speedKmh: number }[];
+  trackLimits: { distanceM: number; speedKmh: number }[];
 };
 type Cell = { length: number; speed: number; gradient: number; leg: number; stop: boolean };
 function effort(profile: StockProfile, speed: number): number {
@@ -71,6 +72,8 @@ export function calculateRunningTimes(
   if (train.planning?.mode === 'calibrated' && (p.quality !== 'calibrated' || !p.source.trim()))
     throw new Error('Chýba overený profil súpravy.');
   const cells: Cell[] = [];
+  const trackLimits: RunningTimeResult['trackLimits'] = [];
+  let chainage = 0;
   for (let leg = 0; leg < train.stops.length - 1; leg++) {
     const from = train.stops[leg].station,
       to = train.stops[leg + 1].station;
@@ -79,6 +82,9 @@ export function calculateRunningTimes(
     if (train.planning?.mode === 'calibrated' && !section.source.trim())
       throw new Error(`Chýba zdroj úseku ${from} – ${to}.`);
     for (const segment of section.segments) {
+      if (trackLimits.at(-1)?.speedKmh !== segment.speedKmh)
+        trackLimits.push({ distanceM: chainage, speedKmh: segment.speedKmh });
+      chainage += segment.lengthM;
       const count = Math.ceil(segment.lengthM / (consist ? 5 : 20));
       if (cells.length + count > 20000)
         throw new Error('Trasa prekračuje rozsah výpočtu (400 km pri základnom kroku).');
@@ -271,6 +277,7 @@ export function calculateRunningTimes(
     fingerprint: calculationFingerprint(train, sections),
     quality: train.planning?.mode === 'calibrated' ? 'calibrated' : 'estimated',
     samples,
+    trackLimits,
     legs: seconds.map((technicalSeconds, i) => {
       const allowanceSeconds =
         (technicalSeconds * (train.planning?.allowancePercent || 0)) / 100 +
@@ -322,7 +329,9 @@ export function applyRunningTimes(
     if (stop.lockDeparture && original[i].departureMinute < departure)
       throw new Error(`Uzamknutý odchod: ${stop.station}.`);
     minute = stop.lockDeparture ? original[i].departureMinute : departure;
-    if (stop.kind !== 'pass' || stop.lockDeparture || stop.lockArrival) exact = minute;
+    // Pinning the displayed, rounded passage must not add another rounding
+    // allowance on recalculation. A later prescribed passage still delays the run.
+    if (stop.kind !== 'pass' || minute > arrival) exact = minute;
     return { ...stop, arrival: formatMinute(actualArrival), departure: formatMinute(minute) };
   });
   if (minute - original[0].arrivalMinute >= 1440)

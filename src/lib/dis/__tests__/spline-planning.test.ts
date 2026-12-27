@@ -48,22 +48,85 @@ test('the built-in TPV line is read-only data scoped to Kameňansko, even with n
   assert.equal(railwayLineSchema.parse(line).sections?.length, 16);
 });
 
-test('both connecting tracks have complete mirrored gradients and limits through omitted points', () => {
+test('both connecting tracks preserve grades across different board positions and omitted points', () => {
   for (const connection of [91, 92] as const) {
     const through = splineSections(['Nadeždovo', 'Teriakovce'], connection)[0].segments;
     const back = splineSections([...line.stations].reverse(), connection).flatMap(
       (s) => s.segments,
     );
+    function grades(segments: typeof through) {
+      const spans: { cm: number; grade: number }[] = [];
+      for (const { lengthM, gradientPermille } of segments) {
+        const last = spans.at(-1),
+          cm = Math.round(lengthM * 100);
+        assert.ok(cm >= 100);
+        if (last && last.grade === gradientPermille) last.cm += cm;
+        else spans.push({ cm, grade: gradientPermille });
+      }
+      return spans;
+    }
     assert.deepEqual(
-      through,
-      [...back].reverse().map((s) => ({ ...s, gradientPermille: -s.gradientPermille })),
+      grades(through),
+      grades(
+        [...back].reverse().map((s) => ({
+          ...s,
+          gradientPermille: -s.gradientPermille,
+        })),
+      ),
     );
     const metres = through.reduce((m, s) => m + s.lengthM, 0);
     assert.ok(Math.abs(metres - (connection === 91 ? 14452.6 : 14164.8)) < 0.2);
-    assert.equal(Math.min(...through.map((s) => s.speedKmh)), connection === 91 ? 80 : 40);
+    assert.equal(Math.min(...through.map((s) => s.speedKmh)), connection === 91 ? 70 : 40);
   }
   assert.throws(() => splineSections(['Povina', 'Elsewhere'], 91));
   assert.throws(() => splineSections(['Povina', 'povina'], 91));
+});
+
+test('directional speed boards are distinct from JOP point speeds and the speed of the train', () => {
+  const limits = (connection: 91 | 92, reverse = false) => {
+    const train = draft(reverse, { ...os, connection });
+    const result = estimate(train).result;
+    for (const sample of result.samples) {
+      // Check every limit occupied by the consist, including the rear of the train.
+      result.trackLimits.forEach(({ distanceM, speedKmh }, i) => {
+        const end = result.trackLimits[i + 1]?.distanceM ?? Infinity;
+        if (distanceM <= sample.distanceM && end > sample.distanceM - train.trainLength)
+          assert.ok(sample.speedKmh <= speedKmh + 0.01);
+      });
+    }
+    return result.trackLimits.map((p) => [Number(p.distanceM.toFixed(2)), p.speedKmh]);
+  };
+  assert.deepEqual(limits(91), [
+    [0, 80],
+    [2224.45, 100],
+    [3617.17, 80],
+    [4058.99, 100],
+    [6306.51, 70],
+    [7441.05, 100],
+    [10656.32, 80],
+    [11164.83, 100],
+  ]);
+  assert.deepEqual(limits(91, true), [
+    [0, 100],
+    [3287.68, 80],
+    [3793.36, 100],
+    [7011.47, 70],
+    [8145.98, 100],
+    [10393.53, 80],
+    [10835.24, 100],
+    [12228.14, 80],
+  ]);
+  assert.deepEqual(limits(92).slice(0, 4), [
+    [0, 80],
+    [406, 40],
+    [557.8, 80],
+    [2623.75, 100],
+  ]);
+  assert.deepEqual(limits(92, true).slice(-3), [
+    [11591, 80],
+    [13607, 40],
+    [13758.8, 80],
+  ]);
 });
 
 test('ordered stock, loading and the maximum length are checked server-side', () => {
@@ -126,7 +189,7 @@ test('timetable preview accounts for route, load, stops, speed and reserve witho
   const light = estimate(train);
   assert.equal(JSON.stringify(train), before);
   assert.equal(light.minutes, 21);
-  assert.ok(Math.abs(light.technicalSeconds - 891) < 2);
+  assert.ok(Math.abs(light.technicalSeconds - 910) < 2);
   assert.equal(light.result.samples.at(-1)?.speedKmh, 0);
   assert.deepEqual(
     light.preview.stops.filter((s) => s.kind === 'pass').map((s) => s.station),
@@ -138,6 +201,7 @@ test('timetable preview accounts for route, load, stops, speed and reserve witho
     estimate(draft(false, { ...os, connection: 92 })).technicalSeconds > light.technicalSeconds,
   );
   const limited = estimate({ ...train, maxSpeed: 60 });
+  assert.deepEqual(limited.result.trackLimits, light.result.trackLimits);
   assert.ok(
     limited.minutes > light.minutes && limited.result.samples.every((s) => s.speedKmh <= 60.01),
   );
