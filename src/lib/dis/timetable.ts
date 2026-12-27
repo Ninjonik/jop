@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { parseCompactClock } from './clock';
 import { calendarsOverlap, planningSchema } from './gvd-planning';
+import { splineStock } from './spline-stock';
 import { trainCategorySchema } from './train-categories';
 
 export const clockSchema = z
@@ -114,6 +115,11 @@ export function unfoldStops(stops: TimetableInput['stops']): TimedStop[] {
 
 export function normalizeTimetable(input: unknown): TimetableInput {
   const parsed = timetableSchema.parse(input);
+  if (parsed.planning?.consist) {
+    const stock = splineStock(parsed.planning.consist);
+    parsed.trainLength = stock.lengthM;
+    parsed.maxSpeed = Math.min(stock.profile.maxSpeedKmh, parsed.maxSpeed);
+  }
   const stops = unfoldStops(parsed.stops);
   if (stops.at(-1)!.departureMinute - stops[0].arrivalMinute >= 1440) {
     throw new Error(
@@ -236,6 +242,7 @@ export function changeStopTime(
   field: 'arrival' | 'departure',
   time: string,
 ): TimetableInput {
+  if (timeLocked(train, index, field)) return train;
   return {
     ...train,
     stops: train.stops.map((stop, i) =>
@@ -252,7 +259,24 @@ export function changeStopTime(
   };
 }
 
-/** Preview and commit use the same event bounds, including overnight services. */
+export type ClockField = 'arrival' | 'departure';
+
+export function sharedClock(train: TimetableInput, index: number) {
+  return index === 0 || index === train.stops.length - 1 || train.stops[index].kind === 'pass';
+}
+
+export function timeLocked(train: TimetableInput, index: number, field: ClockField) {
+  const stop = train.stops[index];
+  return !!(sharedClock(train, index)
+    ? stop.lockArrival || stop.lockDeparture
+    : field === 'arrival'
+      ? stop.lockArrival
+      : stop.lockDeparture);
+}
+
+/** Preview and commit use the same event bounds, including overnight services.
+ * A linked edit shifts a contiguous run of events up to the first fixed clock.
+ * Arrival and departure are a single event at endpoints and pass points. */
 export function dragTimetablePoint(
   train: TimetableInput,
   index: number,
@@ -262,28 +286,37 @@ export function dragTimetablePoint(
 ) {
   const stops = unfoldStops(train.stops);
   const stop = stops[index];
-  const paired = index === 0 || index === stops.length - 1 || stop.kind === 'pass';
-  const arrival = paired || field === 'arrival';
-  const departure = paired || field === 'departure' || onward;
+  const paired = sharedClock(train, index);
   const minute = field === 'arrival' ? stop.arrivalMinute : stop.departureMinute;
-  const lower = arrival ? stops[index - 1]?.departureMinute : stop.arrivalMinute;
-  const upper = onward
-    ? undefined
-    : departure
-      ? stops[index + 1]?.arrivalMinute
-      : stop.departureMinute;
-  const delta = Math.max(
-    lower === undefined ? -720 : lower - minute,
-    Math.min(upper === undefined ? 720 : upper - minute, requested),
-  );
-  const offset = (i: number, event: 'arrival' | 'departure') =>
-    (i > index && onward) || (i === index && (event === 'arrival' ? arrival : departure))
-      ? delta
-      : 0;
+  const times = stops.flatMap((s) => [s.arrivalMinute, s.departureMinute]);
+  const start = index * 2 + (paired || field === 'arrival' ? 0 : 1);
+  const end = onward ? times.length : start + (paired ? 2 : 1);
+  let until = start;
+  while (
+    until < end &&
+    !timeLocked(train, Math.floor(until / 2), until % 2 ? 'departure' : 'arrival')
+  )
+    until++;
+  const duration = times.at(-1)! - times[0];
+  const min = start
+    ? times[start - 1] - times[start]
+    : until < times.length
+      ? duration - 1439.5
+      : -1440;
+  const max =
+    until < times.length ? times[until] - times[until - 1] : start ? 1439.5 - duration : 1440;
+  const delta =
+    until === start || !Number.isFinite(duration) || duration >= 1440
+      ? 0
+      : Math.max(min, Math.min(max, Math.round(requested * 2) / 2));
+  const offset = (i: number, event: ClockField) => {
+    const position = 2 * i + (event === 'departure' ? 1 : 0);
+    return position >= start && position < until ? delta : 0;
+  };
   const updated = {
     ...train,
     stops: train.stops.map((item, i) => {
-      if (i < index || (i > index && !onward)) return item;
+      if (i < index || 2 * i >= until || !delta) return item;
       return {
         ...item,
         ...(offset(i, 'arrival') ? { arrival: formatMinute(stops[i].arrivalMinute + delta) } : {}),

@@ -3,6 +3,7 @@ import { ActionFeedback } from '@/app/components/ui/DispatcherFeedback';
 import { WorkspacePage } from '@/app/components/ui/WorkspacePage';
 import type { RailwayLine } from '@/lib/dis/lines';
 import { networkPath, pointKind, type NetworkSnapshot } from '@/lib/dis/railway-network';
+import { splineLineId } from '@/lib/dis/spline-line';
 import { readTpvLayouts, reorderTpvStations, tpvLayoutSchema } from '@/lib/dis/tpv-layout';
 import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useUserPreference } from '@/lib/dis/use-user-preference';
@@ -72,7 +73,8 @@ export function TpvFullView({
   ];
   const a = first ? Math.max(0, allStations.indexOf(first)) : 0,
     b = last ? Math.max(0, allStations.indexOf(last)) : allStations.length - 1;
-  const routed = first && last && !!topology?.network;
+  const builtIn = line?.id === splineLineId;
+  const routed = first && last && !builtIn && !!topology?.network;
   const firstLeg = routed ? networkPath(topology!.network, first, via || last) : [];
   const secondLeg = routed && via ? networkPath(topology!.network, via, last) : [];
   const route =
@@ -81,10 +83,13 @@ export function TpvFullView({
         ? [...firstLeg.slice(0, -1), ...secondLeg]
         : []
       : firstLeg;
-  const routeMissing = routed && !route.length;
-  const sectionStations = (
-    routed ? route : allStations.slice(Math.min(a, b), Math.max(a, b) + 1)
-  ).filter((id) => !hidden.includes(id));
+  const viaIndex = allStations.indexOf(via);
+  const routeMissing =
+    (routed && !route.length) ||
+    (builtIn && !!via && (viaIndex < Math.min(a, b) || viaIndex > Math.max(a, b)));
+  const selectedPoints = allStations.slice(Math.min(a, b), Math.max(a, b) + 1);
+  if (builtIn && a > b) selectedPoints.reverse();
+  const sectionStations = (routed ? route : selectedPoints).filter((id) => !hidden.includes(id));
   const orderedIds = [
     ...order.filter((id) => sectionStations.includes(id)),
     ...sectionStations.filter((id) => !order.includes(id)),
@@ -246,7 +251,7 @@ export function TpvFullView({
                     className="aero-select"
                     value={field === 'first' ? first : last}
                     onChange={(e) =>
-                      field === 'first' ? setFirst(e.target.value) : setLast(e.target.value)
+                      setLayout({ [field]: e.target.value, ...(builtIn ? { order: [] } : {}) })
                     }
                   >
                     <option value="">{t('Celý úsek')}</option>
@@ -364,6 +369,7 @@ export function TpvFullView({
           live
           preferenceScope={'tpv:' + placeId + ':' + (layoutId || 'custom')}
           followStationOrder
+          splineRoute={builtIn}
           onOpenTrain={traffic.openTrain}
         />
       )}

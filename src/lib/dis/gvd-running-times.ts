@@ -1,5 +1,6 @@
 import type { PlanningSection, StockProfile } from './gvd-planning';
-import { clockMinutes, formatMinute, unfoldStops, type TimetableInput } from './timetable';
+import { splineStock } from './spline-stock';
+import { formatMinute, unfoldStops, type TimetableInput } from './timetable';
 
 export type RunningTimeResult = {
   fingerprint: string;
@@ -11,6 +12,8 @@ export type RunningTimeResult = {
     allowanceSeconds: number;
     plannedSeconds: number;
     peakSpeedKmh: number;
+    secondsToPeak: number;
+    acceleration: { speedKmh: number; seconds: number }[];
   }[];
   samples: { distanceM: number; speedKmh: number }[];
 };
@@ -43,6 +46,9 @@ export function calculationFingerprint(train: TimetableInput, sections: Planning
     train.trainLength,
     train.stops.map((s) => [s.station, s.kind, s.speedLimit]),
     train.planning?.stock,
+    ...(train.planning?.consist
+      ? [train.planning.consist, splineStock(train.planning.consist).profile.version]
+      : []),
     train.planning?.allowancePercent,
     train.planning?.allowanceSeconds,
     sections,
@@ -58,7 +64,9 @@ export function calculateRunningTimes(
   train: TimetableInput,
   sections: PlanningSection[],
 ): RunningTimeResult {
-  const p = train.planning?.stock;
+  const consist = train.planning?.consist;
+  const stock = consist && splineStock(consist);
+  const p = stock?.profile || train.planning?.stock;
   if (!p) throw new Error('Vyberte profil súpravy.');
   if (train.planning?.mode === 'calibrated' && (p.quality !== 'calibrated' || !p.source.trim()))
     throw new Error('Chýba overený profil súpravy.');
@@ -71,7 +79,7 @@ export function calculateRunningTimes(
     if (train.planning?.mode === 'calibrated' && !section.source.trim())
       throw new Error(`Chýba zdroj úseku ${from} – ${to}.`);
     for (const segment of section.segments) {
-      const count = Math.ceil(segment.lengthM / 20);
+      const count = Math.ceil(segment.lengthM / (consist ? 5 : 20));
       if (cells.length + count > 20000)
         throw new Error('Trasa prekračuje rozsah výpočtu (400 km pri základnom kroku).');
       for (let i = 0; i < count; i++)
@@ -93,6 +101,20 @@ export function calculateRunningTimes(
   }
   const positions = [0];
   for (const c of cells) positions.push(positions.at(-1)! + c.length);
+  if (stock) {
+    // Sample all vehicles against the original grades. Each cursor travels
+    // monotonically along the route, including across through points.
+    const grades = cells.map((c) => c.gradient);
+    const indexes = stock.vehicles.map(() => 0);
+    cells.forEach((cell, i) => {
+      const centre = positions[i] + cell.length / 2;
+      cell.gradient = stock.vehicles.reduce((sum, vehicle, j) => {
+        const x = centre - vehicle.offset;
+        while (positions[indexes[j] + 1] <= x) indexes[j]++;
+        return sum + grades[indexes[j]] * vehicle.share;
+      }, 0);
+    });
+  }
   // Keep a preceding restriction until the rear of the train has cleared it.
   const limits = cells.map((c, i) => {
     let limit = c.speed;
@@ -114,6 +136,11 @@ export function calculateRunningTimes(
     distance = 0;
   const seconds = new Array<number>(train.stops.length - 1).fill(0);
   const peaks = [...seconds];
+  const timesToPeak = [...seconds];
+  const accelerationTimes = seconds.map<RunningTimeResult['legs'][number]['acceleration']>(
+    () => [],
+  );
+  let launch = 0;
   const samples = [{ distanceM: 0, speedKmh: 0 }];
   for (let i = 0; i < cells.length; i++) {
     const c = cells[i];
@@ -170,7 +197,10 @@ export function calculateRunningTimes(
       (mass * p.rotatingMassFactor);
     if (speed < 0.01 && acceleration <= 0)
       throw new Error('Súprava sa v danom sklone nedokáže rozbehnúť.');
-    let next = Math.sqrt(Math.max(0, speed * speed + 2 * acceleration * c.length));
+    const squared = speed * speed + 2 * acceleration * c.length;
+    if (consist && squared <= 0 && !c.stop)
+      throw new Error('Súprava v stúpaní stratí rýchlosť. Znížte hmotnosť alebo zmeňte trasu.');
+    let next = Math.sqrt(Math.max(0, squared));
     next = Math.min(next, limits[i], c.stop ? 0 : braking[i + 1]);
     if (!c.stop && p.brakeBuildUpSeconds > 0) {
       let low = 0,
@@ -190,7 +220,10 @@ export function calculateRunningTimes(
           : Math.sqrt(
               Math.max(
                 0,
-                braking[ahead] ** 2 + (braking[ahead + 1] ** 2 - braking[ahead] ** 2) * fraction,
+                braking[ahead] ** 2 +
+                  ((consist && cells[ahead].stop ? 0 : braking[ahead + 1] ** 2) -
+                    braking[ahead] ** 2) *
+                    fraction,
               ),
             );
         if (candidate <= safe) low = candidate;
@@ -206,17 +239,33 @@ export function calculateRunningTimes(
         b = p.serviceBrakeMps2 + 9.80665 * c.gradient;
       const peak = Math.sqrt((2 * c.length) / (1 / a + 1 / b));
       dt = peak / a + peak / b;
+      timesToPeak[c.leg] = launchDelay + peak / a;
       peaks[c.leg] = Math.max(peaks[c.leg], Math.min(peak, limits[i]) * 3.6);
     } else dt = (2 * c.length) / (speed + next);
     dt += launchDelay;
     seconds[c.leg] += dt;
+    const milestones = accelerationTimes[launch];
+    for (const kmh of [40, 60, 80, 100]) {
+      if (
+        speed * 3.6 < kmh - 0.01 &&
+        next * 3.6 >= kmh - 0.01 &&
+        (milestones.at(-1)?.speedKmh || 0) < kmh
+      ) {
+        const fraction = Math.min(1, (kmh / 3.6 - speed) / (next - speed));
+        milestones.push({ speedKmh: kmh, seconds: elapsedSinceStop + dt * fraction });
+      }
+    }
     elapsedSinceStop += dt;
+    if (next > speed && next * 3.6 > peaks[c.leg] + 0.001) timesToPeak[c.leg] = seconds[c.leg];
     distance += c.length;
     peaks[c.leg] = Math.max(peaks[c.leg], speed * 3.6, next * 3.6);
     if (i % Math.max(1, Math.ceil(cells.length / 2000)) === 0 || c.stop)
       samples.push({ distanceM: distance, speedKmh: next * 3.6 });
     speed = next;
-    if (c.stop) elapsedSinceStop = 0;
+    if (c.stop) {
+      elapsedSinceStop = 0;
+      launch = c.leg + 1;
+    }
   }
   return {
     fingerprint: calculationFingerprint(train, sections),
@@ -233,6 +282,8 @@ export function calculateRunningTimes(
         allowanceSeconds,
         plannedSeconds: technicalSeconds + allowanceSeconds,
         peakSpeedKmh: peaks[i],
+        secondsToPeak: timesToPeak[i],
+        acceleration: accelerationTimes[i],
       };
     }),
   };
@@ -254,18 +305,24 @@ export function applyRunningTimes(
     throw new Error('Výpočet nepatrí k tejto trase. Prepočítajte jazdné časy.');
   const original = unfoldStops(train.stops);
   let minute = original[0].departureMinute;
+  let exact = minute;
   const stops = train.stops.map((stop, i) => {
     if (i === 0) return { ...stop };
-    const arrival = minute + Math.ceil(result.legs[i - 1].plannedSeconds / 60);
-    if (stop.lockArrival && original[i].arrivalMinute < arrival)
+    const run = result.legs[i - 1].plannedSeconds / 60;
+    exact += run;
+    // Keep fractional time through junctions and automatic block posts.
+    const arrival = train.planning?.consist ? Math.ceil(exact * 2) / 2 : minute + Math.ceil(run);
+    const fixedArrival = stop.lockArrival || (stop.kind === 'pass' && stop.lockDeparture);
+    if (fixedArrival && original[i].arrivalMinute < arrival)
       throw new Error(`Uzamknutý príchod: ${stop.station}.`);
-    const actualArrival = stop.lockArrival ? original[i].arrivalMinute : arrival;
+    const actualArrival = fixedArrival ? original[i].arrivalMinute : arrival;
     const dwell =
       stop.kind === 'pass' ? 0 : original[i].departureMinute - original[i].arrivalMinute;
     const departure = actualArrival + dwell;
     if (stop.lockDeparture && original[i].departureMinute < departure)
       throw new Error(`Uzamknutý odchod: ${stop.station}.`);
     minute = stop.lockDeparture ? original[i].departureMinute : departure;
+    if (stop.kind !== 'pass' || stop.lockDeparture || stop.lockArrival) exact = minute;
     return { ...stop, arrival: formatMinute(actualArrival), departure: formatMinute(minute) };
   });
   if (minute - original[0].arrivalMinute >= 1440)
@@ -279,21 +336,4 @@ export function applyRunningTimes(
   };
 }
 export { parseCompactClock } from './clock';
-export function shiftFromStop(
-  train: TimetableInput,
-  index: number,
-  minutes: number,
-): TimetableInput {
-  return {
-    ...train,
-    stops: train.stops.map((s, i) =>
-      i < index
-        ? s
-        : {
-            ...s,
-            arrival: formatMinute(clockMinutes(s.arrival) + minutes),
-            departure: formatMinute(clockMinutes(s.departure) + minutes),
-          },
-    ),
-  };
-}
+export { shiftFromStop } from './gvd-time-edits';

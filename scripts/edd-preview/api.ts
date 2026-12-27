@@ -27,6 +27,8 @@ import {
 } from '@/lib/dis/edd-journal';
 import { seedRailwayNetwork } from '@/lib/dis/railway-network';
 import { invalidateDisReads } from '@/lib/dis/read-cache';
+import { splineLine } from '@/lib/dis/spline-line';
+import { estimateJourney, splinePattern, withConsist } from '@/lib/dis/spline-planning';
 import type { Timetable } from '@/lib/dis/timetable';
 const sessionId = 'edd-preview';
 const rows: EddEntry[] = [];
@@ -120,6 +122,21 @@ const timetables: Timetable[] = [
     ],
   },
 ];
+if (new URLSearchParams(location.search).has('spline')) {
+  const line = splineLine();
+  const draft = withConsist(
+    {
+      trainNumber: '3152',
+      trainType: 'Os',
+      maxSpeed: 100,
+      trainLength: 114,
+      stops: splinePattern(line, false, '15:03', 1),
+    },
+    { locomotive: '750', wagons: ['B', 'B', 'B'], connection: 91 },
+    100,
+  );
+  timetables.push({ $id: 'preview-3152', ...estimateJourney(draft, line, 5).preview });
+}
 for (const row of rows) {
   const train = timetables.find((t) => t.trainNumber === row.trainNumber)!;
   const index = train.stops.findIndex((s) => s.station === row.stationId);
@@ -275,6 +292,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
   if (path === '/api/dis/lines')
     return {
       lines: [
+        splineLine(),
         {
           id: '52a915da-d070-4b08-b742-3a2d806ae258',
           placeId: '113144512557419',

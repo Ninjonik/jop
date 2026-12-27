@@ -1,5 +1,6 @@
 import type { RailwayLine } from '@/lib/dis/lines';
 import { railwayLineSchema } from '@/lib/dis/lines';
+import { splineLineId, splinePlace, withSplineLine } from '@/lib/dis/spline-line';
 import { kamenanskoTransportPoints } from '@/lib/dis/transport-points';
 import { isPublicStation } from '@/lib/station/visibility';
 import { z } from 'zod';
@@ -14,13 +15,21 @@ async function collection() {
 }
 export async function loadLines(placeId: string) {
   if (!/^[1-9]\d{0,31}$/.test(placeId)) throw new DisError(400, 'Vyberte platné miesto.');
-  return (await collection())
+  const lines = await (
+    await collection()
+  )
     .find({ placeId, universeId: getDisUniverseId() })
     .sort({ name: 1 })
     .toArray();
+  return withSplineLine(placeId, lines);
+}
+function checkEditable({ placeId, id }: { placeId: string; id: string }) {
+  if (placeId === splinePlace && id === splineLineId)
+    throw new DisError(400, 'Vstavaný profil Spline je iba na čítanie.');
 }
 export async function saveLine(body: unknown) {
   const line = railwayLineSchema.parse(body);
+  checkEditable(line);
   const template = await getDisPlaceTemplate(line.placeId);
   const stations = new Set(
     template?.schema.stations.filter((s) => isPublicStation(s.stationId)).map((s) => s.stationId),
@@ -42,6 +51,7 @@ export async function deleteLine(body: unknown) {
   const input = z
     .object({ id: z.uuid(), placeId: z.string().regex(/^[1-9]\d{0,31}$/) })
     .parse(body);
+  checkEditable(input);
   await (
     await collection()
   ).deleteOne({ id: input.id, placeId: input.placeId, universeId: getDisUniverseId() });

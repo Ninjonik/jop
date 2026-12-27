@@ -1,58 +1,18 @@
 'use client';
-import { parseCompactClock } from '@/lib/dis/gvd-running-times';
 import {
-  clockMinutes,
-  clockSchema,
-  formatDwell,
-  formatMinute,
-  type TimetableInput,
-} from '@/lib/dis/timetable';
+  editTime,
+  pasteCells,
+  stepTime,
+  timeValue,
+  toggleClock,
+  type TimeColumn,
+} from '@/lib/dis/gvd-time-edits';
+import { sharedClock, timeLocked, type TimetableInput } from '@/lib/dis/timetable';
 import { useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ClipboardEvent } from 'react';
 import { AeroAutocomplete } from '../ui/AeroAutocomplete';
-
-function DwellInput({
-  value,
-  disabled,
-  label,
-  cell,
-  onChange,
-}: {
-  value: number;
-  disabled: boolean;
-  label: string;
-  cell: string;
-  onChange: (minutes: number) => void;
-}) {
-  const [editing, setEditing] = useState<string | null>(null);
-  return (
-    <input
-      className="aero-input"
-      aria-label={label}
-      data-cell={cell}
-      disabled={disabled}
-      inputMode="decimal"
-      title="0⁵ = 30 s · 1⁵ = 1 min 30 s"
-      value={editing ?? formatDwell(value)}
-      onFocus={() => setEditing(String(value))}
-      onBlur={() => setEditing(null)}
-      onChange={(event) => {
-        const text = event.target.value;
-        setEditing(text);
-        const minutes = Number(text.replace(',', '.').replace('⁵', '.5'));
-        if (
-          text.trim() &&
-          Number.isFinite(minutes) &&
-          minutes >= 0 &&
-          minutes < 1440 &&
-          Number.isInteger(minutes * 2)
-        )
-          onChange(minutes);
-      }}
-    />
-  );
-}
+import { GvdClockInput, GvdTimeLock } from './GvdClockInput';
 
 export function GvdStopGrid({
   train,
@@ -67,6 +27,77 @@ export function GvdStopGrid({
 }) {
   const t = useTranslation();
   const [showDetails, setShowDetails] = useState(false);
+  const [linkedOverride, setLinked] = useState<boolean>();
+  const linked = linkedOverride ?? !!train.planning?.consist;
+  const [message, setMessage] = useState('');
+  const [focused, setFocused] = useState<{ index: number; field: TimeColumn }>({
+    index: 0,
+    field: 'departure',
+  });
+  const target =
+    focused.index >= train.stops.length ||
+    (focused.field === 'dwell' && sharedClock(train, focused.index))
+      ? { index: 0, field: 'departure' as const }
+      : focused;
+  function apply(action: () => TimetableInput) {
+    if (disabled) return;
+    try {
+      const next = action();
+      setMessage('');
+      onChange(next);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
+  }
+  function paste(
+    e: ClipboardEvent<HTMLInputElement>,
+    index: number,
+    field: 'arrival' | 'departure' | 'track' | 'notes',
+  ) {
+    const text = e.clipboardData.getData('text');
+    if (!text.includes('\t') && !text.includes('\n')) return;
+    e.preventDefault();
+    apply(() => pasteCells(train, index, field, text));
+  }
+  function renderTime(index: number, field: TimeColumn, col: number) {
+    const hidden =
+      (index === 0 && field === 'arrival') ||
+      (index === train.stops.length - 1 && field === 'departure');
+    const mirror = index > 0 && field === 'departure' && sharedClock(train, index);
+    const locked = timeLocked(train, index, field === 'arrival' ? 'arrival' : 'departure');
+    const label = (field === 'dwell' ? t('Pobyt') : t(field)) + ' ' + (index + 1);
+    const value = timeValue(train, index, field);
+    return (
+      <div className="gvd-time-cell" data-fixed={locked && !hidden}>
+        <GvdClockInput
+          label={label}
+          cell={`${index}:${col}`}
+          value={hidden ? '' : typeof value === 'number' && !Number.isFinite(value) ? 0 : value}
+          disabled={
+            disabled ||
+            hidden ||
+            mirror ||
+            locked ||
+            (field === 'dwell' && sharedClock(train, index))
+          }
+          onSelect={() => setFocused({ index, field })}
+          onPaste={field === 'dwell' ? undefined : (e) => paste(e, index, field)}
+          onCommit={(input) => apply(() => editTime(train, index, field, input, linked))}
+        />
+        {field !== 'dwell' && !hidden && !mirror && (
+          <GvdTimeLock
+            locked={locked}
+            label={(locked ? t('Odomknúť čas') : t('Uzamknúť čas')) + ' · ' + label}
+            disabled={disabled}
+            onToggle={() => {
+              setFocused({ index, field });
+              apply(() => toggleClock(train, index, field));
+            }}
+          />
+        )}
+      </div>
+    );
+  }
   const table = useRef<HTMLTableElement>(null);
   const update = (row: number, patch: Partial<TimetableInput['stops'][number]>) =>
     onChange({
@@ -91,14 +122,58 @@ export function GvdStopGrid({
   };
   return (
     <>
-      <label className="gvd-grid-options">
-        <input
-          type="checkbox"
-          checked={showDetails}
-          onChange={(e) => setShowDetails(e.target.checked)}
-        />
-        {t('Poznámky a druh zastavenia')}
-      </label>
+      <div className="gvd-grid-options">
+        <label>
+          <input
+            type="checkbox"
+            checked={showDetails}
+            onChange={(e) => setShowDetails(e.target.checked)}
+          />
+          {t('Poznámky a druh zastavenia')}
+        </label>
+        <label title={t('Posun končí pred prvým uzamknutým časom. Pol minúty zadajte ako 0,5.')}>
+          <input
+            type="checkbox"
+            disabled={disabled}
+            checked={linked}
+            onChange={(e) => setLinked(e.target.checked)}
+          />
+          {t('Posúvať aj ďalšie časy')}
+        </label>
+        <div className="gvd-step-controls">
+          <span>
+            {getStationDisplayName(train.stops[target.index].station) || target.index + 1} ·{' '}
+            {target.field === 'dwell' ? t('Pobyt') : t(target.field)}
+          </span>
+          {[-1, -0.5, 0.5, 1].map((minutes) => (
+            <button
+              type="button"
+              className="aero-btn"
+              key={minutes}
+              disabled={
+                disabled ||
+                timeLocked(
+                  train,
+                  target.index,
+                  target.field === 'arrival' ? 'arrival' : 'departure',
+                ) ||
+                (target.field === 'dwell' &&
+                  Number(timeValue(train, target.index, 'dwell')) + minutes < 0)
+              }
+              onClick={() =>
+                apply(() => stepTime(train, target.index, target.field, minutes, linked))
+              }
+            >
+              {(minutes > 0 ? '+' : '−') + (Math.abs(minutes) === 1 ? '1 min' : '30 s')}
+            </button>
+          ))}
+        </div>
+      </div>
+      {message && (
+        <div role="alert" className="gvd-time-warning">
+          {t(message)}
+        </div>
+      )}
       <div className="gvd-grid-scroll gvd-simple-grid">
         <table
           className="aero-grid gvd-sheet"
@@ -112,13 +187,20 @@ export function GvdStopGrid({
             )
               return;
             const [row, column] = input.dataset.cell.split(':').map(Number);
-            const next = table.current?.querySelector<HTMLInputElement>(
-              `input[data-cell="${row + (e.key === 'ArrowUp' ? -1 : 1)}:${column}"]`,
-            );
-            if (next) {
+            const direction = e.key === 'ArrowUp' ? -1 : 1;
+            for (let i = row + direction; i >= 0 && i < train.stops.length; i += direction) {
+              const next = table.current?.querySelector<HTMLInputElement>(
+                `input[data-cell="${i}:${column}"]:not(:disabled)`,
+              );
+              if (!next) continue;
               e.preventDefault();
               next.focus();
               next.select();
+              return;
+            }
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              input.blur();
             }
           }}
         >
@@ -173,36 +255,16 @@ export function GvdStopGrid({
                   (field, col) =>
                     !showDetails && (field === 'kind' || field === 'notes') ? null : (
                       <td key={field}>
-                        {field === 'dwell' ? (
-                          <DwellInput
-                            value={
-                              clockSchema.safeParse(stop.arrival).success &&
-                              clockSchema.safeParse(stop.departure).success
-                                ? (clockMinutes(stop.departure) -
-                                    clockMinutes(stop.arrival) +
-                                    1440) %
-                                  1440
-                                : 0
-                            }
-                            disabled={
-                              disabled ||
-                              index === 0 ||
-                              index === train.stops.length - 1 ||
-                              stop.kind === 'pass'
-                            }
-                            label={`${t('Pobyt')} ${index + 1}`}
-                            cell={`${index}:${col}`}
-                            onChange={(minutes) => {
-                              if (clockSchema.safeParse(stop.arrival).success)
-                                update(index, {
-                                  departure: formatMinute(clockMinutes(stop.arrival) + minutes),
-                                });
-                            }}
-                          />
+                        {field === 'dwell' || field === 'arrival' || field === 'departure' ? (
+                          renderTime(index, field, col)
                         ) : field === 'kind' ? (
                           <select
                             className="aero-select"
-                            disabled={disabled}
+                            disabled={
+                              disabled ||
+                              timeLocked(train, index, 'arrival') ||
+                              timeLocked(train, index, 'departure')
+                            }
                             value={stop.kind || 'stop'}
                             aria-label={t('Druh zastavenia')}
                             onChange={(e) =>
@@ -221,68 +283,13 @@ export function GvdStopGrid({
                         ) : (
                           <input
                             className="aero-input"
-                            disabled={
-                              disabled ||
-                              (index === 0 && field === 'arrival') ||
-                              (index === train.stops.length - 1 && field === 'departure') ||
-                              (stop.kind === 'pass' && field === 'departure' && index > 0)
-                            }
+                            disabled={disabled}
                             data-cell={`${index}:${col}`}
                             aria-label={`${t(field)} ${index + 1}`}
-                            inputMode={field === 'track' || field === 'notes' ? 'text' : 'numeric'}
                             placeholder="—"
-                            value={
-                              (index === 0 && field === 'arrival') ||
-                              (index === train.stops.length - 1 && field === 'departure')
-                                ? ''
-                                : stop[field] || ''
-                            }
-                            onBlur={(e) => {
-                              if (field === 'arrival' || field === 'departure') {
-                                const value = parseCompactClock(e.target.value);
-                                if (value !== e.target.value)
-                                  update(index, {
-                                    [field]: value,
-                                    ...(stop.kind === 'pass' && field === 'arrival'
-                                      ? { departure: value }
-                                      : {}),
-                                  });
-                              }
-                            }}
-                            onChange={(e) => {
-                              update(index, {
-                                [field]: e.target.value,
-                                ...(stop.kind === 'pass' && field === 'arrival'
-                                  ? { departure: e.target.value }
-                                  : {}),
-                              });
-                            }}
-                            onPaste={(e) => {
-                              if (disabled) return;
-                              const text = e.clipboardData.getData('text');
-                              if (!text.includes('\t') && !text.includes('\n')) return;
-                              e.preventDefault();
-                              const fields = ['arrival', 'departure', 'track', 'notes'] as const;
-                              const start = fields.indexOf(field as (typeof fields)[number]);
-                              if (start < 0) return;
-                              const rows = text.replace(/\r?\n$/, '').split(/\r?\n/);
-                              if (rows.length + index > 100) return;
-                              const stops = train.stops.map((s) => ({ ...s }));
-                              rows.forEach((line, r) => {
-                                if (!stops[index + r]) return;
-                                line.split('\t').forEach((value, c) => {
-                                  const key = fields[start + c];
-                                  if (key)
-                                    stops[index + r][key] =
-                                      key === 'arrival' || key === 'departure'
-                                        ? parseCompactClock(value)
-                                        : value;
-                                });
-                              });
-                              stops[0].arrival = stops[0].departure;
-                              stops[stops.length - 1].departure = stops[stops.length - 1].arrival;
-                              onChange({ ...train, stops });
-                            }}
+                            value={stop[field] || ''}
+                            onChange={(e) => update(index, { [field]: e.target.value })}
+                            onPaste={(e) => paste(e, index, field)}
                           />
                         )}
                       </td>

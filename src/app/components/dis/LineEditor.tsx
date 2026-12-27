@@ -2,6 +2,7 @@
 import { ActionFeedback } from '@/app/components/ui/DispatcherFeedback';
 import { disFetch } from '@/lib/dis/api-client';
 import type { RailwayLine } from '@/lib/dis/lines';
+import { splineLineId } from '@/lib/dis/spline-line';
 import { useDisResource } from '@/lib/dis/use-dis-resource';
 import { useTranslation } from '@/lib/i18n/client';
 import { useState } from 'react';
@@ -55,12 +56,19 @@ export function LineEditor({
       <summary>{t('Trate a poradie staníc')}</summary>
       <ActionFeedback message={t(error || notice)} error />
       <div className="ribbon-bar flex-wrap">
-        {value.lines.map((line) => (
-          <button className="aero-btn" key={line.id} disabled={busy} onClick={() => setDraft(line)}>
-            <AeroIcon name="network" />
-            {line.name}
-          </button>
-        ))}
+        {value.lines
+          .filter((line) => line.id !== splineLineId)
+          .map((line) => (
+            <button
+              className="aero-btn"
+              key={line.id}
+              disabled={busy}
+              onClick={() => setDraft(line)}
+            >
+              <AeroIcon name="network" />
+              {line.name}
+            </button>
+          ))}
         <button
           className="aero-btn"
           disabled={busy}

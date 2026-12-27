@@ -1,5 +1,6 @@
 import { calculateRunningTimes, calculationFingerprint } from './gvd-running-times';
 import type { RailwayLine } from './lines';
+import { sectionsForTrain } from './spline-planning';
 import {
   checkTimetableConflicts,
   timetableWindowsOverlap,
@@ -31,7 +32,47 @@ export function validateGvdPlan(
       location,
       message,
     });
-  if (!train.planning || train.planning.daily || train.planning.status === 'retired') return report;
+  if (!train.planning || train.planning.status === 'retired') return report;
+  if (train.planning.daily) {
+    if (train.planning.consist && train.planning.lineId) {
+      try {
+        const profile = sectionsForTrain(train, line);
+        const result = calculateRunningTimes(train, profile);
+        if (
+          train.planning.mode === 'estimated' &&
+          result.fingerprint !== train.planning.calculationFingerprint
+        )
+          add(
+            'warnings',
+            train.trainNumber,
+            'Technické podklady sa zmenili. Prepočítajte jazdné časy.',
+          );
+        // Half-minute passage times are rounded cumulatively. Check the
+        // interval between actual stops, not each rounded block timestamp.
+        let run = 0,
+          start = 0;
+        result.legs.forEach((leg, i) => {
+          run += leg.technicalSeconds;
+          if (stops[i + 1].kind === 'pass' && i + 2 < stops.length) return;
+          if ((stops[i + 1].arrivalMinute - stops[start].departureMinute) * 60 + 1 < run)
+            add(
+              'warnings',
+              stops[start].station + ' – ' + leg.to,
+              'Jazdný čas je kratší ako odhad Spline.',
+            );
+          run = 0;
+          start = i + 1;
+        });
+      } catch (error) {
+        add(
+          'warnings',
+          train.trainNumber,
+          error instanceof Error ? error.message : 'Výpočet nie je dostupný.',
+        );
+      }
+    }
+    return report;
+  }
   for (const stop of stops) {
     if (stop.kind === 'pass' && stop.departureMinute !== stop.arrivalMinute)
       add('conflicts', stop.station, `${stop.station}: prejazd nesmie obsahovať pobyt.`);

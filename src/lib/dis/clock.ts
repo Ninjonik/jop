@@ -48,7 +48,14 @@ export type SessionClockSnapshot = {
 };
 
 export function parseCompactClock(value: string): string {
-  const compact = value.trim().replace('.', ':');
+  const text = value.trim();
+  // Half-minute booklet notation, six digit entry and a one-digit hour.
+  const half = text.match(/^(\d{3,4}|\d{1,2}[:.]\d{2})(?:⁵|[.,]5)$/);
+  if (half) return parseCompactClock(half[1]) + ':30';
+  const seconds = text.match(/^(\d{1,2}):?(\d{2}):?(00|30)$/);
+  if (seconds)
+    return seconds[1].padStart(2, '0') + ':' + seconds[2] + (seconds[3] === '30' ? ':30' : '');
+  const compact = text.replace('.', ':');
   if (/^\d{3,4}$/.test(compact)) {
     const p = compact.padStart(4, '0');
     return `${p.slice(0, 2)}:${p.slice(2)}`;

@@ -149,7 +149,7 @@ export function seedRailwayNetwork(placeId: string): RailwayNetwork {
   const links: [number, number, 1 | 2][] = [
     [0, 1, 1],
     [1, 3, 1],
-    [3, 4, 1],
+    [3, 4, 2],
     [0, 2, 2],
     [2, 4, 2],
     [4, 5, 2],
@@ -169,6 +169,7 @@ export function seedRailwayNetwork(placeId: string): RailwayNetwork {
   return {
     points: rows.map(([id, name, x, y]) => ({
       id,
+      ...(id === 'solinky' ? { workplaceId: 'nadezdovo' } : {}),
       name,
       x,
       y,
@@ -180,7 +181,8 @@ export function seedRailwayNetwork(placeId: string): RailwayNetwork {
       from: rows[a][0],
       to: rows[b][0],
       tracks,
-      block: 'unknown',
+      block: a >= 6 && a <= 12 ? 'AH' : 'unknown',
+      ...(a === 3 && b === 4 ? { connecting: true, oddTrackNumber: 91, evenTrackNumber: 92 } : {}),
       against: false,
     })),
   };

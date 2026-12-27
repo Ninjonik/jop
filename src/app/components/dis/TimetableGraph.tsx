@@ -1,21 +1,21 @@
 'use client';
 import type { EddEntry } from '@/lib/dis/edd';
 import { recordedEddTimeSchema } from '@/lib/dis/edd';
-import { parseCompactClock } from '@/lib/dis/gvd-running-times';
+import { editTime } from '@/lib/dis/gvd-time-edits';
 import { downloadGvd } from '@/lib/dis/gvd-tools';
 import { pointKind } from '@/lib/dis/railway-network';
 import type { EddRecord } from '@/lib/dis/records';
+import { splinePoint } from '@/lib/dis/spline-line';
 import {
   alignClockMinute,
-  changeStopTime,
   checkTimetableConflicts,
   clockMinutes,
   clockSchema,
   completeEndpointTimes,
   dragTimetablePoint,
   formatMinute,
-  shiftTimetable,
   stationKey,
+  timeLocked,
   unfoldStops,
   type Timetable,
   type TimetableInput,
@@ -38,6 +38,7 @@ import { getStationDisplayName } from '@/lib/station/display-name';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AeroIcon } from '../ui/AeroIcon';
+import { GvdClockInput } from './GvdClockInput';
 import { useTrainWorkspace } from './TrainWorkspace';
 
 export function TimetableGraph({
@@ -53,6 +54,7 @@ export function TimetableGraph({
   preferenceScope = 'graph',
   live = false,
   followStationOrder = false,
+  splineRoute = false,
   onOpenTrain,
 }: {
   trains: Timetable[];
@@ -67,6 +69,7 @@ export function TimetableGraph({
   preferenceScope?: string;
   live?: boolean;
   followStationOrder?: boolean;
+  splineRoute?: boolean;
   onOpenTrain?: (number: string) => void;
 }) {
   const t = useTranslation();
@@ -145,6 +148,7 @@ export function TimetableGraph({
   const [hover, setHover] = useState('');
   const [overlap, setOverlap] = useState<{ x: number; y: number; ids: string[] } | null>(null);
   const [onward, setOnward] = useState(false);
+  const [clockError, setClockError] = useState('');
   const [gesture] = useState(() => {
     let dragged = false;
     return {
@@ -163,8 +167,10 @@ export function TimetableGraph({
   const activeId = editableId || selectedTrainId;
   const activeTrain = trains.find((train) => train.$id === activeId);
   const categories = [...new Set(trains.map((train) => train.trainType))];
-  const stationIndex = (id: string) =>
-    stations.findIndex((station) => stationKey(station.stationId) === stationKey(id));
+  // Resolve timetable aliases for this profile without rewriting persisted IDs.
+  const graphKey = (id: string) => (splineRoute ? splinePoint(id) : undefined) ?? stationKey(id);
+  const rowById = new Map(stations.map((station, i) => [graphKey(station.stationId), i]));
+  const stationIndex = (id: string) => rowById.get(graphKey(id)) ?? -1;
   const stationScale = Math.max(40, Math.min(180, preferences.stationScale));
   const setStationScale = (stationScale: number) => setPreferences({ stationScale });
   const snapMinutes = Math.max(0.5, Math.min(30, preferences.snapMinutes));
@@ -227,8 +233,14 @@ export function TimetableGraph({
   } | null>(null);
   const draggingTrain = drag && trains.find((t) => t.$id === drag.trainId);
   const preview =
-    drag?.stop !== undefined && draggingTrain
-      ? dragTimetablePoint(draggingTrain, drag.stop, drag.field!, dragDelta, onward)
+    drag && draggingTrain
+      ? dragTimetablePoint(
+          draggingTrain,
+          drag.stop ?? 0,
+          drag.field ?? 'departure',
+          dragDelta,
+          drag.stop === undefined || onward,
+        )
       : null;
   const validSchedules = useMemo(
     () =>
@@ -337,8 +349,8 @@ export function TimetableGraph({
           : stationPositions![id] - minDistance) /
           (maxDistance - minDistance)) *
           (height - 100)
-      : 60 + stations.findIndex((s) => stationKey(s.stationId) === stationKey(id)) * stationSpacing;
-  const visible = (id: string) => stations.some((s) => stationKey(s.stationId) === stationKey(id));
+      : 60 + stationIndex(id) * stationSpacing;
+  const visible = (id: string) => stationIndex(id) >= 0;
   const actual = (train: Timetable) =>
     records.filter(
       (r) =>
@@ -520,11 +532,14 @@ export function TimetableGraph({
           snapMinutes,
       ) * snapMinutes;
     if (!delta) return;
-    if (start.stop === undefined) onEdit(shiftTimetable(train, delta));
-    else {
-      const result = dragTimetablePoint(train, start.stop, start.field!, delta, onward);
-      if (result.delta) onEdit(result.updated);
-    }
+    const result = dragTimetablePoint(
+      train,
+      start.stop ?? 0,
+      start.field ?? 'departure',
+      delta,
+      start.stop === undefined || onward,
+    );
+    if (result.delta) onEdit(result.updated);
   }
   return (
     <div className="timetable-graph">
@@ -616,6 +631,7 @@ export function TimetableGraph({
           </button>
         )}
         {preferenceError && <span role="status">{t(preferenceError)}</span>}
+        {clockError && <span role="alert">{t(clockError)}</span>}
         <button
           className="aero-btn"
           onClick={() => {
@@ -1283,7 +1299,7 @@ export function TimetableGraph({
                     actual(train)
                       .filter(
                         (r) =>
-                          stationKey(r.stationId) === stationKey(stop.station) &&
+                          graphKey(r.stationId) === graphKey(stop.station) &&
                           (!(r as EddEntry).timetableId ||
                             (r as EddEntry).timetableId === train.$id),
                       )
@@ -1321,11 +1337,6 @@ export function TimetableGraph({
                                 )
                               : points,
                           )}
-                          transform={
-                            drag.stop === undefined
-                              ? `translate(${dragDelta * timeScale} 0)`
-                              : undefined
-                          }
                           stroke={color}
                           strokeWidth={4}
                           strokeDasharray="5 3"
@@ -1628,30 +1639,29 @@ export function TimetableGraph({
                     </td>
                     {(['arrival', 'departure'] as const).map((field) => (
                       <td key={field}>
-                        <input
-                          className="aero-input"
-                          aria-label={t(field) + ' ' + (index + 1)}
+                        <GvdClockInput
+                          label={t(field) + ' ' + (index + 1)}
                           disabled={
                             !onEdit ||
+                            timeLocked(activeTrain, index, field) ||
                             (index === 0 && field === 'arrival') ||
                             (index === activeTrain.stops.length - 1 && field === 'departure') ||
                             activeTrain.$id !== editableId ||
                             (stop.kind === 'pass' && field === 'departure' && index > 0)
                           }
-                          placeholder="—"
                           value={
                             (index === 0 && field === 'arrival') ||
                             (index === activeTrain.stops.length - 1 && field === 'departure')
                               ? ''
                               : stop[field]
                           }
-                          onChange={(event) =>
-                            onEdit?.(changeStopTime(activeTrain, index, field, event.target.value))
-                          }
-                          onBlur={(event) => {
-                            const time = parseCompactClock(event.target.value);
-                            if (time !== event.target.value)
-                              onEdit?.(changeStopTime(activeTrain, index, field, time));
+                          onCommit={(input) => {
+                            try {
+                              onEdit?.(editTime(activeTrain, index, field, input, onward));
+                              setClockError('');
+                            } catch (error) {
+                              setClockError(error instanceof Error ? error.message : String(error));
+                            }
                           }}
                         />
                       </td>

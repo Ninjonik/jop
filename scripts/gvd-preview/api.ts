@@ -6,6 +6,7 @@ import {
   seedRailwayNetwork,
   type NetworkSnapshot,
 } from '@/lib/dis/railway-network';
+import { withSplineLine } from '@/lib/dis/spline-line';
 import {
   checkTimetableConflicts,
   formatMinute,
@@ -115,7 +116,7 @@ export async function disFetch<T>(url: string, init: RequestInit = {}): Promise<
         lines = [...lines.filter((item) => item.id !== line.id), line];
       }
     }
-    response = { lines: structuredClone(lines) };
+    response = { lines: withSplineLine(placeId, structuredClone(lines)) };
   } else if (
     path === '/api/dis/timetables' ||
     path === '/api/dis/timetables/check' ||

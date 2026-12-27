@@ -43,7 +43,12 @@ test('the receiving journal starts on acceptance, unaffected by timetable order'
 test('connecting tracks use explicit paired labels and never copy remote state back', async () => {
   const n = seedRailwayNetwork('113144512557419');
   const s = n.sections.find((s) => s.from === 'solinky' && s.to === 'nadezdovo')!;
-  Object.assign(s, { tracks: 2, oddTrackNumber: 91, evenTrackNumber: 92, connecting: true });
+  assert.equal(s.tracks, 2);
+  assert.equal(s.connecting, true);
+  assert.deepEqual([s.oddTrackNumber, s.evenTrackNumber], [91, 92]);
+  assert.equal(n.points.find((p) => p.id === 'solinky')!.workplaceId, 'nadezdovo');
+  // A connector without its common operating workplace must still be rejected.
+  delete n.points.find((p) => p.id === 'solinky')!.workplaceId;
   assert.equal(railwayNetworkSchema.safeParse(n).success, false);
   n.points.find((p) => p.id === 'solinky')!.workplaceId = 'nadezdovo';
   const ids = ['solinky', 'nadezdovo'];

@@ -62,6 +62,10 @@ function Preview() {
                 placeId: '113144512557419',
                 name: 'Kameňansko',
                 stations: [
+                  { stationId: 'Teriakovce', name: 'Teriakovce' },
+                  { stationId: 'TeriakovskeKlacany', name: 'Teriakovské Kľačany' },
+                  { stationId: 'Ranciska', name: 'Rančiská' },
+                  { stationId: 'Nadezdovo', name: 'Nadeždovo' },
                   { stationId: 'kolarovo', name: 'Kolárovo' },
                   { stationId: 'vesele', name: 'Veselé' },
                   { stationId: 'hlavna', name: 'Kameňansko hlavná stanica' },

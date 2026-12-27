@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { consistSchema } from './spline-stock';
 
 const date = z
   .string()
@@ -127,6 +128,7 @@ export const planningSchema = z
     allowanceSeconds: z.number().min(0).max(3600),
     turnaroundMinutes: z.number().min(0).max(1440),
     stock: stockProfileSchema.optional(),
+    consist: consistSchema.optional(),
     booklet: z
       .object({
         locomotive: z.string().max(100).optional(),
@@ -137,6 +139,10 @@ export const planningSchema = z
       .optional(),
     calculationFingerprint: z.string().max(100).optional(),
   })
+  .refine(
+    (p) => !p.consist || (!p.stock && p.mode !== 'calibrated'),
+    'Súprava Spline používa vlastný odhad.',
+  )
   .refine((p) => p.validFrom <= p.validTo, 'Koniec platnosti predchádza začiatku.')
   .refine(
     (p) => (Date.parse(p.validTo) - Date.parse(p.validFrom)) / 86400000 <= 740,

@@ -19,6 +19,8 @@ export const kamenanskoTransportPoints = [
   ['lubina', 'Lubina'],
   ['strezenice', 'Streženice'],
   ['povina', 'Povina z'],
+  ['ah-prilesie', 'AH Prílesie'],
+  ['ah-brekov', 'AH Brekov'],
   ['ranciska', 'Rančiská'],
   ['brekov', 'Brekov z'],
   ['teriakovske-klacany', 'Teriakovské Kľačany'],

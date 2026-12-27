@@ -1,5 +1,6 @@
 import { newPlanning } from './gvd-planning';
 import type { RailwayLine } from './lines';
+import { splineLineId, splinePass } from './spline-line';
 import {
   clockMinutes,
   clockSchema,
@@ -8,7 +9,7 @@ import {
   type TimetableInput,
 } from './timetable';
 
-/** Keep legacy metadata readable while the game editor authors daily, manual services. */
+/** Preserve explicit Spline estimates. Legacy daily trains remain manual. */
 export function dailyTimetable(train: TimetableInput): TimetableInput {
   return {
     ...train,
@@ -16,14 +17,14 @@ export function dailyTimetable(train: TimetableInput): TimetableInput {
       ...stop,
       ...(index === 0 ? { arrival: stop.departure } : {}),
       ...(index === train.stops.length - 1 ? { departure: stop.arrival } : {}),
-      lockArrival: undefined,
-      lockDeparture: undefined,
     })),
     planning: {
       ...(train.planning || newPlanning()),
       daily: true,
-      mode: 'manual',
-      calculationFingerprint: undefined,
+      mode: train.planning?.consist ? train.planning.mode : 'manual',
+      calculationFingerprint: train.planning?.consist
+        ? train.planning.calculationFingerprint
+        : undefined,
     },
   };
 }
@@ -39,9 +40,15 @@ export function applyMeasuredRoute(
     // No invented travel times: an unmeasured route starts with editable equal clocks.
     return dailyTimetable({
       ...train,
-      planning: { ...(train.planning || newPlanning()), lineId: line.id },
+      planning: {
+        ...(train.planning || newPlanning()),
+        lineId: line.id,
+        mode: 'manual',
+        calculationFingerprint: undefined,
+      },
       stops: line.stations.map((station) => ({
         station,
+        ...(line.id === splineLineId && splinePass(station) ? { kind: 'pass' as const } : {}),
         arrival: start,
         departure: start,
         track: '',
@@ -56,7 +63,12 @@ export function applyMeasuredRoute(
   const shifted = shiftTimetable(template, clockMinutes(start) - clockMinutes(stops[0].departure));
   return dailyTimetable({
     ...train,
-    planning: { ...(train.planning || newPlanning()), lineId: line.id },
+    planning: {
+      ...(train.planning || newPlanning()),
+      lineId: line.id,
+      mode: 'manual',
+      calculationFingerprint: undefined,
+    },
     stops: shifted.stops.map((stop) => ({
       ...stop,
       lockArrival: undefined,

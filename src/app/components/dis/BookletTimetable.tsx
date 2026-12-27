@@ -3,6 +3,7 @@ import { ActionFeedback } from '@/app/components/ui/DispatcherFeedback';
 import { bookletRows } from '@/lib/dis/booklet';
 import { printBooklet } from '@/lib/dis/print-booklet';
 import { type RailwayNetwork } from '@/lib/dis/railway-network';
+import { consistName, splineStock } from '@/lib/dis/spline-stock';
 import { formatBookletClock, formatDwell, unfoldStops, type Timetable } from '@/lib/dis/timetable';
 import { useTranslation } from '@/lib/i18n/client';
 import { getStationDisplayName } from '@/lib/station/display-name';
@@ -24,12 +25,21 @@ export function BookletTimetable({
   const [error, setError] = useState('');
   const stops = unfoldStops(timetable.stops);
   const meta = timetable.planning?.booklet;
+  const consist = timetable.planning?.consist;
   const name = (id: string) =>
     network?.points.find((p) => p.id === id)?.name ||
     stationNames?.get(id) ||
     getStationDisplayName(id);
   const route = `${name(stops[0]?.station || '')} – ${name(stops.at(-1)?.station || '')}`;
   const notes = [
+    consist
+      ? consistName(consist) +
+        ' · ' +
+        splineStock(consist).massT +
+        ' t · ' +
+        timetable.trainLength +
+        ' m'
+      : null,
     meta?.locomotive ? `HKV r. ${meta.locomotive}.` : null,
     meta?.brakeMode ? `Vlak brzdený v režime ${meta.brakeMode}` : null,
     meta?.note || null,

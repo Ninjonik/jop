@@ -116,7 +116,9 @@ export function GvdRouteTemplates({
           {t(
             line.measuredStops
               ? 'Použijú sa uložené jazdné časy a pobyty.'
-              : 'Trasa nemá namerané časy. Časy vyplňte ručne.',
+              : line.sections?.length
+                ? 'Časy možno odhadnúť v okne Súprava a časy.'
+                : 'Trasa nemá namerané časy. Časy vyplňte ručne.',
           )}
         </p>
       )}

@@ -4,8 +4,8 @@ import { WorkspacePageHeader } from '@/app/components/ui/WorkspacePage';
 import { disFetch } from '@/lib/dis/api-client';
 import { useDisAuth } from '@/lib/dis/auth-context';
 import { newPlanning } from '@/lib/dis/gvd-planning';
-import { shiftFromStop } from '@/lib/dis/gvd-running-times';
 import { dailyTimetable } from '@/lib/dis/gvd-simple';
+import { setDwells, shiftFromStop, validStep } from '@/lib/dis/gvd-time-edits';
 import {
   csvTimetable,
   downloadGvd,
@@ -16,12 +16,12 @@ import {
 } from '@/lib/dis/gvd-tools';
 import type { RailwayLine } from '@/lib/dis/lines';
 import { seedRailwayNetwork, type NetworkSnapshot } from '@/lib/dis/railway-network';
+import { splineLine, splineLineId, splinePlace } from '@/lib/dis/spline-line';
+import { consistName } from '@/lib/dis/spline-stock';
 import {
-  formatMinute,
   normalizeTimetable,
   stopSchema,
   timetableSchema,
-  unfoldStops,
   type ConflictReport,
   type Timetable,
   type TimetableInput,
@@ -35,6 +35,7 @@ import { z } from 'zod';
 import { AeroIcon } from '../ui/AeroIcon';
 import { ResizablePanel } from '../ui/ResizablePanel';
 import { BookletTimetable } from './BookletTimetable';
+import { GvdConsist } from './GvdConsist';
 import { GvdDialog } from './GvdDialog';
 import { GvdRouteTemplates } from './GvdRouteTemplates';
 import { GvdStationList } from './GvdStationList';
@@ -77,6 +78,8 @@ const emptyTrain = (): TimetableInput => ({
   ],
 });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const timingData = (train: TimetableInput) =>
+  train.stops.map((s) => [s.station, s.arrival, s.departure, s.kind, s.speedLimit]);
 function persistDraft(key: string, current: Omit<DraftBackup, 'version'> & { dirty: boolean }) {
   try {
     if (current.dirty)
@@ -227,6 +230,7 @@ function GvdWorkspace({
   const [error, setError] = useState('');
   const [report, setReport] = useState<ConflictReport | null>(null);
   const [infrastructure, setInfrastructure] = useState(false);
+  const [consistOpen, setConsistOpen] = useState(false);
   const [tool, setTool] = useState<
     'copy' | 'return' | 'repeat' | 'shift' | 'dwell' | 'import' | null
   >(null);
@@ -274,9 +278,13 @@ function GvdWorkspace({
       window.removeEventListener('beforeunload', leave);
     };
   }, [storageKey]);
-  const line = draft.planning?.lineId
+  const chosenLine = draft.planning?.lineId
     ? network.lines.find((l) => l.id === draft.planning?.lineId)
     : undefined;
+  const line =
+    chosenLine?.id === splineLineId && draft.planning?.consist?.connection === 92
+      ? splineLine(92)
+      : chosenLine;
   const names = useMemo(
     () => new Map(stationChoices.map((s) => [s.stationId, s.name])),
     [stationChoices],
@@ -304,8 +312,21 @@ function GvdWorkspace({
         .toLocaleLowerCase('sk')
         .includes(search.toLocaleLowerCase('sk')),
   );
-  const change = (next: TimetableInput) => {
+  const change = (next: TimetableInput, calculated = false) => {
     if (!editable || !canEditSelected) return;
+    if (
+      !calculated &&
+      next.planning?.consist &&
+      next.planning.mode === 'estimated' &&
+      (next.maxSpeed !== draft.maxSpeed ||
+        next.planning.lineId !== draft.planning?.lineId ||
+        !same(timingData(next), timingData(draft)))
+    ) {
+      next = {
+        ...next,
+        planning: { ...next.planning, mode: 'manual', calculationFingerprint: undefined },
+      };
+    }
     setHistory((h) =>
       same(h.present, next)
         ? h
@@ -503,22 +524,10 @@ function GvdWorkspace({
   function applyTool() {
     try {
       setError('');
-      if (
-        !Number.isFinite(toolMinutes) ||
-        Math.abs(toolMinutes) > 1440 ||
-        !Number.isInteger(toolMinutes)
-      )
-        throw new Error(t('Zadajte celé minúty v rozsahu −1440 až 1440.'));
+      if (tool !== 'import' && !validStep(toolMinutes))
+        throw new Error(t('Zadajte posun po polminútach v rozsahu −1440 až 1440.'));
       if (tool === 'shift') change(shiftFromStop(draft, toolStart, toolMinutes));
-      else if (tool === 'dwell')
-        change({
-          ...draft,
-          stops: unfoldStops(draft.stops).map((s, i) =>
-            i < toolStart || s.kind === 'pass'
-              ? s
-              : { ...s, departure: formatMinute(s.arrivalMinute + Math.max(0, toolMinutes)) },
-          ),
-        });
+      else if (tool === 'dwell') change(setDwells(draft, toolStart, toolMinutes));
       else if (tool === 'import') setPending(importGvd(importText));
       else {
         const base = normalizeTimetable(draft);
@@ -783,6 +792,7 @@ function GvdWorkspace({
                     setTool(action);
                     setToolNumber('');
                     setToolStart(0);
+                    setToolMinutes(action === 'dwell' ? 1 : 30);
                   }}
                 >
                   {t(['Taktové vlaky', 'Nastaviť pobyty', 'Import GVD'][i])}
@@ -858,6 +868,24 @@ function GvdWorkspace({
             <button className="aero-btn" onClick={() => setInfrastructure(true)}>
               {t('Šablóny trás')}
             </button>
+            {place.placeId === splinePlace && (
+              <button
+                className="aero-btn gvd-consist-open"
+                onClick={() => setConsistOpen(true)}
+                title={
+                  draft.planning?.consist
+                    ? consistName(draft.planning.consist)
+                    : t('Súprava a časy')
+                }
+              >
+                <AeroIcon name="train" /> {t('Súprava a časy')}
+                {draft.planning?.consist &&
+                  ' · ' +
+                    draft.planning.consist.locomotive +
+                    ' + ' +
+                    draft.planning.consist.wagons.length}
+              </button>
+            )}
             <label>
               {t('Stav vlaku')}
               <select
@@ -868,7 +896,6 @@ function GvdWorkspace({
                     planning: {
                       ...(draft.planning || newPlanning()),
                       daily: true,
-                      mode: 'manual',
                       status: e.target.value as 'active' | 'draft' | 'retired',
                     },
                   })
@@ -933,6 +960,7 @@ function GvdWorkspace({
             {tab === 'table' && (
               <>
                 <GvdStopGrid
+                  key={selectedId || 'new'}
                   train={draft}
                   stations={stationChoices}
                   disabled={!editable || !canEditSelected}
@@ -989,9 +1017,16 @@ function GvdWorkspace({
                         className="aero-input"
                         type="number"
                         min="1"
-                        max="300"
+                        max={draft.planning?.consist ? 100 : 300}
                         value={draft.maxSpeed}
-                        onChange={(e) => update({ maxSpeed: Number(e.target.value) })}
+                        onChange={(e) =>
+                          update({
+                            maxSpeed: Math.min(
+                              draft.planning?.consist ? 100 : 300,
+                              Number(e.target.value),
+                            ),
+                          })
+                        }
                       />
                     </label>
 
@@ -1043,10 +1078,13 @@ function GvdWorkspace({
                     ]
                   ).map((id) => ({
                     stationId: id,
-                    name: names.get(id) || id,
+                    name: names.get(id) || getStationDisplayName(id),
                   }))}
-                  stationPositions={lineStationPositions(line)}
+                  stationPositions={
+                    line?.id === splineLineId ? undefined : lineStationPositions(line)
+                  }
                   editableId={selectedId || 'draft'}
+                  splineRoute={line?.id === splineLineId}
                   onEdit={editable && canEditSelected ? change : undefined}
                   onSelect={(train) => {
                     if (train.$id !== 'draft' && train.$id !== selectedId) select(train);
@@ -1129,6 +1167,24 @@ function GvdWorkspace({
           {draft.stops.length} · {t('Dopravne')}
         </span>
       </footer>
+      {consistOpen && (
+        <GvdDialog
+          title={t('Súprava a časy') + ' · ' + draft.trainType + ' ' + draft.trainNumber}
+          onClose={() => setConsistOpen(false)}
+        >
+          <GvdConsist
+            train={draft}
+            lines={network.lines}
+            disabled={!editable || !canEditSelected}
+            onApply={(next) => {
+              if (!editable || !canEditSelected) return;
+              change(next, true);
+              setTab('table');
+              setConsistOpen(false);
+            }}
+          />
+        </GvdDialog>
+      )}
       {infrastructure && (
         <GvdDialog title={t('Šablóny trás')} onClose={() => setInfrastructure(false)}>
           <GvdRouteTemplates
@@ -1188,6 +1244,9 @@ function GvdWorkspace({
                 <input
                   className="aero-input"
                   type="number"
+                  step="0.5"
+                  min={tool === 'dwell' ? 0 : -1440}
+                  max={tool === 'dwell' ? 1439.5 : 1440}
                   value={toolMinutes}
                   onChange={(e) => setToolMinutes(Number(e.target.value))}
                 />
@@ -1222,6 +1281,16 @@ function GvdWorkspace({
                 </label>
               )}
             </div>
+          )}
+          {tool === 'dwell' && (
+            <p>
+              {t(
+                'Pobyty posunú ďalšie časy po najbližší zámok. Prejazdy, konce trasy a pevné odchody sa vynechajú.',
+              )}
+            </p>
+          )}
+          {tool === 'shift' && (
+            <p>{t('Posun končí pred prvým uzamknutým časom. Pol minúty zadajte ako 0,5.')}</p>
           )}
           {tool === 'return' && (
             <p>{t('Skontrolujte časy a koľaje spiatočného vlaku pred uložením.')}</p>

@@ -56,7 +56,11 @@ export function duplicateWorking(
     trainNumber: number,
     nextTrainId: undefined,
     planning: shifted.planning
-      ? { ...shifted.planning, calculationFingerprint: undefined }
+      ? {
+          ...shifted.planning,
+          ...(shifted.planning.consist ? { mode: 'manual' as const } : {}),
+          calculationFingerprint: undefined,
+        }
       : undefined,
     stops: reverse ? reversed : shifted.stops,
   };
